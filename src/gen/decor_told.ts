@@ -1,0 +1,174 @@
+/**
+ * Where the things stand that somebody has made from what they were told (told.ts), and what they were told, next to them. There are not
+ * many: one in most places, sometimes two, and never two in a room.
+ */
+import { DX, DZ } from '../core/iso.ts';
+import { E_OPEN, getEdge, sideKind } from '../world/sheet.ts';
+import { RNG, hashInts } from '../core/rng.ts';
+import { COATS, M, isSky } from '../world/mats.ts';
+import { CELL, PropInst } from '../world/sheet.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY } from './biomes.ts';
+import type { Deco, Run } from './decor.ts';
+import type { Room } from './gen.ts';
+import type { SheetSpec } from './make.ts';
+import type { PropParams } from './registry.ts';
+import { TOLD } from './told.ts';
+
+/** what may be found where, and how likely it is */
+const WHERE: Record<number, readonly (readonly [string, number])[]> = {
+  [LOBBY]: [['palm', 3], ['coat', 1.6], ['books', 1], ['people', 1.4], ['fan', 1.6], ['rain', 2], ['grand', 2.6], ['cat', 0.7], ['winter', 0.6], ['faced', 3], ['ears', 3], ['piano', 2], ['days', 2], ['eyes', 2], ['die', 2], ['chess', 1.2], ['snow', 0.7], ['xmas', 0.7]],
+  [OFFICE]: [['computer', 4.4], ['palm', 2], ['coat', 2], ['books', 1.6], ['winter', 1.2], ['fan', 1], ['faced', 3], ['days', 3], ['ears', 2], ['eyes', 1], ['bike', 1], ['xmas', 1], ['chess', 1]],
+  [POOLS]: [['snow', 1], ['palm', 1.6], ['taps', 1], ['rain', 0.8], ['', 2.6]],
+  [HOTEL]: [['fan', 2.6], ['grand', 2.6], ['coat', 2.2], ['palm', 2.2], ['flowers', 1.8], ['rain', 1.4], ['people', 1.4], ['books', 1], ['piano', 2.4], ['fire', 2.4], ['eyes', 3], ['laid', 2.4], ['faced', 1.4], ['chess', 1.2], ['xmas', 0.7]],
+  [UTILITY]: [['winter', 2], ['taps', 1.8], ['cat', 1.6], ['manhole', 1.6], ['bike', 2], ['snow', 1.6], ['ears', 1.6], ['signal', 1.6], ['xmas', 1.4]],
+  [CLINIC]: [['flowers', 2.8], ['taps', 3], ['fan', 1.4], ['people', 1.2], ['coat', 1], ['computer', 1], ['faced', 3], ['ears', 2.6], ['eyes', 1.4], ['days', 2.2], ['chess', 1.2], ['xmas', 0.7]],
+  [HOME]: [['winter', 3], ['people', 3], ['books', 2.4], ['flowers', 2.4], ['cat', 2.4], ['coat', 2.2], ['grand', 2.2], ['fan', 1.6], ['rain', 1], ['taps', 1], ['computer', 0.8], ['fire', 3.4], ['piano', 1.8], ['laid', 2.4], ['eyes', 2], ['chess', 1.6], ['faced', 1.6], ['die', 1.2], ['days', 1], ['xmas', 0.8]],
+  [MALL]: [['palm', 3], ['people', 1.6], ['winter', 1.4], ['rain', 1.6], ['flowers', 1], ['piano', 2.4], ['xmas', 1.4], ['snow', 1.2], ['bike', 1.4], ['signal', 1.2], ['die', 1]],
+  [PARKING]: [['policeman', 4], ['manhole', 2.4], ['zebra', 2], ['fork', 1.6], ['bike', 3], ['signal', 3], ['snow', 1.4]],
+  [SCHOOL]: [['books', 2.4], ['computer', 2.2], ['coat', 1.8], ['taps', 1.6], ['fan', 1.4], ['grand', 0.8], ['bike', 1.4], ['chess', 1.8], ['piano', 1.8], ['days', 2], ['die', 1.8], ['faced', 2], ['ears', 1.6]],
+  [STREET]: [['zebra', 3.6], ['policeman', 3], ['manhole', 3], ['fork', 2.6], ['flowers', 1.4], ['cat', 1.6], ['bike', 3], ['signal', 3], ['snow', 2]],
+  [NIGHT]: [['zebra', 3.6], ['policeman', 3], ['manhole', 3.4], ['fork', 2.6], ['cat', 1.6], ['bike', 2.4], ['signal', 3.4], ['snow', 2]],
+  [AIRPORT]: [['palm', 3], ['rain', 1.4], ['computer', 1.2], ['coat', 1], ['people', 1], ['piano', 3], ['eyes', 1.4], ['xmas', 1], ['chess', 1.4], ['days', 1.2], ['bike', 1]],
+  [METRO]: [['rain', 2.4], ['coat', 1.2], ['cat', 1], ['people', 0.8], ['bike', 2], ['piano', 2.2], ['signal', 2.4], ['ears', 2.2]],
+  [CINEMA]: [['palm', 1.8], ['coat', 2.2], ['people', 1.8], ['fan', 1], ['rain', 1], ['eyes', 3], ['faced', 2], ['piano', 2.4], ['ears', 1.6], ['die', 1]],
+  [STUDIO]: [['winter', 1.4], ['palm', 1.4], ['flowers', 1.2], ['rain', 2], ['people', 1.4], ['fork', 1], ['xmas', 2.4], ['snow', 2.4], ['signal', 2], ['bike', 1.4], ['die', 1], ['piano', 1]],
+  [MUSEUM]: [['books', 1.8], ['cat', 1.6], ['grand', 1.6], ['coat', 1.4], ['rain', 1.4], ['zebra', 0.8], ['chess', 2], ['eyes', 3], ['piano', 1.6], ['die', 2], ['laid', 1]],
+};
+const SKIN = [0xc79f78, 0xd8b592, 0x8a5e40, 0xb98a63] as const, PAINT = [0x7d2320, 0x2c4a5e, 0x2f4a36, 0x1f1f22, 0xb8862c, 0x8a8f94] as const, WOOD = [0x2c1a12, 0x120e0c, 0x5a3420] as const;
+
+const tall = (D: Deco, c: number): number => D.cy(c) - D.fy(c);
+/** nobody finds anything in the dark. How far from a lamp there still is light on the floor (m), if it hangs where lamps usually hang. A spotlight lights a picture and nothing else */
+const SHINE: Record<string, number> = { downlight: 2.3, dome: 3.5, floorlamp: 2.6, lamp: 1.9, pendant: 2.6, lamppost: 6, moonlamp: 6, spotlight: 0 };
+const bright = (D: Deco, R: Room): ((c: number) => boolean) => {
+  const g = D.g, s = g.s; if (R.cells.some((c) => isSky(s.cMat[c]))) return () => true; const l = s.props.filter((p) => p.p.on === 1 && !p.p.qu && SHINE[p.type] !== 0 && s.room[Math.floor(p.z / CELL) * g.W + Math.floor(p.x / CELL)] === R.id);
+  return (c) => { const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL; return l.some((p) => Math.hypot(p.x - x, p.z - z) < (SHINE[p.type] ?? 3) + Math.max(0, p.y - D.fy(c) - 2.6) * 0.5 + (typeof p.p.l === 'number' ? Math.min(1, p.p.l * 0.3) : 0)); };
+};
+/** a piece of wall n cells long that one can stand in front of, where nothing is */
+const wall = (D: Deco, R: Room, n: number, deep: boolean, high = 2.2): Run | null => {
+  const s = D.g.s, ok = bright(D, R); for (let i = 0; i < 3; i++) { const q = D.run(R, n, deep, (c) => tall(D, c) > high && ok(c) && !D.doorway(c) && s.floorH[c] === R.floor && !s.tilt[c] && D.taken[c] < 2 && !s.wet[c]); if (!q) return null; if (q.cells.every((c) => D.taken[c] < 2 && !D.doorway(c) && tall(D, c) > high && !s.wet[c] && !s.tilt[c])) return q; } return null;
+};
+/** a free spot on the floor with nothing hanging down to where the top of it will be */
+const floor = (D: Deco, R: Room, rad: number, top: number): number => {
+  const g = D.g, s = g.s, ok = bright(D, R); return D.spot(R, rad, (c) => { if (tall(D, c) < top + 0.05 || !ok(c) || s.wet[c] || s.tilt[c] || R.clear?.has(c)) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); return !s.props.some((p) => { const d = Math.hypot(p.x - x, p.z - z), low = p.y - f - (typeof p.p.drop === 'number' ? p.p.drop : 0) - 0.25; return d < 1.1 && p.y - f > 1.2 && low < top; }); });
+};
+/** what one drives on */
+const ROAD = new Set<number>([M.road, M.roadWet, M.asphalt, M.parkFloor, M.concFloor, M.stageFloor, M.dryFloor]);
+/** how far a line that is painted there reaches, from its middle */
+const reach = (p: PropInst): [number, number] => { const l = Number(p.p.l ?? 4.8) / 2, w = Number(p.p.w ?? 0.11) / 2; return Math.abs(Math.sin((p.yaw * Math.PI) / 180)) > 0.5 ? [l, w] : [w, l]; };
+/** a piece of road, across it n cells and w along it, with nothing on it and nothing painted there: its middle, and which way across is. on 1: a pavement will do, 2: any floor. The line in the middle of a street makes way */
+const crossing = (D: Deco, R: Room, r: RNG, n: number, w: number, on = 0): { x: number; z: number; c: number; yaw: number } | null => {
+  const g = D.g, s = g.s, same = (q: number, c: number): boolean => q >= 0 && s.room[q] === R.id && !s.frozen[q] && D.taken[q] < 2 && s.floorH[q] === s.floorH[c] && s.fMat[q] === s.fMat[c] && !s.tilt[q] && !s.wet[q], far = (c: number, d: number): number => { let k = 0, q = c; while (k < 12 && same(q + DX[d] + DZ[d] * g.W, c) && getEdge(s, g.X(q), g.Z(q), d) === E_OPEN) { q += DX[d] + DZ[d] * g.W; k++; } return k; };
+  for (const c of r.shuffle([...R.cells]).slice(0, 90)) {
+    if (!same(c, c) || !(on > 1 || ROAD.has(s.fMat[c]) || (on && s.fMat[c] === M.paving))) continue; const ax = far(c, 1) + far(c, 3), az = far(c, 0) + far(c, 2), turn = ax === az ? r.chance(0.5) : az < ax; if ((turn ? az : ax) + 1 < n) continue; const W = turn ? w : n, L = turn ? n : w, x0 = g.X(c) - (turn ? r.int(w) : Math.max(0, Math.min(far(c, 3), Math.round((ax + 1 - n) / 2)))), z0 = g.Z(c) - (turn ? Math.max(0, Math.min(far(c, 0), Math.round((az + 1 - n) / 2))) : r.int(w)); let ok = x0 >= 0 && z0 >= 0 && x0 + W <= g.W;
+    for (let j = 0; j < L && ok; j++) for (let i = 0; i < W && ok; i++) { const q = (z0 + j) * g.W + x0 + i; ok = same(q, c) && (i === 0 || getEdge(s, x0 + i, z0 + j, 3) === E_OPEN) && (j === 0 || getEdge(s, x0 + i, z0 + j, 0) === E_OPEN); } if (!ok) continue;
+    const x = (x0 + W / 2) * CELL, z = (z0 + L / 2) * CELL, y = D.fy(c), street = R.hall?.kind === 'street', dash = new Set<PropInst>(); if (s.props.some((p) => { const line = p.type === 'bayline', m = line ? reach(p) : p.type === 'edging' ? [2.5, 2.5] : p.type === 'car' || p.type === 'shroud' ? [2.3, 2.3] : [0.4, 0.4]; if (!(p.y - y < 0.7 && p.y - y > -0.5 && Math.abs(p.x - x) < (W * CELL) / 2 + m[0] - 0.1 && Math.abs(p.z - z) < (L * CELL) / 2 + m[1] - 0.1)) return false; if (!line || !street || p.ident || p.fixed) return true; dash.add(p); return false; })) continue; if (dash.size) s.props = s.props.filter((p) => !dash.has(p));
+    for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const q = (z0 + j) * g.W + x0 + i; D.taken[q] = Math.max(D.taken[q], 1); } return { x, z, c: Math.floor(z / CELL) * g.W + Math.floor(x / CELL), yaw: turn ? 90 : 0 };
+  }
+  return null;
+};
+const put = (D: Deco, q: { x: number; z: number; c: number }, type: string, yaw: number, p: PropParams): PropInst => D.stand(q.c, type, (yaw + 360) % 360, p, { dx: q.x - (D.g.X(q.c) + 0.5) * CELL, dz: q.z - (D.g.Z(q.c) + 0.5) * CELL });
+/** nothing but the ceiling above the middle of a cell, and room around it, for what hangs there and needs it */
+const overhead = (D: Deco, c: number, low: number, high: number): boolean => { const g = D.g, s = g.s, h = tall(D, c); if (h < low || h > high || s.wet[c] || s.tilt[c] || isSky(s.cMat[c])) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); for (let d = 0; d < 4; d++) if (sideKind(s, g.X(c), g.Z(c), d) !== E_OPEN || s.ceilH[c + DX[d] + DZ[d] * g.W] !== s.ceilH[c]) return false; return !s.props.some((p) => p.y - f > 1.5 && Math.hypot(p.x - x, p.z - z) < 1.05); };
+const above = (D: Deco, R: Room, low: number, high: number): number => D.spot(R, 1, (c) => overhead(D, c, low, high));
+/** how far down a fan hangs so that nobody walks into it */
+const rod = (h: number): number => Math.round(Math.max(0.2, Math.min(h - 2.24, h < 3 ? 0.36 : h - 2.6)) * 100) / 100;
+/** where there are fans on the ceiling, of the ordinary kind. One soon stops looking at them */
+const FANS: Record<number, number> = { [HOTEL]: 0.34, [HOME]: 0.3, [SCHOOL]: 0.24, [LOBBY]: 0.17, [CLINIC]: 0.16, [CINEMA]: 0.12, [OFFICE]: 0.08, [MALL]: 0.06 };
+export function fans(D: Deco, plain: Room[], spec: SheetSpec): void {
+  const g = D.g, s = g.s, r = new RNG(hashInts(s.seed, 917, spec.biome)); if (spec.start || !r.chance(FANS[spec.biome] ?? 0)) return; let n = r.weighted([[1, 5], [2, 3], [3, 1]] as const); const look = { c: r.pick([0x7d6a48, 0x4a3a2a, 0xd8d4c8]), c2: r.pick([0x6a4526, 0x3a281c, 0xc9b48a, 0xe2ded2]), w: r.pick([2.1, 1.7, 2.6, 1.4]) };
+  for (const R of r.shuffle(plain.filter((q) => q.biome === spec.biome && !q.hall))) {
+    const l = R.cells.filter((c) => !s.frozen[c] && overhead(D, c, 2.42, 3.5)); if (!l.length) continue; const c = r.pick(l), row = r.chance(0.5) ? 1 : g.W, up = (q: number): PropInst => D.stand(q, 'fan', 0, { ...look, l: rod(tall(D, q)), a: r.int(90), w: r.weighted([[look.w, 12], [0, 2], [-look.w, 1]] as const) }, { y: tall(D, q), seed: 1 });
+    up(c); if (r.chance(0.6)) for (const o of [row, -row]) for (let i = 1; i < 5 && l.includes(c + 3 * i * o); i++) up(c + 3 * i * o); if (--n <= 0) return;
+  }
+}
+const quarter = (r: RNG, off = 0): number => (r.int(4) * 90 + (off ? r.irange(-off, off) : 0) + 360) % 360;
+
+type Make = (D: Deco, R: Room, r: RNG, spec: SheetSpec) => PropInst | null;
+const MAKE: Record<string, Make> = {
+  faced: (D, R, r) => { const q = wall(D, R, 1, false, 2.15); if (!q) return null; const a = r.int(12) * 30 + r.irange(0, 29); D.use(q); return D.on(q, 'facedclock', { d: 0.58, a, a2: Math.round((r.int(12) * 30 + a / 12) % 360), c: r.pick(SKIN), g: r.chance(0.7) ? 0x1b1918 : 0xe6e2d8 }, 1.72, r.range(-0.1, 0.1)); },
+  eyes: (D, R, r) => {
+    const n = r.chance(0.3) ? 3 : 1, q = wall(D, R, n, false, 2.2) ?? wall(D, R, 1, false, 2.2); if (!q) return null; D.use(q); const bg = r.pick([0x4a3a26, 0x3a2d24, 0x2f3a33, 0x4a2a26]), c = r.pick([0xa8843e, 0x3a2a1c, 0x8c8f92]); let p: PropInst | null = null;
+    for (let i = 0; i < q.cells.length; i++) p = D.on(q, 'portrait', { w: 0.62, h: 0.8, bg, c, e: r.pick([0x6a4722, 0x4d6a78, 0x4f6240, 0x3a2a1a]), k: r.pick([1.5, 1.7, 1.7, 2.2]) }, 1.5, (i - (q.cells.length - 1) / 2) * CELL); return p;
+  },
+  ears: (D, R, r) => {
+    const s = D.g.s, k = r.next(), n = k < 0.34 ? 2 : 1, q = wall(D, R, n, false, 2.2) ?? wall(D, R, 1, false, 2.2); if (!q) return null; D.use(q); const m = s.wMat[q.cells[0]];
+    if (k < 0.34) { const w = Math.floor((q.cells.length * CELL - 0.35) / 0.3), h = Math.min(6, Math.floor((Math.min(tall(D, q.cells[0]), 2.6) - 0.6) / 0.3)); return D.on(q, 'ear', { n: w * h, w, m, s: 0.115 }, 0.42 + (h - 1) * 0.3, 0); }
+    return D.on(q, 'ear', k < 0.8 ? { n: k < 0.5 ? 2 : 1, w: 2, m, s: 0.118 } : { n: 1, c: r.pick(SKIN), s: 0.092 }, r.pick([1.52, 1.45, 1.6]), r.range(-0.2, 0.2));
+  },
+  days: (D, R, r, spec) => { const q = wall(D, R, 1, false, 2.05); if (!q) return null; D.use(q); const k = Math.min(0.064, Math.floor(((tall(D, q.cells[0]) - 0.38) / 31) * 1000) / 1000), t = spec.today; return D.on(q, 'calendar', { k, on: t ? t[0] : r.irange(1, 31), sun: t ? t[1] : r.int(7) }, 0.15 + k * 31, r.range(-0.2, 0.2)); },
+  fire: (D, R, r) => {
+    const g = D.g, s = g.s; if (s.props.some((p) => (p.type !== 'word' && +(p.p.fl ?? 0) > 0) || p.type === 'filmscreen')) return null; const q = wall(D, R, 2, true, 2.3); if (!q) return null; const p = D.on(q, 'fireplace', { c: r.pick([0xd8d2c4, 0x5a3a26, 0xb8b2a6]) }); D.use(q, true); // everything that is not steady is one and the same thing, see Game.lamps
+    const back = (q.d + 2) & 3, x = q.x + DX[back] * 2.75, z = q.z + DZ[back] * 2.75, on = [q.cells[0], q.cells[1]].map((c) => c + (DX[back] + DZ[back] * g.W) * 2);
+    if (r.chance(0.75) && on.every((c) => R.cells.includes(c) && !D.taken[c] && !s.frozen[c] && s.floorH[c] === R.floor && !D.doorway(c)) && D.passable(R, on)) { const c = on[0]; D.stand(c, 'sofa', q.d * 90, { n: r.chance(0.6) ? 2 : 1, c: r.pick([0x6d5646, 0x59655c, 0x7a2f2c, 0x4a5568]) }, { dx: x - (g.X(c) + 0.5) * CELL, dz: z - (g.Z(c) + 0.5) * CELL }); for (const m of on) D.taken[m] = 2; } return p;
+  },
+  piano: (D, R, r) => {
+    const p: PropParams = { c: r.pick(WOOD), sx: r.range(-0.2, 0.25), sa: r.irange(-22, 30) }; if (R.cells.length > 70 || r.chance(0.15)) { const c = floor(D, R, 1, 1.4); if (c >= 0) { D.hold(c, 0); const o = D.stand(c, 'piano', quarter(r, 8), p); for (const d of [0, 1, 2, 3]) { const n = c + DX[d] + DZ[d] * D.g.W; D.taken[n] = Math.max(D.taken[n], 1); } return o; } }
+    const q = wall(D, R, 2, true, 1.5); if (!q) return null; D.use(q, true); return D.on(q, 'piano', p, 0, 0, { out: 0.005 });
+  },
+  chess: (D, R, r) => {
+    const c = floor(D, R, 1, 1.1); if (c < 0) return null; const turn = r.chance(0.5) ? 0 : 90, p = D.stand(c, 'chess', turn, { c: r.pick([0x6a4526, 0x3a2418, 0x8a6a45]) }), wood: PropParams = r.chance(0.6) ? { wood: 1, c: r.pick([0x7a5434, 0x4a3020]) } : { c: r.pick([0x7a7a72, 0xb0573a, 0x3f6f87]) }; D.hold(c);
+    for (const e of [1, -1]) { const a = (turn * Math.PI) / 180, l = 0.78 + (e < 0 ? r.range(0, 0.18) : 0); /* one of them has got up */ D.stand(c, 'chair', (turn + (e > 0 ? 270 : 90) + r.irange(-8, 8) + 360) % 360, wood, { dx: Math.cos(a) * e * l, dz: Math.sin(a) * e * l }); } return p;
+  },
+  die: (D, R, r) => { const k = R.cells.length > 60 ? r.pick([0.42, 0.7, 1.15, 1.15]) : r.pick([0.32, 0.42, 0.42, 0.6]), c = floor(D, R, 1, k + 0.1); if (c < 0) return null; D.hold(c); return D.stand(c, 'die', r.int(360), { s: k }); },
+  laid: (D, R, r) => {
+    const big = R.cells.length > 24 ? floor(D, R, 2, 1.2) : -1, c = big >= 0 ? big : floor(D, R, 1, 1.2); if (c < 0) return null; const n = big >= 0 ? r.irange(3, 4) : 2, turn = r.chance(0.5) ? 0 : 90, a = (turn * Math.PI) / 180, w = r.pick([0x7a5434, 0x4a3020, 0x2b1c14]); if (big >= 0) { D.hold(c, 1); } else D.hold(c);
+    const p = D.stand(c, 'laidtable', turn, { n }); for (let i = 0; i < n; i++) for (const e of [-1, 1]) { const u = (i - (n - 1) / 2) * 0.66, v = e * (0.48 + 0.24); D.stand(c, 'chair', (turn + (e > 0 ? 0 : 180) + r.irange(-4, 4) + 360) % 360, { wood: 1, c: w }, { dx: Math.cos(a) * u - Math.sin(a) * v, dz: Math.sin(a) * u + Math.cos(a) * v }); } return p;
+  },
+  signal: (D, R, r) => { const c = floor(D, R, 1, 2.35); if (c < 0) return null; D.hold(c); return D.stand(c, 'trafficlight', quarter(r), { h: Math.round(Math.min(2.45, tall(D, c) - 0.4) * 100) / 100 }); },
+  snow: (D, R, r) => { const v = r.weighted([[0, 3], [1, 3], [2, 1.6]] as const), c = floor(D, R, 1, v === 1 ? 1.7 : 0.8); if (c < 0) return null; D.hold(c, 0, v === 2 ? 1 : 2); return D.stand(c, 'snowman', quarter(r, 12), { v }); },
+  xmas: (D, R, r) => {
+    const v = isSky(R.cm) ? 0 : r.weighted([[0, 3], [1, 3], [2, 1.8]] as const), c = floor(D, R, 1, 2.05); if (c < 0) return null; const up = tall(D, c), h = Math.round(Math.min(1.9, up - (v === 0 ? 0.72 : 0.2)) * 100) / 100; D.hold(c); return D.stand(c, 'xmastree', r.int(360), { v, h, room: Math.round(up * 100) / 100 });
+  },
+  bike: (D, R, r) => {
+    const g = D.g, s = g.s, some = r.shuffle([0, 1, 2, 3, 4, 5]); if (R.cells.length > 34 && r.chance(0.45)) { const q = D.long(R, 3); // locked up in a row, one attempt after the other
+      if (q) { D.use(q, true); const back = (q.d + 2) & 3, a = (q.yaw * Math.PI) / 180, deep = q.cells.every((c) => D.taken[c + DX[back] + DZ[back] * g.W] === 2); if (deep && q.cells.every((c) => !s.wet[c] && s.floorH[c] === R.floor)) { const out = 0.4; let p: PropInst | null = null; D.on(q, 'bikerack', { n: 5, g: 0.62 }, 0, 0, { out }); for (let i = 0; i < 5; i++) { if (r.chance(0.12)) continue; const t = (i - 2) * 0.62; p = D.stand(q.cells[0], 'bicycle', (q.d * 90 + r.irange(-3, 3) + 360) % 360, { v: some[i], c: r.pick(PAINT), lean: r.irange(1, 5) }, { dx: q.x + Math.cos(a) * t - DX[q.d] * (out + 0.56) - (g.X(q.cells[0]) + 0.5) * CELL, dz: q.z + Math.sin(a) * t - DZ[q.d] * (out + 0.56) - (g.Z(q.cells[0]) + 0.5) * CELL }); } return p; } return null; } }
+    const p = { v: some[0], c: r.pick(PAINT), lean: 6 }, q = r.chance(0.7) ? wall(D, R, 2, true, 1.4) : null; if (q) { D.use(q, true); return D.on(q, 'bicycle', p, 0, 0, { out: some[0] === 2 ? 0.48 : 0.4, yaw: r.chance(0.5) ? 90 : 270 }); } const c = floor(D, R, 1, 1.2); if (c < 0) return null; D.hold(c); return D.stand(c, 'bicycle', r.int(360), p);
+  },
+};
+
+/** the second lot */
+Object.assign(MAKE, {
+  policeman: (D, R, r) => { const q = crossing(D, R, r, 3, 1); return q && put(D, q, 'speedbump', q.yaw + r.int(2) * 180, { m: D.g.s.fMat[q.c] }); },
+  zebra: (D, R, r) => { for (const [n, k] of [[5, 3.4], [4, 2.72], [3, 2.04]]) { const q = crossing(D, R, r, n, n, R.biome === MUSEUM ? 2 : 1); if (q) return put(D, q, 'zebracross', q.yaw + r.int(2) * 180, { k }); } return null; },
+  manhole: (D, R, r) => { const v = r.chance(0.42) ? 1 : 0, big = crossing(D, R, r, 2, 2, 1), q = big ?? (v ? null : crossing(D, R, r, 2, 1, 1)); if (!q) return null; if (!big) return put(D, q, 'manhole', q.yaw + 90 + r.int(2) * 180, { v }); const a = q.yaw + r.int(2) * 180, t = (a * Math.PI) / 180, g = D.g; for (const i of [-0.6, 0.6]) for (const j of [-0.6, 0.6]) { const c = Math.floor((q.z + j) / CELL) * g.W + Math.floor((q.x + i) / CELL); D.taken[c] = 2; } return put(D, { ...q, x: q.x - Math.cos(t) * 0.44, z: q.z - Math.sin(t) * 0.44 }, 'manhole', a, v ? { v } : { v, lid: 1 }); /* so that there is room for the lid */ },
+  fork: (D, R, r) => { const q = crossing(D, R, r, 2, 2, R.biome === STUDIO ? 2 : 1), g = D.g; if (!q || tall(D, q.c) < 2.3) return null; for (const o of [0, -1, -g.W, -g.W - 1]) D.taken[q.c + o] = 2; return put(D, q, 'roadfork', r.int(360), {}); },
+  palm: (D, R, r) => { const c = floor(D, R, 1, 2.15); if (c < 0) return null; D.hold(c); return D.stand(c, 'palmtree', r.int(360), { c: r.pick([0xd8d3c6, 0x8a4f34, 0x3c4246, 0xe9e6de]), h: Math.round(Math.min(1.72, tall(D, c) - 0.52) * 100) / 100 }); },
+  coat: (D, R, r) => { const p = { c: r.pick(COATS), h: r.pick([0x2b2724, 0x1b1b1e, 0x211e1c]) }; if (r.chance(0.75)) { const q = wall(D, R, 1, true, 1.95); if (q) { D.use(q, true); return D.on(q, 'coatstand', p, 0, r.range(-0.08, 0.08), { out: 0.36, yaw: r.irange(-14, 14) }); } } const c = floor(D, R, 1, 1.95); if (c < 0) return null; D.hold(c); return D.stand(c, 'coatstand', r.int(360), p); },
+  books: (D, R, r) => { const q = wall(D, R, 1, true, 1.3); if (!q) return null; D.use(q, true); return D.on(q, 'spines', { w: 1, n: 2, c: r.pick([0x5e4028, 0x7a5a3a, 0x3a2a20]) }); },
+  computer: (D, R, r) => { const q = wall(D, R, 2, true, 1.6); if (!q) return null; D.use(q, true); const p = D.on(q, 'computer', {}), a = (q.yaw * Math.PI) / 180, g = D.g, b = q.cells.map((c) => c + DX[(q.d + 2) & 3] + DZ[(q.d + 2) & 3] * g.W); if (b.every((c) => R.cells.includes(c) && D.taken[c] < 2 && !g.s.frozen[c])) { D.on(q, 'swivel', { c: r.pick([0x2f3a44, 0x3a3a3a, 0x5a4a3a]) }, 0, 0.1, { out: 1.02, yaw: 180 + r.irange(-24, 24) }); } void a; return p; },
+  people: (D, R, r) => { const q = wall(D, R, 1, true, 1.7); if (!q) return null; D.use(q, true); const g = D.g, s = g.s, p = D.on(q, 'peoplebox', { c: r.pick([0x6a452a, 0x4a2f1e, 0x8a6a44]), s: r.pick([0x7a3b2e, 0x4a5a44, 0x3f566a]), m: r.pick([M.wpOchre, M.wpMoss, M.damaskGreen]) }), o = DX[(q.d + 2) & 3] + DZ[(q.d + 2) & 3] * g.W, c = q.cells[0] + 2 * o; if (R.cells.includes(q.cells[0] + o) && R.cells.includes(c) && !D.taken[c] && !s.frozen[c] && s.floorH[c] === s.floorH[q.cells[0]] && D.passable(R, [c])) { D.stand(c, 'chair', (q.d * 90 + r.irange(-9, 9) + 360) % 360, r.chance(0.5) ? { wood: 1, c: 0x6a4a30 } : { c: r.pick([0x7a7a72, 0xb0573a]) }, { dx: DX[q.d] * 0.2, dz: DZ[q.d] * 0.2 }); D.taken[c] = 2; } return p; },
+  winter: (D, R, r) => { const q = D.long(R, 1); if (!q || tall(D, q.cells[0]) < 1.95 || D.g.s.wet[q.cells[0]] || D.g.s.tilt[q.cells[0]]) return null; D.use(q, true); return D.on(q, 'winterbox', { c: r.pick([0xe3ddc9, 0xcfd8d4, 0xd8c9a8]), a: r.irange(98, 116) }, 0, -0.06); },
+  fan: (D, R, r) => { const c = above(D, R, 2.42, 3.7); if (c < 0) return null; const h = tall(D, c); D.taken[c] = 1; return D.stand(c, 'bladefan', 0, { l: rod(h), a: r.int(90), c: r.pick([0x8f8b80, 0x6a5a40]) }, { y: h }); },
+  rain: (D, R, r) => { const c = above(D, R, 2.2, 7); if (c < 0) return null; D.hold(c, 0, 1); return D.stand(c, 'umbrella', r.int(360), { l: Math.round((tall(D, c) - 2) * 100) / 100, c: r.pick([0x17181d, 0x17181d, 0x5a1c20, 0x20304a]) }); },
+  taps: (D, R) => { const q = wall(D, R, 1, true, 1.8); if (!q) return null; D.use(q, true); return D.on(q, 'hotcold', {}); },
+  flowers: (D, R, r) => { const many = R.cells.length > 16 && r.chance(0.7), q = D.long(R, many ? 2 : 1); if (!q || q.cells.some((c) => D.g.s.wet[c] || D.g.s.tilt[c])) return null; D.use(q, true); return D.on(q, 'flowerbed', { n: many ? r.pick([2, 3, 3]) : 1, c: r.pick([0x6f8a5a, 0x7a4f3a, 0x5a6f86, 0xb8a884]) }, 0, 0); },
+  cat: (D, R, r) => { const c = floor(D, R, 1, 0.8); if (c < 0) return null; D.hold(c); return D.stand(c, 'ninecat', r.int(360), { c: r.pick([0x8a7a66, 0x9a6a3c, 0x6f6f72]) }); },
+  grand: (D, R, r) => { const q = wall(D, R, 1, true, 2.32); if (!q) return null; D.use(q, true); const a = r.int(12) * 30 + r.irange(0, 29); return D.on(q, 'grandfather', { a, a2: Math.round((r.int(12) * 30 + a / 12) % 360), c: r.pick([0x5a3420, 0x3a2418, 0x7a5230]) }); },
+} satisfies Record<string, Make>);
+/** how far in front of it the paper lies if there is no wall to put it on */
+const AHEAD: Record<string, number> = { piano: 1.5, bike: 1.15, policeman: 0.85, manhole: 1.35, palm: 1, rain: 1.05, fork: 1.15, winter: 1.7 };
+
+/** what has got up and gone. It stands with its face to the wall, if that is what it has at the front, or it sits down and waits for somebody */
+function stray(D: Deco, R: Room, r: RNG): PropInst | null {
+  const type = r.weighted([['bodychair', 6], ['footlamp', 2.4], ['bodytable', 1.6]] as const); if (type === 'bodychair' && r.chance(0.55)) { const q = wall(D, R, 1, true, 1.9); if (q) { D.use(q, true); return D.on(q, type, { v: 2 }, 0, 0, { out: 0.62, yaw: 180 }); } }
+  const c = floor(D, R, 1, type === 'bodytable' ? 1.1 : 0.8); if (c < 0) return null; D.hold(c); return D.stand(c, type, r.int(360), type === 'footlamp' ? { on: 1, i: 6, bow: r.pick([0, 0, 24]) } : { v: type === 'bodytable' ? 2 : r.chance(0.55) ? 0 : 2 });
+}
+
+/** what they were told, on the wall next to it. If there is none near enough, it lies in front of it */
+function slip(D: Deco, R: Room, r: RNG, id: string, p: PropInst): void {
+  const g = D.g, s = g.s, i = TOLD.findIndex((q) => q.id === id); let best = -1, near = 3.3; for (const c of R.cells) if (!s.frozen[c] && D.taken[c] < 2 && !D.doorway(c) && !s.wet[c] && !s.tilt[c] && Math.abs(s.floorH[c] - R.floor) < 35 && tall(D, c) > 2) for (let d = 0; d < 4; d++) { if (D.wall[c * 4 + d] || !D.isWall(c, d)) continue; const l = Math.hypot((g.X(c) + 0.5 + DX[d] * 0.43) * CELL - p.x, (g.Z(c) + 0.5 + DZ[d] * 0.43) * CELL - p.z); if (l < near) { near = l; best = c * 4 + d; } }
+  if (best >= 0) { const q = D.at([best >> 2], best & 3); D.on(q, 'slip', { i, tilt: r.irange(-5, 5) }, r.range(1.46, 1.56), r.range(-0.12, 0.12)); D.use(q); return; }
+  const a = (p.yaw * Math.PI) / 180, f = id === 'zebra' ? 0.8 * +(p.p.k ?? 3) + 0.25 : AHEAD[id] ?? 0.95, x = p.x + Math.sin(a) * f, z = p.z - Math.cos(a) * f, c = Math.floor(z / CELL) * g.W + Math.floor(x / CELL); if (!R.cells.includes(c) || s.frozen[c] || s.wet[c] || s.tilt[c] || Math.abs(s.floorH[c] / 100 - p.y) > 0.01) return;
+  D.stand(c, 'slip', (p.yaw + r.irange(-14, 14) + 360) % 360, { i, fl: 1 }, { dx: x - (g.X(c) + 0.5) * CELL, dz: z - (g.Z(c) + 0.5) * CELL });
+}
+
+/** the very last thing that happens to a place: everything else is where it would be without it */
+export function described(D: Deco, plain: Room[], spec: SheetSpec): void {
+  const g = D.g, r = new RNG(hashInts(g.s.seed, 909, spec.biome)), want = new Set(spec.told ?? []), xmas = !!spec.today?.[2], n = spec.start ? 0 : r.weighted([[0, spec.told && !want.size ? 6 : 3.2], [1, 4.6], [2, 2.2]] as const);
+  const rooms = plain.filter((R) => WHERE[R.biome] && R.kind !== 'set' && R.hall?.kind !== 'tunnel' && R.hall?.kind !== 'stalls' && R.cells.some((c) => !g.s.frozen[c]) && R.cells.some(bright(D, R))), used = new Set<number>(), had = new Set<string>();
+  for (let i = 0, k = 0; i < 32 && k < n; i++) {
+    const free = rooms.filter((q) => !used.has(q.id)); if (!free.length) break; const R = r.weighted(free.map((q) => [q, Math.sqrt(q.cells.length)] as const)), l = WHERE[R.biome].concat(xmas && !WHERE[R.biome].some(([t]) => t === 'xmas') ? [['xmas', 0.5]] : []).filter(([t]) => !had.has(t)); if (!l.length) continue;
+    const id = r.weighted(l.map(([t, w]) => [t, w * (want.has(t) ? 5 : 1) * (t === 'xmas' && xmas ? 5 : 1)] as const)); if (!id) { k++; continue; } const p = MAKE[id](D, R, r, spec); if (!p) continue; k++; used.add(R.id); had.add(id); if (r.chance(0.86)) slip(D, R, r, id, p);
+  }
+  if (spec.away && spec.attractor?.id !== 'parts') { const q = new RNG(hashInts(g.s.seed, 911)); if (q.chance(0.3)) for (let i = 0; i < 6; i++) { const free = rooms.filter((R) => !used.has(R.id)); if (!free.length || stray(D, q.weighted(free.map((R) => [R, Math.sqrt(R.cells.length)] as const)), q)) break; } }
+}

@@ -1,0 +1,23 @@
+// where do explorers go, and how often do they meet something new? node test/route.mjs seeds minutes dials      e.g. 11,12 60 .5,.8
+// One tab per seed, side by side in one browser. V=1: one line per place visited. LONG=90: seconds it may take.
+// The explorer takes any corridor, also the one it came through. SMART=1: it remembers which ones it has not tried yet, which no player can.
+// LOST=1: it wanders about and never looks for a way out
+import { open, url } from './browser.mjs';
+const seeds = (process.argv[2] ?? '1').split(',').map(Number), mins = +(process.argv[3] ?? 60), dials = (process.argv[4] ?? '.5').split(',').map(Number), { browser, page, errors } = await open({ w: 640, h: 360, query: '?manual&nostart', quiet: true });
+const walk = async (page, seed, cursor) => {
+  const r = await page.evaluate(async (seed, mins, cursor, smart, limit, lost) => {
+    const B = window.__bk, G = B.G; localStorage.clear(); const F = new B.Finds(), D = new B.Director(G, seed, F), nap = window.nap, t0 = performance.now(); B.size(320, 180); D.cursor = cursor;
+    const f = D.begin(); while (!f.g) { G.W.tick(); await nap(); } G.enter(f); F.watch(G, D); const bot = new B.Bot(G, seed); if (!smart) bot.been = { has: () => false, add: () => {} }; if (lost) bot.leave = () => false; const out = [], news = [], met = new Set(); let e = null, back = 0, on = 0;
+    const look = () => { for (const k of ['*' + B.BIOMES[G.cur.spec.biome].name + (G.cur.spec.field ? ' without an end' : ''), ...[...D.marks.values()].filter((l) => l.first >= 0).map((l) => l.id), ...(D.laps ? ['corridor'] : [])]) if (!met.has(k)) { met.add(k); news.push({ t: G.time, k }); } };
+    const note = () => { const s = G.cur.s, p = G.cur; e = { t: G.time, id: p.id, what: (p.spec.loop ? 'LOOP ' : '') + (p.spec.attractor ? p.spec.attractor.id + (p.spec.attractor.rev ? '+' + p.spec.attractor.rev : '') + (s.tags.near ? '(near)' : '') : '-'), biome: p.spec.biome, jobs: s.tags.jobs ?? '', want: (p.spec.kin ?? []).length + '+' + (p.spec.attractor ? p.spec.twins ?? 0 : 0), rooms: s.rooms.length, by: '' }; out.push(e); };
+    note(); const h = G.onSwap; G.onSwap = (r, a, b) => { h(r, a, b); F.swapped(r); bot.swapped(r.T, a.s, b.s); if (/loop|drift|seam/.test(r.kind)) return; if (/kin|natural|empty/.test(r.kind)) back++; if (r.kind === 'new') on++; e.dur = G.time - e.t; e.by = r.kind; note(); };
+    while (G.time < mins * 60 && performance.now() - t0 < limit) { for (let i = 0; i < 40; i++) { G.step(1 / 60, bot.input(1 / 60)); F.update(1 / 60); } look(); if (G.W.pending) await nap(2 / 3); else if (Math.random() < 0.05) await nap(); }
+    const gaps = news.map((n, i) => (i + 1 < news.length ? news[i + 1].t : G.time) - n.t);
+    return { found: F.count, total: F.total, missing: B.GROUPS.map((g) => g.id + ': ' + g.finds.filter((q) => !F.has(q.id)).map((q) => q.id).join(' ')), ids: [...F.got.keys()], min: G.time / 60, back, on, areas: news.filter((n) => n.k[0] === '*').length, all: B.BIOMES.length, news: news.map((n) => `${(n.t / 60).toFixed(1)} ${n.k}`), longest: Math.max(...gaps) / 60, live: G.W.places.size, mb: Math.round(G.W.gpuBytes / 1e6), refused: G.W.refused.length, trail: out.map((e) => `${e.t.toFixed(0).padStart(4)}s  #${e.id} biome ${e.biome} ${e.what.padEnd(16)} jobs ${e.jobs.padEnd(6)} want ${e.want} rooms ${e.rooms} stayed ${(e.dur ?? 0).toFixed(0)}s left by ${e.by}`) };
+  }, seed, mins, cursor, !!process.env.SMART, (+process.env.LONG || 45) * 1000, !!process.env.LOST);
+  console.log(`seed ${seed} dial ${cursor}: ${r.min.toFixed(0)} min, ${r.news.length} new things (${r.areas} areas), longest wait ${r.longest.toFixed(1)} min, put back ${r.back}x, led on ${r.on}x, ${r.live} places (${r.mb} MB), ${r.refused} orders refused, ${r.found} of ${r.total} on the list\n   min: ${r.news.join(', ')}`); if (process.env.V) console.log(r.trail.join('\n')); if (process.env.LIST) console.log('   not found: ' + r.missing.join('\n              '));
+};
+try {
+  const tabs = [page]; for (const _ of seeds.slice(1)) { const q = await browser.newPage(); q.on('pageerror', (e) => errors.push(String(e.stack ?? e))); q.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); await q.goto(url('', '?manual&nostart'), { waitUntil: 'domcontentloaded' }); await q.waitForFunction(() => window.__bk, { timeout: 45000 }); await q.evaluate((pace) => { window.nap = (walked = 0) => new Promise((r) => setTimeout(r, 1 + (walked * 1000) / pace)); }, +(process.env.PACE ?? 6)); tabs.push(q); }
+  await Promise.all(tabs.map((q, i) => walk(q, seeds[i], dials[i % dials.length])));
+} finally { await browser.close(); console.log('errors', errors.length, errors[0]?.slice(0, 600) ?? ''); }

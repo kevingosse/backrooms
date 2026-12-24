@@ -1,0 +1,19 @@
+{
+  "name": "backrooms",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A seamless, non-euclidean backrooms. The world moves you while you are looking.",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "check": "tsc --noEmit",
+    "test": "node test/run-unit.mjs",
+    "soak": "node test/soak.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2"
+  }
+}

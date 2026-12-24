@@ -1,0 +1,9 @@
+node_modules/
+
+# what the build makes
+/backrooms.html
+/site/
+
+# pictures the tests leave lying around
+/*.jpg
+/*.png

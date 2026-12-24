@@ -1,0 +1,23 @@
+import { V3 } from '../core/math.ts';
+import { Sheet } from '../world/sheet.ts';
+import { Col } from './mb.ts';
+import { PropMesh } from './mesher.ts';
+
+/** what a worker hands back: a sheet that is ready to be walked in */
+export interface Built {
+  sheet: Sheet;
+  vb: ArrayBuffer; ib: Uint32Array;
+  chunks: Int32Array; chunksW: number; chunksH: number;
+  propMeshes: PropMesh[]; water: [number, number];
+  faceIdx: Int32Array; faceStart: Int32Array;
+  atlasH: number; vertRow: number;
+  lm: Uint16Array;
+  avg: V3;
+  cellLight: Float32Array;
+  /** what falls on the floor of every cell: red, green, blue, and light that is not steady */
+  floorLight: Float32Array;
+  col: Col[]; colStart: Int32Array; colList: Int32Array;
+  /** 36 places to stand per cell: 0 no room for a body, 1 room but no way out, 2 one can leave from here */
+  way: Uint8Array;
+  ms: { gen: number; mesh: number; bake: number };
+}

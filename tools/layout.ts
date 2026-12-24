@@ -1,0 +1,16 @@
+// why do layouts fail? generate chains of sheets the way the director does (no meshes, no light)
+// node tools/run.mjs tools/layout.ts seed
+import { makeSheet, entryFrom, finishAnchors, SheetSpec, KinSpec, RETRIES } from '../src/gen/make.ts';
+import { ATTRACTORS, ATTRACTOR_IDS } from '../src/gen/attractors.ts';
+import { extractStamp, Sheet } from '../src/world/sheet.ts';
+import { finishSheet } from '../src/build/build.ts';
+import { RNG } from '../src/core/rng.ts';
+const seed = +(process.argv[2] ?? 1), r = new RNG(seed), t0 = Date.now(); (globalThis as unknown as { NOBAKE: boolean }).NOBAKE = true;
+const id = ATTRACTOR_IDS[seed % ATTRACTOR_IDS.length], A = makeSheet({ seed: seed * 77 + 1, biome: ATTRACTORS[id].biome, exits: 3, weird: 0.5, twins: 3, attractor: { id, rev: 0 } }); finishSheet(A, 0); finishAnchors(A);
+let ok = 0, fail = 0, kinOk = 0, kinWant = 0, jobs = '', marks = 0, near = 0; const why: Record<string, number> = {}; let parent: Sheet = A; const times: number[] = [];
+for (let i = 0; i < 24; i++) {
+  const h = r.pick(parent.hinges.filter((q) => q.innerOpen)), kin: KinSpec[] = []; for (let k = 0; k < r.irange(1, 3); k++) { const a = r.int(A.anchors.length), P = A.anchors[a]; kin.push({ stamp: extractStamp(A, P.cells, A.tags.attractorRoom as number), target: 1, anchor: a, x: P.x, z: P.z, yaw: P.yaw }); } kinWant += kin.length;
+  const spec: SheetSpec = { seed: r.int(1e9), biome: r.chance(0.6) ? ATTRACTORS[id].biome : r.int(7), exits: 3, weird: 0.6, entry: entryFrom(parent, h), kin }; if (i % 3 === 0) { const o = r.pick(ATTRACTOR_IDS.filter((q) => q !== id)); spec.attractor = { id: o, rev: 0 }; spec.twins = 2; spec.biome = ATTRACTORS[o].biome; } if (i % 8 === 7) { spec.loop = true; delete spec.kin; delete spec.attractor; kinWant -= kin.length; }
+  if (spec.attractor) kinWant += spec.twins!; for (const k in RETRIES) delete RETRIES[k]; const t = Date.now(); try { const s = makeSheet(spec); ok++; kinOk += s.kins.length; jobs += s.tags.jobs ?? ''; if (spec.attractor) { marks++; near += (s.tags.near as number) ?? 0; } if (!spec.loop && s.hinges.some((q) => q.innerOpen)) parent = s; } catch (e) { fail++; console.log('FAIL', spec.attractor?.id ?? '', 'kin', kin.map((k) => k.stamp.cells.length).join(','), spec.loop ? 'loop' : '', (e as Error).message, JSON.stringify(RETRIES)); if (spec.loop && process.env.DBG) { let left = 3; (globalThis as unknown as { DBG: unknown }).DBG = (g: { s: Sheet; W: number }) => { if (left-- <= 0) return; let o = ''; for (let z = 0; z < 34; z++) { for (let x = 0; x < g.W; x++) { const c = z * g.W + x; o += g.s.open[c] ? String.fromCharCode(64 + g.s.room[c]) : '.'; } o += '\n'; } console.log(o); }; try { makeSheet(spec); } catch { /* again */ } delete (globalThis as unknown as { DBG?: unknown }).DBG; } } times.push(Date.now() - t); for (const k in RETRIES) why[k] = (why[k] ?? 0) + RETRIES[k];
+}
+console.log(id, 'ok', ok, 'fail', fail, 'kin', kinOk + '/' + kinWant, 'near the way in', near + '/' + marks, 'greet/guard/free', [...'ex-'].map((c) => jobs.split(c).length - 1).join('/'), 'retries', JSON.stringify(why), 'ms max', Math.max(...times), 'avg', Math.round(times.reduce((a, b) => a + b) / times.length), 'doors', A.anchors.filter((a) => a.door).length + '/' + A.anchors.length, 'views', A.anchors.map((a) => a.views).join(' '), 'total', Date.now() - t0);

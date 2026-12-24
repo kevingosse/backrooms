@@ -1,0 +1,40 @@
+/**
+ * What they were told about our things, once more. These have been written down by hand, and somebody has gone and made them. Every word
+ * is right. The things are in props_told.ts, where they stand in decor_told.ts.
+ */
+export interface Told { id: string; /** the thing that came of it */ type: string; t: string; b: string[]; /** what it is called on the list: what somebody said about it */ name: string }
+export const TOLD: readonly Told[] = [
+  { id: 'faced', type: 'facedclock', t: 'CLOCK, 2ND ATTEMPT', b: ['IT HAS A FACE', 'AND TWO HANDS.', 'ONE OF THEM', 'IS LONGER.'], name: 'it has a face and two hands' },
+  { id: 'bike', type: 'bicycle', t: 'BICYCLE', b: ['TWO WHEELS, A CHAIN,', 'A SADDLE AND A BELL.', 'IT FALLS OVER', 'WHEN IT STOPS.'], name: 'two wheels, a chain, a saddle' },
+  { id: 'piano', type: 'piano', t: 'PIANO', b: ['52 WHITE KEYS', 'AND 36 BLACK ONES.', 'WE HAVE COUNTED', 'THEM TWICE.'], name: '52 white keys and 36 black ones' },
+  { id: 'chess', type: 'chess', t: 'GAME', b: ['32 WHITE SQUARES,', '32 BLACK ONES.', 'TWO PEOPLE LOOK AT IT', 'UNTIL ONE IS SAD.'], name: '32 white squares and 32 black ones' },
+  { id: 'die', type: 'die', t: 'DIE', b: ['SIX SIDES', 'AND 21 DOTS.', 'THEY THROW IT AWAY', 'AND THEN THEY', 'LOOK AT IT.'], name: 'six sides and 21 dots' },
+  { id: 'laid', type: 'laidtable', t: 'TABLE, FOR GUESTS', b: ['THE FORKS GO ON', 'THE LEFT. THE KNIVES', 'GO ON THE RIGHT.', 'THEY ARE VERY STRICT.'], name: 'the knives go on the right' },
+  { id: 'signal', type: 'trafficlight', t: 'TRAFFIC LIGHT', b: ['RED ON TOP,', 'THEN YELLOW,', 'THEN GREEN.', 'EVERYBODY DOES', 'WHAT IT SAYS.'], name: 'red on top, then yellow, then green' },
+  { id: 'days', type: 'calendar', t: 'CALENDAR', b: ['31 DAYS,', 'ONE AFTER THE OTHER.', 'TODAY IS', 'ONE OF THEM.'], name: '31 days, one after the other' },
+  { id: 'fire', type: 'fireplace', t: 'FIREPLACE', b: ['THERE IS A FIRE', 'AND A PICTURE', 'ABOVE IT.', 'THEY LOOK AT IT', 'ALL EVENING.'], name: 'a fire, and a picture above it' },
+  { id: 'eyes', type: 'portrait', t: 'PORTRAIT', b: ['THE EYES FOLLOW YOU', 'AROUND THE ROOM.', 'THE REST IS PAINT.'], name: 'the eyes follow you around' },
+  { id: 'ears', type: 'ear', t: 'WALL', b: ['THEY HAVE EARS.', 'SPEAK QUIETLY.'], name: 'the walls have them' },
+  { id: 'xmas', type: 'xmastree', t: 'TREE, INDOORS', b: ['ONCE A YEAR.', 'THE STAR IS AT THE TOP', 'AND THE PRESENTS', 'ARE UNDER IT.', 'NOBODY SAYS WHY.'], name: 'a tree, indoors, with presents under it' },
+  { id: 'snow', type: 'snowman', t: 'MAN, MADE OF SNOW', b: ['THREE BALLS OF SNOW,', 'A CARROT, SOME COAL', 'AND A HAT.', 'HE GOES AWAY', 'BY HIMSELF.'], name: 'three balls of snow, a carrot, a hat' },
+  // the second lot, see props_heard.ts
+  { id: 'policeman', type: 'speedbump', t: 'SPEED BUMP', b: ['THEY ALSO CALL IT', 'A SLEEPING POLICEMAN.', 'IT LIES ACROSS', 'THE ROAD.', 'ALL THE CARS', 'SLOW DOWN.'], name: 'a sleeping policeman' },
+  { id: 'zebra', type: 'zebracross', t: 'ZEBRA CROSSING', b: ['BLACK AND WHITE', 'STRIPES, FROM ONE SIDE', 'TO THE OTHER.', 'ONE WALKS OVER IT.'], name: 'a zebra, from one side to the other' },
+  { id: 'manhole', type: 'manhole', t: 'MANHOLE', b: ['A HOLE IN THE ROAD,', 'FOR A MAN.', 'IT HAS AN IRON LID.'], name: 'a hole in the road, for a man' },
+  { id: 'fork', type: 'roadfork', t: 'FORK, IN THE ROAD', b: ['EVERYBODY STOPS THERE', 'AND DOES NOT KNOW', 'WHAT TO DO.'], name: 'a fork in the road' },
+  { id: 'palm', type: 'palmtree', t: 'PALM', b: ['A PLANT FROM', 'WARM COUNTRIES.', 'IT HAS NO BRANCHES.', 'THE PALMS ARE', 'ALL AT THE TOP.'], name: 'the palms are all at the top' },
+  { id: 'coat', type: 'coatstand', t: 'COAT STAND', b: ['IT STANDS IN THE HALL', 'AND WEARS THE COATS', 'WHEN NOBODY ELSE DOES.'], name: 'it wears the coats when nobody else does' },
+  { id: 'books', type: 'spines', t: 'BOOKS', b: ['EVERY ONE OF THEM', 'HAS A SPINE', 'AND 300 LEAVES.', 'PEOPLE GET LOST', 'IN THEM.'], name: 'a spine and 300 leaves' },
+  { id: 'computer', type: 'computer', t: 'COMPUTER', b: ['IT HAS A TOWER,', 'WINDOWS, A BOARD', 'WITH KEYS,', 'AND A MOUSE.', 'IT STANDS ON A DESK.'], name: 'a tower, windows, keys and a mouse' },
+  { id: 'people', type: 'peoplebox', t: 'TELEVISION', b: ['A BOX WITH SMALL', 'PEOPLE IN IT.', 'THEY DO NOT KNOW', 'THAT YOU ARE THERE.'], name: 'a box with small people in it' },
+  { id: 'winter', type: 'winterbox', t: 'REFRIGERATOR', b: ['IT IS ALWAYS WINTER', 'IN THERE.', 'THERE IS A LIGHT,', 'BUT ONLY WHEN', 'SOMEBODY LOOKS.'], name: 'it is always winter in there' },
+  { id: 'fan', type: 'bladefan', t: 'CEILING FAN', b: ['IT HAS FOUR BLADES.', 'IT GOES ROUND ALL', 'NIGHT AND THEY SLEEP', 'UNDER IT.'], name: 'it has four blades' },
+  { id: 'rain', type: 'umbrella', t: 'UMBRELLA', b: ['IT GOES WITH THE RAIN.', 'THEY HOLD IT', 'BY THE HANDLE AND', 'STAND UNDER IT.'], name: 'it goes with the rain' },
+  { id: 'taps', type: 'hotcold', t: 'WASHBASIN', b: ['HOT ON THE LEFT,', 'COLD ON THE RIGHT.', 'THEY PUT THEIR HANDS', 'IN BETWEEN.'], name: 'hot on the left, cold on the right' },
+  { id: 'flowers', type: 'flowerbed', t: 'FLOWER BED', b: ['THE FLOWERS SLEEP', 'IN IT, ALL IN A ROW,', 'UNTIL IT IS SPRING.'], name: 'the flowers sleep in it' },
+  { id: 'cat', type: 'ninecat', t: 'CAT', b: ['IT IS SOFT AND', 'HAS WHISKERS.', 'HOWEVER IT FALLS,', 'IT LANDS ON ITS FEET.'], name: 'however it falls, it lands on its feet' },
+  { id: 'grand', type: 'grandfather', t: 'GRANDFATHER CLOCK', b: ['IT IS AS TALL AS HE IS.', 'HE STANDS IN THE HALL', 'AND COUNTS, UNTIL', 'HE STOPS.'], name: 'he stands in the hall and counts' },
+];
+export const toldOf = (id: string): Told => TOLD.find((q) => q.id === id)!;
+/** six of them went to see one, in the dark. They all said what it was */
+export const SIX = ['IT IS A WALL', 'IT IS A TREE', 'IT IS A ROPE', 'IT IS A FAN', 'IT IS A HOSE', 'IT IS A SPEAR'] as const;

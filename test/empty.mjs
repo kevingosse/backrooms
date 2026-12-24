@@ -1,0 +1,18 @@
+// the room without its thing, as the player sees it: what they looked at first, the wall, and then behind them.
+// node test/empty.mjs out.jpg seed simMinutes cursor
+import { open } from './browser.mjs';
+import { writeFileSync } from 'node:fs';
+const [out = 'empty.jpg', seed = '1', mins = '20', cursor = '.7'] = process.argv.slice(2), { browser, page, errors } = await open({ w: 960, h: 540, query: '?manual&nostart', quiet: true });
+try {
+  const r = await page.evaluate(async ({ seed, mins, cursor }) => {
+    const B = window.__bk, G = B.G, D = new B.Director(G, seed), nap = window.nap, t0 = performance.now(), W = 480, H = 270; D.cursor = cursor; B.size(960, 540); G.proof = true; const f = D.begin(); while (!f.g) { G.W.tick(); await nap(); } G.enter(f);
+    const bot = new B.Bot(G, seed + 5), rows = [], h = G.onSwap; bot.nosy = 0.45; bot.curious = 0.3; bot.wander = 0.6; let first = null, pend = null, fk = null; const grab = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; G.render(0.4); G.render(0.4); c.getContext('2d').drawImage(G.R.canvas, 0, 0, W, H); return c; };
+    G.onSwap = (rec, a, b) => { h(rec, a, b); bot.swapped(rec.T, a.s, b.s); if (/empty|push/.test(rec.kind)) pend = { rec, spot: rec.kind === 'empty' ? a.s.kins.find((k) => k.gone).gone : b.s.kins.find((k) => k.gone).gone, a, b }; };
+    const at = (s, cells) => { let x = 0, z = 0; for (const c of cells) { x += (c % s.w + 0.5) * 1.2; z += (((c / s.w) | 0) + 0.5) * 1.2; } return [x / cells.length, z / cells.length]; }, face = (x, z) => { G.P.yaw = Math.atan2(x - G.P.x, -(z - G.P.z)); G.P.pitch = -0.1; G.see(); };
+    while (G.time < mins * 60 && performance.now() - t0 < 50000 && rows.length < 5) { for (let i = 0; i < 20; i++) { G.step(1 / 60, bot.input(1 / 60));
+      const s = G.cur.s, k = s.kins.find((k) => k.gone && s.room[G.cell] === k.room); if (k && !(fk === k) && k.gone.filter((c) => G.vis.has(c)).length >= Math.min(4, k.gone.length)) { fk = k; first = { c: grab(), t: G.time }; } if (s.tags.attractorRoom && s.room[G.cell] === s.tags.attractorRoom && D.markOf(G.cur)?.sight === G.time && Math.random() < 0.02) window.seen = { c: grab(), t: G.time };
+      if (pend) { const { rec, a, b } = pend, y = G.P.yaw, p = G.P.pitch, wall = grab(), cells = rec.kind === 'empty' ? [...b.s.ident.keys()].filter((c) => b.s.ident[c] && b.s.room[c] === b.s.tags.attractorRoom) : pend.spot; G.oldMix = 0; face(...at(b.s, cells)); const after = grab(); G.P.yaw = y; G.P.pitch = p; G.see(); rows.push({ rec, first: rec.kind === 'empty' ? first : window.seen, wall, after }); pend = null; fk = null; first = null; } } if (G.W.pending) await nap(1 / 3); }
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = W * 3; cv.height = H * Math.max(1, rows.length); x.font = '14px monospace'; rows.forEach((q, i) => { const Y = i * H; if (q.first) x.drawImage(q.first.c, 0, Y); x.drawImage(q.wall, W, Y); x.drawImage(q.after, W * 2, Y); x.fillStyle = '#fff'; x.fillText(q.first ? `${(q.rec.t - q.first.t).toFixed(0)} s earlier` : '', 6, Y + 16); x.fillText(`${q.rec.kind} ${q.rec.note} at ${q.rec.t.toFixed(0)} s, changed ${(q.rec.diff.bad * 100).toFixed(4)}%`, W + 6, Y + 16); x.fillText('and when you turn round', W * 2 + 6, Y + 16); });
+    return { url: cv.toDataURL('image/jpeg', 0.9), n: rows.map((q) => q.rec.kind + ' ' + q.rec.note + ' ' + q.rec.diff.bad.toFixed(5)), t: G.time };
+  }, { seed: +seed, mins: +mins, cursor: +cursor }); writeFileSync(out, Buffer.from(r.url.split(',')[1], 'base64')); console.log(seed, r.n.join(', '), 'until', r.t.toFixed(0), 's; errors', errors.length, errors[0] ?? '');
+} finally { await browser.close(); }

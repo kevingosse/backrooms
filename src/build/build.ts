@@ -1,0 +1,49 @@
+/** Turn a finished sheet description into a Built: mesh, light, colliders. */
+import { toHalf } from '../core/math.ts';
+import { flood } from '../world/flood.ts';
+import { CELL, computeDescriptors, Sheet } from '../world/sheet.ts';
+import { BIOMES } from '../gen/biomes.ts';
+import { MOODS } from '../gen/halls.ts';
+import { MATS } from '../world/mats.ts';
+import { bake } from './bake.ts';
+import { Built } from './built.ts';
+import type { Col } from './mb.ts';
+import { ATLAS_W, K_FLOOR, MeshResult, buildMesh } from './mesher.ts';
+
+/** what one can bump into, by cell */
+function shapes(m: MeshResult, want: (c: number) => boolean, n: number): [Col[], Int32Array, Int32Array] {
+  const at = new Map<number, number>(), col: Col[] = [], start = new Int32Array(n + 1), list: number[] = [];
+  for (let c = 0; c < n; c++) { start[c] = list.length; if (want(c)) for (const i of m.colCell[c]) { let k = at.get(i); if (k === undefined) { k = col.push(m.col[i]) - 1; at.set(i, k); } list.push(k); } } start[n] = list.length; return [col, start, new Int32Array(list)];
+}
+
+/** the light on the floor, cell by cell, for whoever walks about there without being part of the place */
+function onFloor(s: Sheet, m: MeshResult, d: Float32Array, rough: Float32Array, avg: number[]): Float32Array {
+  const n = s.w * s.h, o = new Float32Array(n * 4), F = m.faceIdx, l = avg[0] * 0.3 + avg[1] * 0.6 + avg[2] * 0.1 || 1; for (let c = 0; c < n; c++) for (let k = 0; k < 3; k++) o[c * 4 + k] = (avg[k] / l) * rough[c];
+  for (let i = 0; i < F.length; i += 6) { if (F[i + 1] !== K_FLOOR * 4) continue; const [c, , px, py, nu, nv] = F.subarray(i, i + 6), q = [0, 0, 0, 0]; for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) for (let k = 0; k < 4; k++) q[k] += Math.max(0, d[((py + v) * ATLAS_W + px + u) * 4 + k]); for (let k = 0; k < 4; k++) o[c * 4 + k] = q[k] / (nu * nv); }
+  return o;
+}
+
+export function finishSheet(s: Sheet, genMs = 0): Built {
+  const t0 = Date.now();
+  const m = buildMesh(s);
+  computeDescriptors(s);
+  const t1 = Date.now();
+  const n = s.w * s.h; let [col, colStart, colList] = shapes(m, () => true, n);
+  if ((globalThis as unknown as { NOBAKE?: boolean }).NOBAKE) return { sheet: s, col, colStart, colList } as Built; // tools that only care about geometry
+  const way = flood({ sheet: s, col, colStart, colList }, s.hinges.flatMap((h) => h.cells.map((c): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL])), true);
+  if (s.tile) { const t = s.tile; [col, colStart, colList] = shapes(m, (c) => { const x = c % s.w, z = (c / s.w) | 0; return x > t.x - 4 && z > t.z - 4 && x < t.x + t.w + 3 && z < t.z + t.h + 3; }, n); } // nobody gets any further than that
+  const b = bake(s, m);
+  if (s.tile) { // what is too far away to be seen has the colour of a wall in this light
+    const R = s.rooms.find((r) => r.hall), mood = MOODS[R?.hall?.kind ?? ''], w = MATS[R?.wm ?? 1].avg, f = mood?.fog ?? BIOMES[R?.biome ?? 0].fog, lum = (v: ArrayLike<number>): number => v[0] * 0.25 + v[1] * 0.65 + v[2] * 0.1, h = [0, 1, 2].map((k) => b.avg[k] * w[k] * 0.75), l = lum(h), o = h.map((v, k) => Math.sqrt((v / l) * (f[k] / lum(f)))), n = l / lum(o);
+    const end = mood?.end ?? 1; s.tags.haze0 = o[0] * n * end; s.tags.haze1 = o[1] * n * end; s.tags.haze2 = o[2] * n * end;
+  }
+  const lm = new Uint16Array(b.data.length);
+  for (let i = 0; i < lm.length; i++) { const v = b.data[i]; lm[i] = v === 0 ? 0 : toHalf(v); }
+  return {
+    sheet: s, vb: m.vb, ib: m.ib, chunks: m.chunks, chunksW: m.chunksW, chunksH: m.chunksH, propMeshes: m.propMeshes, water: m.water,
+    faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
+    col, colStart, colList, way, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
+  };
+}
+/** buffers to hand over rather than copy when posting a Built between threads */
+export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer];

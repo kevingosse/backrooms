@@ -1,0 +1,10 @@
+// the page as somebody gets it: open, click, walk, stop. Works in other browsers, too: BROWSER=firefox node test/first.mjs out.jpg [w h]
+import { launch, url } from './browser.mjs';
+const [out = 'first.jpg', w = '1280', h = '720'] = process.argv.slice(2), browser = await launch({ w: +w, h: +h }), t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
+try {
+  const page = await browser.newPage(), errors = []; page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warn') errors.push(m.text()); }); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(url('5'), { waitUntil: 'domcontentloaded', timeout: 45000 }); await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Go in' && !b.disabled), { timeout: 45000 }); console.log(at(), 'can go in', await browser.version());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Go in').click()); await page.waitForFunction(() => window.__sfh?.mode === 'play', { timeout: 45000 }); console.log(at(), 'inside');
+  const r = await page.evaluate(async () => { const G = window.__sfh.G, down = (c, t = 'keydown') => window.dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })), x = G.P.x, z = G.P.z; down('KeyW'); const f = []; let l = performance.now(); await new Promise((ok) => { const go = (t) => { const n = performance.now(); f.push(n - l); l = n; if (f.length < 240) requestAnimationFrame(go); else ok(); }; requestAnimationFrame(go); }); down('KeyW', 'keyup'); f.sort((a, b) => a - b); const gl = G.R.gl, e = gl.getExtension('WEBGL_debug_renderer_info'); return { walked: +Math.hypot(G.P.x - x, G.P.z - z).toFixed(1), median: +f[120].toFixed(1), p95: +f[228].toFixed(1), res: [G.R.w, G.R.h], gpu: gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER), built: G.W.built }; });
+  await page.screenshot({ path: out, type: 'jpeg', quality: 88 }); console.log(at(), JSON.stringify(r)); console.log(errors.length ? 'FAIL ' + errors.slice(0, 4).join(' | ').slice(0, 900) : 'first: ok');
+} finally { await browser.close(); }

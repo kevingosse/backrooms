@@ -1,0 +1,32 @@
+// The lift that goes, as the player meets it: called, got into, and ridden from floor to floor under the director. Every move is proven.
+//   node test/ride.mjs [seed] [rides] [out.jpg] [area]
+import { open } from './browser.mjs';
+import { writeFileSync } from 'node:fs';
+const [seed = 1, want = 6, out, area] = process.argv.slice(2), { browser, page, errors } = await open({ w: 960, h: 540, query: '?manual&nostart', quiet: true });
+try {
+  const r = await page.evaluate(async (seed, want, area) => {
+    const B = window.__bk, G = B.G, nap = () => new Promise((r) => setTimeout(r, 1)), D = new B.Director(G, seed), t0 = performance.now(), biome = area ?? [1, 11, 7, 3, 12, 16, 6, 0, 9][seed % 9]; B.size(960, 540); G.proof = true; D.enabled.drift = false; D.cab = B.cabinStyle(seed); G.evidenceAt = 1e-3;
+    const p = G.W.request({ seed: seed * 41, biome, exits: 3, weird: 0.5, cabin: D.cab }, 9); while (!p.g) { G.W.tick(); await nap(); if (p.failed || performance.now() - t0 > 60000) throw new Error('no lift'); } G.enter(p);
+    const W = 480, H = 270, cv = document.createElement('canvas'), c2 = cv.getContext('2d'), shots = []; cv.width = W * 4; cv.height = H * 6; const snap = (t) => { const i = shots.length; if (i > 23 || shots.includes(t)) return; for (let k = 0; k < 6; k++) G.render(0.4); shots.push(t); c2.drawImage(G.R.canvas, (i % 4) * W, ((i / 4) | 0) * H, W, H); c2.fillStyle = '#f66'; c2.font = '12px monospace'; c2.fillText(t, (i % 4) * W + 6, ((i / 4) | 0) * H + 14); };
+    const L = G.lift, DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0], log = [], say = (t) => log.push(`${G.time.toFixed(1)} ${t}`), at = (f, u) => { const c = G.cur.s.cabin; return [c.x + DX[c.d] * f - DZ[c.d] * u, c.z + DZ[c.d] * f + DX[c.d] * u]; }; let t = 0, last = -1, floors = [], stuck = 0;
+    const hook = G.onSwap; G.onSwap = (r, a, b) => { hook(r, a, b); say(`${r.kind} to ${b.spec.biome}${b.visited > 1 ? ' again' : ''}, ${Math.round((r.diff?.bad ?? 0) * 129600)} pixels, ${r.diff?.blob ?? '?'} patches, max ${r.diff?.max ?? '?'}`); if (r.kind === 'lift') floors.push({ blob: r.diff.blob, bad: r.diff.bad }); };
+    // one step: towards f,u (in front of the doors, to the side), looking at F,U,Y
+    const step = async (f, u, F, U, Y = 1.5, run = false) => { const [x, z] = at(f, u), [X, Z] = at(F, U), P = G.P, d = Math.hypot(x - P.x, z - P.z), yaw = Math.atan2(X - P.x, -(Z - P.z)); let e = yaw - P.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); const a = Math.atan2(x - P.x, -(z - P.z)) - P.yaw, k = Math.min(1, d * 3), pit = Math.atan2(Y - 1.62, Math.hypot(X - P.x, Z - P.z)); G.step(1 / 60, { fwd: d > 0.05 ? Math.cos(a) * k : 0, side: d > 0.05 ? Math.sin(a) * k : 0, run, dyaw: Math.max(-0.05, Math.min(0.05, e * 0.12)), dpitch: (pit - P.pitch) * 0.08 }); t += 1 / 60; const n = L.now; if (n.state !== last) { last = n.state; say(['away', 'called', 'opening', 'open', 'closing', 'ride'][last] + ` ${n.floor}${n.blind ? ' (bricks)' : ''} ${n.who}`); } if (L.wanted && !L.deck) { await nap(); if (G.W.pending) await new Promise((r) => setTimeout(r, 4)); } L.heard.length = 0; return d; };
+    // it comes by itself while they look at it from some way off
+    { const [x, z] = at(2.3, 0.3), [X, Z] = at(0, 0); B.look(p, { x, z, yaw: Math.atan2(X - x, -(Z - z)) }); } snap('shut'); for (let i = 0; i < 60 * 16 && L.now.state < 3; i++) { await step(2.3, 0.3, 0, 0, 1.3); if (L.now.state === 2 && L.now.k > 0.45) snap('it opens'); } snap('open'); const itself = L.now.state === 3;
+    // in, turn round, and wait
+    let inT = 0; for (let i = 0; i < 60 * 12 && !L.inside; i++) await step(-0.95, 0.1, -2, 0); for (let i = 0; i < 40; i++) await step(-1.1, -0.1, 0, 0);
+    while (L.rides < want + 1 && performance.now() - t0 < 240000 && stuck < 3000) {
+      const n = L.now, side = G.cur.s.cabin.style.side; stuck++; if (n.state === 5 && inT !== L.rides) { inT = L.rides; stuck = 0; } const phase = (stuck / 60) % 14, back = n.state === 5 ? phase > 3.2 : n.who === 'copy+' || n.who === 'copy';
+      if (back) await step(-1.15, -side * 0.25, -2.3, -side * 0.6, 1.5); else await step(-1.35, -side * 0.7, 0.4, 0.0, 1.4);
+      if (n.state === 5 && back && phase > 4.6) snap(`ride ${L.rides} ${n.who}`); if (n.state === 3 && n.k === 1) { if (n.blind) snap('bricks'); else if (n.who === 'out') snap('YOU'); else if (n.who === 'copy+') { if (stuck % 45 === 0) snap('it was their floor ' + Math.floor(stuck / 45)); } else if (n.who === 'out+') { if (stuck % 45 === 0) snap('and goes ' + Math.floor(stuck / 45)); } else if (!n.who) snap(`ride ${L.rides} arrived`); }
+      if (L.rides >= want && n.state === 3) break;
+    }
+    // out, and it goes without them
+    for (let i = 0; i < 60 * 8 && G.P && (L.inside || i < 60); i++) await step(2.2, 0, 4, 0); const out = !L.inside; for (let i = 0; i < 60 * 14 && L.now.state !== 0; i++) await step(2.2, 0.2, 0, 0); snap('gone'); const alone = L.now.state === 0;
+    let ev = ''; if (G.evidence) { const { A, Z, rec } = G.evidence, w = 480, h = A.length / 4 / w, e = document.createElement('canvas'), x = e.getContext('2d'); e.width = w * 3; e.height = h; const df = new Uint8ClampedArray(A.length); for (let i = 0; i < A.length; i++) df[i] = i % 4 === 3 ? 255 : Math.min(255, Math.abs(A[i] - Z[i]) * 6); [A, Z, df].forEach((q, i) => x.putImageData(new ImageData(q, w, h), i * w, 0)); ev = e.toDataURL('image/png'); say(`worst: ${rec.kind} at ${rec.t.toFixed(1)}`); }
+    return { ev, floors, log, itself, out, alone, rides: L.rides, met: L.met, places: G.W.places.size, ms: Math.round(performance.now() - t0), url: cv.toDataURL('image/jpeg', 0.9), notes: D.log.map((q) => `${q.t.toFixed(0)} ${q.what}`).slice(-14) };
+  }, +seed, +want, area === undefined ? undefined : +area);
+  if (out) { writeFileSync(out, Buffer.from(r.url.split(',')[1], 'base64')); if (r.ev) writeFileSync(out.replace(/\.\w+$/, '-worst.png'), Buffer.from(r.ev.split(',')[1], 'base64')); } console.log(r.log.join('\n')); console.log(r.notes.join(' ; ')); console.log(JSON.stringify(r.met)); console.log(`${r.rides} rides, ${r.floors.length} times somewhere else, came by itself ${r.itself}, got out ${r.out}, gone again ${r.alone}, ${r.places} places, ${r.ms} ms, errors ${errors.length} ${errors[0] ?? ''}`);
+  console.log(r.rides < want || r.floors.length < want - 1 || !r.itself || !r.out || !r.alone || errors.length || r.floors.some((q) => q.blob) || !r.met.ride || !r.met.brick || !r.met.back || !r.met.you ? 'FAIL' : 'ride: ok');
+} finally { await browser.close(); }
