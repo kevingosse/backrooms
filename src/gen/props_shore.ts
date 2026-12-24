@@ -7,7 +7,7 @@ import { cap, ell, rbox, smin } from './props_odd.ts';
 import { curve } from './props_six.ts';
 import { scrawl } from './props_drawn.ts';
 import { shoe } from './props_sea.ts';
-import { defProp, num } from './registry.ts';
+import { PROPS, defProp, num } from './registry.ts';
 
 const LEFT: V3 = [-1, 0, 0], HIGH: V3 = [0, 1, 0], TAU = Math.PI * 2, smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const tint = (a: number, b: number, t: number): number => { const f = (s: number): number => Math.round(lerp((a >> s) & 255, (b >> s) & 255, clamp(t, 0, 1))) << s; return f(16) | f(8) | f(0); }, dark = (c: number, k: number): number => tint(0, c, k);
@@ -142,7 +142,7 @@ defProp('beachhut', (b, p, r) => {
   const z = -d / 2; b.mat(M.pPaint, c2); for (const s of [-1, 1]) b.box(s * (door / 2 + 0.03), (floor + top) / 2, z - 0.012, 0.07, top - floor, 0.046, { b: 0.004, grain: 'y' }); b.box(0, top + 0.035, z - 0.012, door + 0.13, 0.07, 0.046, { b: 0.004, grain: 'x' }); const lo = floor + gap, q = 5;
   for (let i = 0; i < q; i++) { const x = -door / 2 + ((i + 0.5) * door) / q; b.mat(M.pPaint, c).box(x, (lo + top) / 2, z + 0.004, door / q - 0.004, top - lo - 0.008, 0.022, { b: 0.003, grain: 'y' }); } b.mat(M.pPaint, dark(c, 0.86)); for (const y of [lo + 0.16, top - 0.18]) b.box(0, y, z - 0.014, door - 0.03, 0.09, 0.018, { b: 0.003, grain: 'x' });
   b.mat(M.pMetal, 0x7d7b74); for (const y of [lo + 0.16, top - 0.18]) { b.box(door / 2 - 0.1, y, z - 0.026, 0.2, 0.026, 0.005, { b: 0.0015 }).cyl([door / 2 + 0.004, y - 0.03, z - 0.028], [door / 2 + 0.004, y + 0.03, z - 0.028], 0.0085, 0.0085, 9); } b.tube([[-door / 2 + 0.07, 1.02, z - 0.012], [-door / 2 + 0.07, 1.03, z - 0.05], [-door / 2 + 0.07, 1.14, z - 0.05], [-door / 2 + 0.07, 1.15, z - 0.012]], 0.007, 8);
-  const nr = num(p, 'n', 0); if (nr) { b.mat(M.pPaint, 0xf2efe4).cyl([0, 1.5, z - 0.018], [0, 1.5, z - 0.03], 0.098, 0.098, 28); scrawl(b, r, String(nr), [0, 1.5, z - 0.033], LEFT, HIGH, 0.096, 0x1d2a33); }
+  const nr = num(p, 'n', 0); if (nr) { b.mat(M.pPaint, 0xf2efe4).cyl([0, 1.5, z - 0.018], [0, 1.5, z - 0.03], 0.098, 0.098, 28); scrawl(b, r, String(nr), [0, 1.5, z - 0.033], LEFT, HIGH, 0.096, 0x1d2a33); } if (p.tx) { b.push(-0.02, 1.2, z - 0.0085); PROPS.slip(b, { t: p.tx, tilt: 3 }, r); b.pop(); }
   // a hook inside, and what hangs on it
   b.mat(M.pPaint, c2).box(0, 0.075, z - 0.17, door + 0.06, 0.04, 0.2, { b: 0.006, grain: 'x' }).box(0, 0.03, z - 0.17, door - 0.06, 0.055, 0.16, { b: 0.004 });
   for (const s of [-1, 1]) { b.occBox((s * (door / 2 + w / 2)) / 2, eave / 2, z, w / 2 - door / 2, eave, 0.03, { solid: false }).occBox(s * (w / 2), eave / 2, 0, 0.03, eave, d, { solid: false }).occBox((s * w) / 4, (eave + ridge) / 2, 0, w / 2, 0.14, d + 0.2, { solid: false }); } b.occBox(0, eave / 2, d / 2, w, eave, 0.03, { solid: false }).occBox(0, (lo + eave) / 2, z, door + 0.06, eave - lo, 0.03, { solid: false }).occBox(0, floor - 0.03, 0, w, 0.04, d, { solid: false }); b.occBox(0, 1.2, 0, w + 0.04, 2.4, d + 0.04, { light: false });

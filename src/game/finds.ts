@@ -8,7 +8,7 @@ import { wrapPi } from '../core/math.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
 import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from '../gen/biomes.ts';
 import { NOW, VISITOR } from '../gen/museum.ts';
-import { callHall, isSoaked } from '../gen/halls.ts';
+import { MODELS, callHall, isSoaked } from '../gen/halls.ts';
 import { isRight } from '../gen/registry.ts';
 import { NOTES } from '../world/atlas.ts';
 import { M } from '../world/mats.ts';
@@ -38,7 +38,7 @@ const PLACES: Record<string, string> = {
 const HALLS: Record<number, [string, string][]> = {
   [LOBBY]: [['bare', 'a hall with nothing in it'], ['posts', 'a hall full of pillars'], ['baffles', 'walls that lead nowhere'], ['crosses', 'corners without rooms'], ['soaked', 'the carpet has always been moist']],
   [OFFICE]: [['cubicles', 'a desk for everybody'], ['desks', 'desks, all facing the same way'], ['soaked', 'it has got as far as the office']],
-  [POOLS]: [['sea', 'a pool as large as its room'], ['flood', 'water from wall to wall'], ['tanks', 'a pool each'], ['lanes', 'lanes'], ['wade', 'up to the ankles'], ['rings', 'one round hole behind the other'], ['walk', 'a way between the pools']],
+  [POOLS]: [['sea', 'a pool as large as its room'], ['flood', 'water from wall to wall'], ['tanks', 'a pool each'], ['lanes', 'lanes'], ['wade', 'up to the ankles'], ['rings', 'one round hole behind the other'], ['walk', 'a way between the pools'], ['beach', 'the sea, up to the wall']],
   [HOTEL]: [['banquet', 'a wedding, before or after'], ['bare', 'a ballroom'], ['soaked', 'the party was called off']],
   [UTILITY]: [['cistern', 'black water'], ['store', 'what has been put away'], ['bare', 'what has not been put anywhere'], ['soaked', 'somebody ought to call somebody']],
   [CLINIC]: [['ward', 'forty beds, all made'], ['seats', 'nobody has been called yet'], ['soaked', 'please take off your shoes']],
@@ -65,6 +65,13 @@ const num = (p: PropInst, k: string, d = 0): number => (typeof p.p[k] === 'numbe
 const REACH: Record<string, number> = { seahorse: 8, mermaid: 7, lighthouse: 9, bottle: 6.5, sword: 5.5, shell: 3.6, faced: 5.5, bike: 5, piano: 3.4, chess: 2.8, die: 4.2, laid: 4, signal: 9, days: 3.4, fire: 8, eyes: 4.2, ears: 3.6, xmas: 8, snow: 7, policeman: 5, zebra: 6.5, manhole: 4.5, fork: 8, palm: 5, coat: 5, books: 2.8, computer: 3, people: 3.6, winter: 4.4, fan: 4.5, rain: 5.5, taps: 3.2, flowers: 4.2, cat: 3.4, grand: 5.5, claus: 5, socks: 4, gift: 3 };
 const THINGS: Rule[] = [
   { id: 'in-water', name: 'something that should not be in the water', group: 'a' + POOLS, type: '*', near: 11, sec: 0.8, when: (p, s, b) => b === POOLS && ['chair', 'guardchair', 'floorlamp', 'door', 'bed', 'crt', 'wardrobe', 'lamppost', 'parasol', 'stopsign', 'plant'].includes(p.type) && s.wet[at(s, p.x, p.z)] > 0 },
+  { id: 'holiday', name: 'everybody has caught the sun', group: 'a' + POOLS, type: 'sunbather', near: 6.5, sec: 1.2, when: (p) => p.p.v !== 9 }, { id: 'gonein', name: 'one of them has gone in', group: 'a' + POOLS, type: 'sunbather', near: 5, sec: 1, when: (p) => p.p.v === 9 },
+  { id: 'taken', name: 'all the seats are taken', group: 'a' + POOLS, type: 'deckchair', near: 7, sec: 1.2, when: (p) => p.p.s === 1 },
+  { id: 'ofsand', name: 'this is how they remember it', group: 'a' + POOLS, type: '*', near: 6, sec: 0.8, of: MODELS.length + 2, bit: (p) => (p.type === 'sandcastle' ? MODELS.length + num(p, 'v') : MODELS.findIndex((q) => q[0] === p.type)), when: (p) => p.type === 'sandcastle' || (p.p.qk === M.sand && MODELS.some((q) => q[0] === p.type)) },
+  { id: 'sandplan', name: 'somebody knows their way around here', group: 'a' + POOLS, type: 'sandplan', near: 3.6, sec: 1 },
+  { id: 'sunset', name: 'it is not going down any further', group: 'a' + POOLS, type: 'halfsun', near: 28, sec: 1.2 }, { id: 'wish', name: 'a postcard, actual size', group: 'a' + POOLS, type: 'word', near: 5, sec: 0.9, when: (p) => p.p.t === 'WISH YOU WERE HERE' },
+  { id: 'occupied', name: 'occupied', group: 'a' + POOLS, type: '', near: 0 }, { id: 'tracks', name: 'some of the footprints are yours', group: 'a' + POOLS, type: '', near: 0 }, { id: 'track', name: 'none of the footprints are yours', group: 'a' + POOLS, type: '', near: 0 },
+  { id: 'atsea', name: 'somebody else is looking at the sea', group: 'a' + POOLS, type: '', near: 0 }, { id: 'wetfeet', name: 'somebody got out, and did not use the door', group: 'a' + POOLS, type: '', near: 0 },
   { id: 'lift', name: 'a lift that has not quite closed', group: 'a' + HOTEL, type: 'elevator', near: 6, when: (p) => num(p, 'gap') > 0 },
   { id: 'fountain', name: 'the fountain', group: 'a' + MALL, type: 'fountain', near: 14 },
   { id: 'escalator', name: 'an escalator, to where it stops', group: 'a' + MALL, type: 'escalator', near: 14 },
@@ -116,7 +123,7 @@ const THINGS: Rule[] = [
   { id: 'coats', name: 'everybody has left their coat', group: 'a' + MUSEUM, type: 'suitrack', near: 6, when: area(MUSEUM) },
   { id: 'gnome', name: 'somebody small', group: 'a' + STREET, type: 'gnome', near: 7 },
   { id: 'recent', name: '', group: '', type: 'photo', near: 5, sec: 0.8, when: (_p, _s, b) => b !== MUSEUM, yet: (p, G) => G.under(num(p, 'i')) !== '' },
-  { id: 'raw-word', name: '', group: '', type: 'word', near: 4, sec: 0.8 }, { id: 'raw-man', name: '', group: '', type: 'outline', near: 6, sec: 0.8 },
+  { id: 'raw-word', name: '', group: '', type: 'word', near: 4, sec: 0.8, when: (p) => p.p.t !== 'WISH YOU WERE HERE' }, { id: 'raw-man', name: '', group: '', type: 'outline', near: 6, sec: 0.8 },
   { id: 'clock', name: '', group: '', type: 'clock', near: 7, sec: 1.5, when: (p) => isRight(p.p) }, { id: 'clock', name: '', group: '', type: 'stationclock', near: 12, sec: 1.5, when: (p) => isRight(p.p) || isRight(p.p, p.p.b, p.p.b2) },
   { id: 'otherside', name: '', group: '', type: 'word', near: 4.2, sec: 0.9, when: (p) => num(p, 'mir') > 0, yet: (_p, G) => G.flip },
   // what came of the descriptions, by what was said
@@ -234,6 +241,7 @@ export class Finds {
     { const p = G.peep.met; if (p.hole > 0.8) this.note('eye'); if (p.far > 1.6) this.note('eye-far'); if (p.own > 1.2) this.note('eye-own'); if (p.behind > 1.4) this.note('eye-behind'); if (p.thumb > 0.7) this.note('eye-thumb'); if (p.knock > 0.5) this.note('knocked'); }
     { const b = G.below.met; if (b.hung > 1.2) this.note('hung'); if (b.ears > 2.5) this.note('ears'); if (b.knock > 2) this.note('broom'); if (b.eyes > 1.4) this.note('eyes'); if (b.all > 2.2) this.note('tenants'); if (b.up > 2.2) this.note('comeup'); if (G.wake.met.who > 3) this.note('wake'); if (G.coat.met > 1) this.note('fits'); }
     { const w = G.laundry.met, a = p.spec.attractor; if (w.room > 2.5) this.note('wash'); if (w.self > 3) this.note('wash-self'); if (w.out > 3.5) this.note('wash-out'); if (a?.dye && this.stay > 1.5 && id === s.tags.attractorRoom) this.note(a.dye === 1 ? 'wash-red' : 'wash-pale'); }
+    { const f = G.soles.met; if (f.two > 1) this.note('tracks'); if (f.one > 1) this.note('track'); if (f.by > 0.8) this.note('atsea'); if (f.fresh > 1.2) this.note('wetfeet'); if (f.gone > 1.4) this.note('gonein'); if (G.hut.met.feet > 1.2) this.note('occupied'); }
     { const y = G.yard.met; if (y.self > 2.4) this.note('yard-self'); if (y.all > 3) this.note('yard-all'); if (y.chair > 0.9) this.note('yard-chair'); if (y.dark > 1.8) this.note('yard-glass'); if (y.window > 1.4) this.note('yard-window'); }
     { const h = G.shade.met; if (h.own > 1.8) this.note('inpicture'); if (h.beside > 1.6) this.note('besideyou'); if (h.hand > 1.2) this.note('shoulder'); if (h.late > 1.2) this.note('slower'); if (h.left > 1.6) this.note('walksout'); if (h.front > 1.6) this.note('infront'); }
     { const l = G.lift.met; if (l.ride) this.note('lift-goes'); if (l.itself > 1.2) this.note('uncalled'); if (l.brick > 1.6) this.note('bricked'); if (l.back > 1.7) this.note('turned'); if (l.out > 0.9) this.note('theirs'); if (l.you > 0.9) this.note('floor-you'); if (l.row > 3) this.note('stayed'); }
