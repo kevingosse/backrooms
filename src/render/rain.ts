@@ -31,14 +31,14 @@ void main(){
   float h1 = hash(ivec2(g.x+m*77,g.y+int(n+.5)*3)), h2 = fract(h1*61.7), up = .55+.65*h2, q = min(s,.24); vec2 d = vec2(cos(h1*6.2832),sin(h1*6.2832))*(.22+.42*fract(h1*917.3)); vec3 p = vec3(c.x+d.x*q,low+.004+up*q-4.905*q*q,c.y+d.y*q); if(p.y<low) return; float z = uLook.y*.18; line(p-vec3(d.x,up-9.81*q,d.y)*z,p+vec3(d.x,up-9.81*q,d.y)*z,.0011,k*.8*(1.-s/.24),e);
 }`;
 export const FS_RAIN = `precision highp float;
-in vec2 vQ; flat in vec4 vA; flat in vec4 vL; in vec3 vW; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform vec4 uFog; uniform vec3 uEye;
+in vec2 vQ; flat in vec4 vA; flat in vec4 vL; in vec3 vW; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform vec4 uFog; uniform vec3 uEye; uniform vec2 uFar;
 vec3 enc(vec3 c){ c = max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
 void main(){
   float a; vec3 c; o1 = vec4(0.);
   if(vA.x<0.){ /* a crown: thin where one looks through its wall, bright along its edge */ float x = abs(vQ.x), y = vQ.y, w = .5+.42*y, e = abs(x-w), t = .70+.10*sin(vQ.x*7.+vA.w)+.05*sin(vQ.x*17.+vA.w*3.); a = (.20*step(x,w)+.55*exp(-e*e*90.)+.45*exp(-pow((y-t)*5.,2.))*step(x,w))*smoothstep(t+.2,t,y); a = clamp(a,0.,1.)*vA.z*.62; c = vL.rgb*1.05; }
   else { float l = vA.x, y = vQ.y, s = y<0.?length(vQ):y>l?length(vQ-vec2(0.,l)):abs(vQ.x), R = vA.y; a = clamp(R+.5-s,0.,1.)*vA.z; vec2 p = vec2(vQ.x,y-l*.5)/vec2(R,R+l*.5); float b = smoothstep(1.6,3.2,vA.w); /* the lamps are in the lower half of it, and the floor in the upper one */
     c = vL.rgb*mix(.82+.3*exp(-p.x*p.x*5.),(.16+1.15*smoothstep(-.1,.75,p.y))*(1.-.55*smoothstep(.72,1.,length(p)))+2.6*exp(-dot(p-vec2(-.28,-.5),p-vec2(-.28,-.5))*38.),b); }
-  if(a<.004) discard; float d = length(uEye-vW), f = 1.-exp(-d*uFog.a); o0 = vec4(enc(mix(c,uFog.rgb,f))*a,a);
+  float d = length(uEye-vW), f = 1.-exp(-d*uFog.a); a *= 1.-smoothstep(uFar.x,uFar.y,d); /* the view ends for them where it ends for everything else */ if(a<.004) discard; o0 = vec4(enc(mix(c,uFog.rgb,f))*a,a);
 }`;
 
 /** nothing moves, and nobody is there */
