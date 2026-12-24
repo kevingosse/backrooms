@@ -220,6 +220,7 @@ export const M = {
   rainWall: def('rainWall', L.panel, 0x8fa0a6, { rough: 0.4, nrm: 0.8, stain: 0.9 }), rainFloor: def('rainFloor', L.concrete, 0x4d5254, { free: 1, rough: 0.2, nrm: 0.45, stain: 0.9 }), rainCeil: def('rainCeil', L.shower, 0xb9c2c3, { rough: 0.5, nrm: 1, stain: 0.7 }),
   // a ceiling that shows the floor
   foilCeil: def('foilCeil', L.paint, 0x7d8082, { rough: 0.04, nrm: 0, stain: 0 }), sunWall: def('sunWall', L.concrete, 0x77787a, { free: 1, rough: 0.9, nrm: 0.9, stain: 0.9 }), sunFloor: def('sunFloor', L.concrete, 0x6d6e70, { free: 1, rough: 0.86, nrm: 0.6, stain: 0.8 }),
+  pWool: def('pWool', L.stucco, 0xf1f1ee, { rough: 0.98, nrm: 0.35, stain: 0.04, sheen: 0.7, scale: 3 }),
 } as const;
 
 export type MatName = keyof typeof M;

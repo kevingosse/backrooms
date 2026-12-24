@@ -8,7 +8,7 @@ import { GRAPHITE, RED, fitted, scrawl } from './props_drawn.ts';
 import { smin } from './props_odd.ts';
 import { defProp, num } from './registry.ts';
 
-const LEFT: V3 = [-1, 0, 0], HIGH: V3 = [0, 1, 0], TAU = Math.PI * 2, spot = (b: MB, r: number, k = 0.55, y = 0.0025): void => { b.emit(X_SHADE, 0x000000, k).quad([-r, y, r], [r, y, r], [r, y, -r], [-r, y, -r], [0, 0, 1, 1]); };
+const LEFT: V3 = [-1, 0, 0], HIGH: V3 = [0, 1, 0], TAU = Math.PI * 2, spot = (b: MB, r: number, k = 0.55, y = 0.0025): void => { b.emit(X_SHADE, 0x000000, k * 16).quad([-r, y, r], [r, y, r], [r, y, -r], [-r, y, -r], [0, 0, 1, 1]); };
 /** where the water goes: a grating in the floor, 40 cm square */
 defProp('gully', (b) => {
   const R = 0.2, y = 0.004; b.tess = 0.4; b.mat(M.nothing).quad([-R, 0.003, R], [R, 0.003, R], [R, 0.003, -R], [-R, 0.003, -R]); b.mat(M.pMetal, 0x8f979a); for (const s of [-1, 1]) { b.box(0, y, s * (R - 0.012), 2 * R, 0.006, 0.024, { b: 0, skip: 'y' }); b.box(s * (R - 0.012), y, 0, 0.024, 0.006, 2 * R - 0.048, { b: 0, skip: 'y' }); }
@@ -27,10 +27,15 @@ defProp('brolly', (b, p, r) => {
 });
 /** a cloud, as far as it can be made of cotton wool. s: how wide (m), l: how long the thread is it hangs from */
 defProp('woolcloud', (b, p, r) => {
-  const s = num(p, 's', 0.9), l = num(p, 'l', 0.8), n = 7, B: [number, number, number, number][] = []; for (let i = 0; i < n; i++) { const t = (i / (n - 1)) * 2 - 1; B.push([t * s * 0.36, r.range(-0.02, 0.05) * s + (1 - t * t) * 0.07 * s, r.range(-0.07, 0.07) * s, s * (0.115 + 0.085 * (1 - t * t)) * r.range(0.9, 1.12)]); }
-  for (let i = 0; i < 4; i++) B.push([r.range(-0.24, 0.24) * s, 0.13 * s, r.range(-0.08, 0.08) * s, s * r.range(0.09, 0.13)]);
-  const wob = [0, 1, 2].map(() => r.range(0, 6)), at = -l - 0.2 * s; b.tess = 0.3; b.mat(M.pFur, 0xf4f4f1).tri(); b.sdf((x, y, z) => { let d = 9; for (const [X, Y, Z, q] of B) d = smin(d, Math.hypot(x - X, y - at - Y, z - Z) - q, 0.05 * s); d = Math.max(d, at - 0.085 * s - y - 0.02 * s * Math.sin(x * 9 / s + wob[0])); return d + 0.012 * s * (Math.sin(x * 21 / s + wob[1]) * Math.sin(y * 19 / s + wob[2]) + Math.sin(z * 23 / s + wob[0])); }, [-0.62 * s, at - 0.2 * s, -0.34 * s], [0.62 * s, at + 0.42 * s, 0.34 * s], 0.026 * Math.max(1, s), { ao: 0.06 });
-  b.mat(M.pPlastic, 0xe9e9e4); for (const x of [-0.2, 0.2]) b.cyl([x * s, at + 0.1 * s, 0], [x * s, 0, 0], 0.0011, 0.0011, 4, { cap0: false, cap1: false }); b.occEll(0, at + 0.02 * s, 0, 0.46 * s, 0.17 * s, 0.18 * s);
+  const s = num(p, 's', 0.9), l = num(p, 'l', 0.8), n = 7, B: [number, number, number, number][] = [], at = -l - 0.2 * s, first = b.verts; for (let i = 0; i < n; i++) { const t = (i / (n - 1)) * 2 - 1; B.push([t * s * 0.36, r.range(-0.02, 0.05) * s + (1 - t * t) * 0.07 * s, r.range(-0.07, 0.07) * s, s * (0.115 + 0.085 * (1 - t * t)) * r.range(0.9, 1.12)]); }
+  for (let i = 0; i < 6; i++) B.push([r.range(-0.26, 0.26) * s, r.range(0.09, 0.15) * s, r.range(-0.09, 0.09) * s, s * r.range(0.08, 0.13)]); for (let i = 0; i < 6; i++) B.push([r.range(-0.36, 0.36) * s, r.range(-0.03, 0.06) * s, r.pick([-1, 1]) * r.range(0.09, 0.14) * s, s * r.range(0.07, 0.11)]);
+  const wob = [0, 1, 2].map(() => r.range(0, 6)), f = (x: number, y: number, z: number): number => { let d = 9; for (const [X, Y, Z, q] of B) d = smin(d, Math.hypot(x - X, y - at - Y, z - Z) - q, 0.035 * s); return Math.max(d, at - 0.085 * s - y - 0.02 * s * Math.sin((x * 9) / s + wob[0])) + 0.007 * (Math.sin(x * 38 + wob[1] + 1.4 * Math.sin(z * 31)) * Math.sin(y * 41 + wob[2]) + Math.sin(z * 43 + wob[0] + 1.3 * Math.sin(y * 29))); };
+  b.tess = 0.3; b.mat(M.pWool, 0xffffff).tri(); b.sdf(f, [-0.66 * s, at - 0.22 * s, -0.4 * s], [0.66 * s, at + 0.44 * s, 0.4 * s], 0.02 * Math.max(1, s), { ao: 0.05 });
+  // what stands off from it: it has no edge
+  for (let i = 0; i < 230; i++) { const [X, Y, Z, q] = r.pick(B), a = r.range(0, TAU), h = r.range(-1, 1), e = Math.sqrt(1 - h * h), x = X + Math.cos(a) * e * q, y = at + Y + h * q, z = Z + Math.sin(a) * e * q; if (Math.abs(f(x, y, z)) > 0.02) continue; const R = r.range(0.022, 0.05) * Math.sqrt(s), g = r.range(0, TAU), c = r.range(-1.2, 1.2), u: V3 = [Math.cos(g), 0, Math.sin(g)], v: V3 = [-Math.sin(g) * Math.sin(c), Math.cos(c), Math.cos(g) * Math.sin(c)], o = (m: number, w: number): V3 => [x + (u[0] * m + v[0] * w) * R, y + (u[1] * m + v[1] * w) * R, z + (u[2] * m + v[2] * w) * R]; b.emit(X_SHADE, 0xf2f2ee, 8).quad(o(-1, -1), o(1, -1), o(1, 1), o(-1, 1), [0, 0, 1, 1]).quad(o(1, -1), o(-1, -1), o(-1, 1), o(1, 1), [0, 0, 1, 1]); }
+  // light goes a long way in it before it comes out again: what is underneath is not dark
+  for (let i = first; i < b.verts; i++) { const x = b.p[i * 3] * 0.5, y = b.p[i * 3 + 1] - at, z = b.p[i * 3 + 2], k = 0.45 / (Math.hypot(x, y, z) || 1), X = x * k, Y = y * k + 0.62, Z = z * k, m = 1 / Math.hypot(X, Y, Z); b.ln[i * 3] = X * m; b.ln[i * 3 + 1] = Y * m; b.ln[i * 3 + 2] = Z * m; }
+  b.mat(M.pPlastic, 0xe9e9e4); for (const x of [-0.2, 0.2]) b.cyl([x * s, at + 0.1 * s, 0], [x * s, 0, 0], 0.0011, 0.0011, 4, { cap0: false, cap1: false });
 });
 /** THUNDER: a sheet of metal that somebody has to shake. The loose part of it is the sheet. w, h: how large */
 defProp('thundersheet', (b, p, r) => {
@@ -70,7 +75,7 @@ defProp('tubebow', (b, p) => {
 });
 /** wet umbrellas, put away. n: how many */
 defProp('brollystand', (b, p, r) => {
-  const n = num(p, 'n', 5), R = 0.14; b.tess = 0.3; spot(b, 0.3, 0.45); b.mat(M.pPaint, 0x3a4046); for (const y of [0.05, 0.5]) b.tube(Array.from({ length: 25 }, (_, i): V3 => [Math.cos((i / 24) * TAU) * R, y, Math.sin((i / 24) * TAU) * R]), 0.008, 7, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; b.cyl([Math.cos(a) * R, 0.05, Math.sin(a) * R], [Math.cos(a) * R, 0.5, Math.sin(a) * R], 0.0075, 0.0075, 6, { cap0: false, cap1: false }); } b.mat(M.pMetal, 0x9aa0a2).cyl([0, 0.006, 0], [0, 0.022, 0], R, R, 24);
+  const n = num(p, 'n', 5), R = 0.14; b.tess = 0.3; b.push(0, 0, -R - 0.03); spot(b, 0.3, 0.45); b.mat(M.pPaint, 0x3a4046); for (const y of [0.05, 0.5]) b.tube(Array.from({ length: 25 }, (_, i): V3 => [Math.cos((i / 24) * TAU) * R, y, Math.sin((i / 24) * TAU) * R]), 0.008, 7, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; b.cyl([Math.cos(a) * R, 0.05, Math.sin(a) * R], [Math.cos(a) * R, 0.5, Math.sin(a) * R], 0.0075, 0.0075, 6, { cap0: false, cap1: false }); } b.mat(M.pMetal, 0x9aa0a2).cyl([0, 0.006, 0], [0, 0.022, 0], R, R, 24);
   for (let i = 0; i < n; i++) { const a = r.range(0, TAU), q = r.range(0.02, 0.1), t = a + r.range(-0.5, 0.5) + Math.PI * 0, x0 = Math.cos(a) * q * 0.7, z0 = Math.sin(a) * q * 0.7, x1 = Math.cos(t) * 0.125, z1 = Math.sin(t) * 0.125, at = (h: number): V3 => [x0 + ((x1 - x0) * h) / 0.5, 0.03 + h, z0 + ((z1 - z0) * h) / 0.5], c = i === 0 ? num(p, 'c', 0x9c1f1c) : r.pick([0x17181b, 0x1f2430, 0x2a2b2d]); b.mat(M.pFabric, c).cyl(at(0.02), at(0.12), 0.006, 0.02, 9, { cap1: false }).cyl(at(0.12), at(0.5), 0.02, 0.034, 9, { cap0: false, cap1: false }).cyl(at(0.5), at(0.62), 0.034, 0.012, 9, { cap0: false }); b.mat(M.pPaint, 0x5c6062).cyl(at(0.61), at(0.75), 0.0085, 0.0085, 8); b.mat(M.pWood, r.pick([0x5d3a22, 0x1f1d1b])); const e = at(0.74), d = r.range(0, TAU), hook: V3[] = []; for (let j = 0; j <= 8; j++) { const w = (j / 8) * Math.PI; hook.push([e[0] + Math.cos(d) * 0.035 * (1 - Math.cos(w)), e[1] + 0.06 + 0.035 * Math.sin(w), e[2] + Math.sin(d) * 0.035 * (1 - Math.cos(w))]); } b.tube([e, ...hook], 0.0095, 8); }
-  b.occCyl(0, 0, 0, 0.8, R + 0.02);
+  b.occCyl(0, 0, 0, 0.8, R + 0.02); b.pop();
 });
