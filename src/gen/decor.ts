@@ -5,8 +5,9 @@ import { ARCS, BILLS, CHALKS, CLOCKS, DRAWINGS, EXITS, NOTES, PICTURES, SHOPS } 
 import { GLOSSY, M, MATS, isDay, isSky, matAvg } from '../world/mats.ts';
 import { OTHERWISE } from '../world/words.ts';
 import { CELL, E_CRAWL, E_DOOR, E_HALF, E_OPEN, E_WALL, E_WIDE, HALF, PropInst, WATER, addProp, getEdge, isOpen, ledge, propHash, sideKind } from '../world/sheet.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
 import { museum, snapshot, unfinished } from './decor_museum.ts';
+import { weather } from './decor_weather.ts';
 import { backstage, dress, studio } from './decor_studio.ts';
 import { beyond, fronts } from './decor_beyond.ts';
 import { described, fans, labels } from './decor_told.ts';
@@ -103,7 +104,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
     const pass = R.kind === 'passage' || R.kind === 'corridor'; if (R.hall && R.hall.kind !== 'bath') { if (R.biome === AIRPORT && !g.torus && R.hall.kind !== 'runway') panes(D, R, r.chance(0.5) ? [0, 2] : [1, 3]); if (R.hall.kind === 'platform' || R.hall.kind === 'tunnel') mouths(D, R, R.hall); vast(D, R, R.hall); if (R.biome === MALL && !g.torus) shops(D, R, 0.9); if (R.biome === PARKING && !g.torus) pipes(D, R, 3); if (R.hall.kind === 'gym' && !g.torus) bars(D, R); continue; }
     switch (R.biome) {
       case LOBBY: lobby(D, R, pass); break; case OFFICE: office(D, R, pass); break; case POOLS: pools(D, R, pass); break; case HOTEL: hotel(D, R, pass); break;
-      case UTILITY: utility(D, R, pass); break; case CLINIC: clinic(D, R, pass); break; case HOME: home(D, R, pass); break; case MALL: mall(D, R, pass); break; case PARKING: parking(D, R, pass); break; case SCHOOL: school(D, R, pass); break; case AIRPORT: airport(D, R, pass); break; case METRO: metro(D, R, pass); break; case CINEMA: cinema(D, R, pass); break; case STUDIO: studio(D, R, pass); break; case MUSEUM: museum(D, R, pass); break; case STREET: case NIGHT: if (isSky(R.cm)) yard(D, R, pass); else home(D, R, pass); break;
+      case UTILITY: utility(D, R, pass); break; case CLINIC: clinic(D, R, pass); break; case HOME: home(D, R, pass); break; case MALL: mall(D, R, pass); break; case PARKING: parking(D, R, pass); break; case SCHOOL: school(D, R, pass); break; case AIRPORT: airport(D, R, pass); break; case METRO: metro(D, R, pass); break; case CINEMA: cinema(D, R, pass); break; case STUDIO: studio(D, R, pass); break; case MUSEUM: museum(D, R, pass); break; case WEATHER: weather(D, R, pass); break; case STREET: case NIGHT: if (isSky(R.cm)) yard(D, R, pass); else home(D, R, pass); break;
     }
     void B; void area;
   }

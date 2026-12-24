@@ -11,7 +11,7 @@ import { BILLS, EXITS, PICTURES } from '../world/atlas.ts';
 import { M, isDay } from '../world/mats.ts';
 import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, WATER, addProp, deeper, getEdge, isOpen, ledge, onFoot, propHash, setEdge, slope } from '../world/sheet.ts';
 import { below } from '../world/sun.ts';
-import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
 import { EARLIER, EXHIBITS, LATEST, VISITOR } from './museum.ts';
 import { GONE, PIECES, UNTITLED } from './decor_museum.ts';
 import { RAILS, SKY, lean, type Gen, type Room } from './gen.ts';
@@ -223,6 +223,10 @@ const PLANS: Partial<Record<number, readonly (readonly [Plan, number])[]>> = {
     w: [24, 36], h: [18, 30], lamp: { type: 'spotlight', px: 6, pz: 6, int: [1500, 1700] },
     make(r) { return { ...DRY, kind: 'collection', ceil: r.pick([420, 480]), px: 6, pz: 6, wm: r.pick([M.colWall, M.colWallR]), fm: M.colFloor, cm: M.colCeil }; },
   }, 3]],
+  [WEATHER]: [[{ // it comes out of the ceiling, and nobody gets wet. See game/rain.ts
+    w: [18, 36], h: [18, 36], lamp: { type: 'batten', px: 3, pz: 6, int: [22, 26] },
+    make(r) { return { ...DRY, kind: 'rain', ceil: r.pick([390, 390, 450]), px: 6, pz: 6, wm: M.rainWall, fm: M.rainFloor, cm: M.rainCeil }; },
+  }, 3]],
 };
 /** what was not right about it. No two of them next to each other are wrong in the same way */
 const WRONG = ['two', 'up', 'big', 'small', 'back', 'in', 'door', 'pics', 'many', 'none', 'who', 'dog', 'lying', 'low', 'high', 'swap', 'dark', 'clay', 'paper', 'right'] as const;
@@ -251,6 +255,7 @@ export function tunnels(g: Gen, R: Room): void {
 /** halls that have air and water of their own: haze, brightness and water as in Biome */
 export const MOODS: Record<string, { fog: [number, number, number, number]; bright: number; /** where there is no end to it: how bright it is there, compared with the rest */ end?: number; water: readonly [number, number, number, number, number, number, number] }> = {
   beach: { fog: [0.62, 0.7, 0.7, 0.006], bright: 1.35, water: [1.1, 0.2, 0.12, 0.8, 0.05, 0.2, 0.2] },
+  rain: { fog: [0.2, 0.235, 0.25, 0.014], bright: 1.2, water: CLEAR },
   rings: { fog: [0.05, 0.085, 0.06, 0.03], bright: 1.1, end: 0.07, water: [0.95, 0.1, 0.3, 1, 0.02, 0.12, 0.065] },
   runway: { fog: [0.010, 0.016, 0.034, 0.007], bright: 1.7, water: CLEAR },
   walk: { fog: [0.95, 1.16, 1.12, 0.018], bright: 1.85, water: [0.5, 0.075, 0.06, 0.8, 0.04, 0.15, 0.15] },
@@ -387,6 +392,17 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
   if (h.kind === 'collection') { // one light for each of them
     const i = mod(U, 4) + 4 * mod(V, 3), order = all.shuffle(EXHIBITS.map((_, k) => k).filter((k) => k !== VISITOR)), k = i === 5 ? VISITOR : order[i], e = EXHIBITS[k], t = q.int(4), W = e.w ?? 1.1, L = e.l ?? W, a = Math.min(2.4, L / 2 / CELL + 0.45), b = Math.min(2.4, W / 2 / CELL + 0.45);
     o.push({ t: 'exhibit', u: 3, v: 3, yaw: t * 90, p: { k }, r: t & 1 ? b : a, ru: t & 1 ? a : b, solid: true, off: true });
+  }
+  if (h.kind === 'rain') { // whatever is out there in it, it was there before
+    const what = rained(h), n = mod(U, 6) + 6 * mod(V, 6); o.push({ t: 'gully', u: 0, v: 3, yaw: 0, r: 0.2 });
+    if (what === 'brollies') for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { if (few(0.03)) continue; const red = n * 9 + j * 3 + i === all.int(40) * 3; o.push({ t: 'brolly', u: 0.5 + i * 2, v: 0.5 + j * 2, yaw: 180 + q.irange(-9, 9), p: { lo, c: red ? 0x9c1f1c : 0x17181b }, r: 0.45, solid: true, off: true }); }
+    if (what === 'beds' && !few(0.03)) for (const u of [1.5, 4.5]) o.push({ t: 'bed', u, v: 0.9, yaw: 180, p: { lo, w: 1, c: 0x7d8f96 }, r: 0.9, ru: 0.45, solid: true, off: true });
+    if (what === 'washing' && !few(0.04)) o.push({ t: 'washing', u: 3, v: 4.6, yaw: odd ? 0 : 180, p: { k: few(0.2) ? 1 : 0 }, r: 0.6, ru: 1.6, solid: true, off: true });
+    if (what === 'plants') for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (!few(0.04)) o.push({ t: 'plant', u: 0.5 + i * 2, v: 0.5 + j * 2, yaw: q.irange(0, 359), p: { lo, h: Math.round(q.range(0.9, 1.4) * 10) / 10, k: 0 }, r: 0.4, solid: true, off: true });
+    if (n === (what === 'chair' ? 0 : -1) || (what === 'chairs' && !few(0.02))) for (let i = 0; i < (what === 'chair' ? 1 : 4); i++) o.push({ t: 'chair', u: what === 'chair' ? 3 : 0.5 + (i & 1) * 3, v: what === 'chair' ? 4.6 : 1.5 + (i >> 1) * 3, yaw: 180, p: { lo, c: 0xd9b23c }, r: 0.3, solid: true, off: true });
+    if (what === 'stop' && !odd && few(0.9)) o.push({ t: 'busstop', u: 3, v: 4.6, yaw: 0, p: { i: 0 }, r: 0.7, ru: 1.8, solid: true, off: true });
+    if (what === 'home' && !(mod(U, 3) - 1) && !(mod(V, 3) - 1)) for (const [t, u, v, yaw, p, r, ru, solid] of [['rug', 3, 4.9, 0, { w: 2.6, l: 2 }, 0.8, 1.1, false], ['sofa', 3, 6.2, 0, { n: 3, c: 0x6d5646 }, 0.4, 0.9, true], ['crt', 3, 3.4, 180, { on: 1, k: 0 }, 0.4, 0.5, true], ['floorlamp', 4.55, 6, 0, { on: 1 }, 0.2, 0.2, true], ['table', 3, 4.9, 0, { w: 1.1, l: 0.6, h: 0.42 }, 0.3, 0.5, true]] as const) o.push({ t, u, v, yaw, p, r, ru, solid, off: true });
+    const told = SAID[what]; if (told && !few(0.45)) { const d = q.int(4); o.push({ t: 'slip', u: d & 1 ? (d === 1 ? 6 - w : w) : 2.4, v: d & 1 ? 2.4 : d ? 6 - w : w, yaw: (d * 90 + 180) % 360, y: 1.5, p: { t: q.chance(0.5) ? SAID.rain : told, tilt: q.irange(-4, 4) }, wall: d, r: 0.12, off: true }); }
   }
   if (h.kind === 'gates') { // row after row, back to back, and nobody to look at
     const c = all.pick([0x25282d, 0x25282d, 0x2c3f52, 0x5a3038]), n = 7; if (!few(0.015)) o.push({ t: 'gateseats', u: 3, v: 2, yaw: 0, p: { lo, n, two: 1, c, miss: few(0.04) ? q.int(n) : -1 }, r: 0.5, ru: 1.7, solid: true, off: true });
@@ -561,6 +577,13 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
   return o;
 }
 
+/** what stands in the rain in this hall */
+export const rained = (h: Pick<Hall, 'seed'>): 'brollies' | 'chair' | 'chairs' | 'beds' | 'washing' | 'plants' | 'stop' | 'home' => new RNG(hashInts(h.seed, 3737)).weighted([['brollies', 3], ['chair', 1.6], ['chairs', 1.2], ['beds', 1.6], ['washing', 1.6], ['plants', 1.4], ['stop', 1.5], ['home', 2]] as const);
+/** and what they had to go by */
+const SAID: Record<string, string> = {
+  rain: 'RAIN|WATER, IN PIECES.|IT COMES FROM ABOVE.|THEY LOOK UP AND SAY|THAT IT WILL STOP.', brollies: 'UMBRELLA|A SMALL ROOF.|THEY HOLD IT|OVER THEMSELVES|AND GO SOMEWHERE.', beds: 'WATER BED|THEY SLEEP ON WATER.|IT KEEPS MOVING.', washing: 'WASHING|IT IS MADE WET|AND THEN IT HANGS|OUTSIDE UNTIL|THE RAIN STOPS.',
+  plants: 'GARDEN|IT NEEDS WATER|EVERY DAY.|NOT TOO MUCH.', stop: 'BUS STOP|THEY STAND IN IT|UNTIL IT HAS|STOPPED RAINING.', home: 'HOME|WHERE THEY ARE|WHEN IT RAINS.', chairs: 'WATER THE CHAIRS|TWICE A WEEK.',
+};
 /** what a hall is called on the list of what there is to find */
 export const callHall = (h: Pick<Hall, 'kind' | 'water'>): string => (h.kind === 'bath' ? h.water : h.kind);
 /** one of the plans for this area. want: what they have never seen; it is tried a few times whether it comes out as one of those */

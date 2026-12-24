@@ -214,7 +214,7 @@ export const M = {
   // a beach, and what somebody has painted on the walls around it: the rest of the beach, and all of the sea (seaside() in render/shaders.ts)
   sand: def('sand', L.sand, 0xd6b994, { free: 1, rough: 0.95, stain: 0.3 }), seaWall: def('seaWall', L.paint, 0xaebfc4, { rough: 0.66, nrm: 0.6, stain: 0.7 }),
   pier: def('pier', L.plank, 0x8f8676, { stain: 0.8, nrm: 1.2, rough: 0.8 }),
-  // where the weather is made: walls like those of a cold store, and a ceiling with a hole in it every 30 cm. Whatever is under rainCeil gets wet (world/drops.ts)
+  // where the weather is made: walls like those of a cold store, and a ceiling with a hole in it every 30 cm. Whatever is under rainCeil gets wet (build/drops.ts)
   coldWall: def('coldWall', L.panel, 0xc3cdd0, { rough: 0.5, nrm: 0.8, stain: 0.35, skirt: 0.12, skirtCol: hex(0x59656b) }), coldWallB: def('coldWallB', L.panel, 0x93a9b4, { rough: 0.5, nrm: 0.8, stain: 0.35, skirt: 0.12, skirtCol: hex(0x434e55) }),
   coldFloor: def('coldFloor', L.concrete, 0x8b969a, { free: 1, rough: 0.72, nrm: 0.5, stain: 0.6 }), coldCeil: def('coldCeil', L.panel, 0xdadfde, { rough: 0.6, nrm: 0.5, stain: 0.2 }),
   rainWall: def('rainWall', L.panel, 0x8fa0a6, { rough: 0.4, nrm: 0.8, stain: 0.9 }), rainFloor: def('rainFloor', L.concrete, 0x4d5254, { free: 1, rough: 0.2, nrm: 0.45, stain: 0.9 }), rainCeil: def('rainCeil', L.shower, 0xb9c2c3, { rough: 0.5, nrm: 1, stain: 0.7 }),

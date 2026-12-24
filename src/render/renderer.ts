@@ -20,6 +20,7 @@ import { FS_PANE } from './pane.ts';
 import { FS_TUB, FS_YARD } from './yard.ts';
 import { surf } from '../world/surf.ts';
 import { FS_SOLE, VS_SOLE, solesVao } from './soles.ts';
+import { DRIP, DROUGHT, FS_RAIN, type Rainfall, VS_RAIN, rainVao } from './rain.ts';
 import { SOLE } from '../game/soles.ts';
 
 const OLD_H = 2048;
@@ -81,11 +82,13 @@ export interface FrameOpts {
   wall?: { set: { i: number; g: GpuSheet; pose: Pose; free: Iso; vis: VisibleSet; lamp: number[]; fog: number[]; soak: number[]; gain: number; tan: number; folk: Body[] }[]; mons: number[][]; led: number[] } | null;
   /** who is on the other side of the yard, see FS_YARD */ yard?: number[] | null; /** what goes past the windows while this room is in the machine, see TUB in yard.ts */ tub?: number[] | null;
   /** what is in the drum of the large washing machine, and what is on its glass, see game/laundry.ts */ drum?: { parts: Piece[]; suds: number[] } | null;
-  grain: number; cam: number; bright: number; fade: number; nest?: Nest | null; folk?: Body[]; /** what feet have left on the floor, see game/soles.ts */ soles?: Float32Array | null; /** hours, minutes, seconds, as parts of a whole turn */ clock?: number[];
+  grain: number; cam: number; bright: number; fade: number; nest?: Nest | null; folk?: Body[]; /** what feet have left on the floor, see game/soles.ts */ soles?: Float32Array | null; /** how it rains, see game/rain.ts */ rain?: Rainfall; /** hours, minutes, seconds, as parts of a whole turn */ clock?: number[];
   /** nobody is there yet. What cannot be drawn so early is left out */ lazy?: boolean;
   /** left is right, see Game.flip */ flip?: boolean; /** where the picture begins, NEAR if it is not said */ near?: number; /** what mirrors do not show is only coming back, 0..1 */ fresh?: number;
 }
 
+/** which of the programs for whole places this one needs, see HALLS */
+const like = (s: Sheet): number => (s.tags.sea ? 1 : 0) | (s.tags.rain ? 2 : 0);
 /** is it in view where it is now? It may have gone further than from one cell to the next */
 /** could it be in view, wherever it has swung to? */
 function swings(m: PropMesh, t: Turn, vis: VisibleSet, w: number): boolean { const n = 1 + Math.ceil(Math.hypot(t.hop[0], t.hop[2]) / CELL); for (const c of m.cells) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (vis.has(c + i + j * w)) return true; return false; }
@@ -95,7 +98,7 @@ export interface Piece { g: GpuSheet; m: M4; eye: V3; k: number; free: Iso; /** 
 
 export class Renderer {
   gl: GL; mats!: MatTextures; matTex: WebGLTexture; atlas!: WebGLTexture; private paint: Prog[];
-  /** for almost every place. */ private plain: Prog; /** the same for places by the sea, made when the first one of them is there */ private sea: Prog | null = null; /** the one of the two for the place that is being drawn */ private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
+  /** for almost every place. */ private plain: Prog; /** the same for places by the sea and for those where it rains, made when the first one of them is there: see HALLS */ private halls: (Prog | null)[] = [null, null, null, null]; /** the one of them for the place that is being drawn */ private main: Prog; /** the rain itself */ private drip: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array } | null = null; /** what light the rain was in where they have just been, for the cells of the place they are in now */ private shone = new Map<number, number[]>(); /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
   private empty: WebGLVertexArrayObject; private black: WebGLTexture; /** footprints: made when there are any for the first time */ private sole: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array | null } | null = null;
   old: RT; private copyVao: WebGLVertexArrayObject; private copyBuf: WebGLBuffer;
   private ms: { fb: WebGLFramebuffer; c: WebGLRenderbuffer; n: WebGLRenderbuffer; d: WebGLRenderbuffer } | null = null;
@@ -114,7 +117,7 @@ export class Renderer {
     this.gl = gl; this.lap('gl');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This needs EXT_color_buffer_float.');
     gl.getExtension('OES_texture_float_linear');
-    this.main = this.plain = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare');
+    this.main = this.plain = this.halls[0] = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare');
     this.copy = new Prog(gl, SH.VS_COPY, SH.FS_COPY, 'copy');
     this.ssao = new Prog(gl, FSQ, SH.FS_SSAO, 'ssao'); this.shine = new Prog(gl, FSQ, SH.FS_SHINE, 'shine'); this.aoBlur = new Prog(gl, FSQ, SH.FS_AOBLUR, 'aoblur');
     this.down = new Prog(gl, FSQ, SH.FS_DOWN, 'down'); this.up = new Prog(gl, FSQ, SH.FS_UP, 'up');
@@ -154,9 +157,9 @@ export class Renderer {
   /** Those have been left out, and stay away for as long as they are looked at, even if they could be drawn by now. True: that is over, and nothing is missing */
   private missing = new Set<PropMesh>();
   settle(g: GpuSheet, vis: VisibleSet): boolean { const l = this.odd(g, vis); if (!this.whole()) { for (const m of l) this.missing.add(m); return false; } const now = new Set(l); for (const m of this.missing) if (!now.has(m)) this.missing.delete(m); return !this.missing.size; }
-  private by(g: GpuSheet): Prog { return (this.main = g.b.sheet.tags.sea ? this.sea! : this.plain); }
+  private by(g: GpuSheet): Prog { return (this.main = this.halls[like(g.b.sheet)]!); }
   /** is everything there that is needed to draw this place? If not, it is being made */
-  can(b: Built): boolean { const sea = !b.sheet.tags.sea || (this.sea ??= new Prog(this.gl, SH.VS_MAIN, SH.FS_SEA, 'sea')).done(); return (!b.sheet.rotor || this.through(2).done()) && sea; }
+  can(b: Built): boolean { const k = like(b.sheet), a = (this.halls[k] ??= new Prog(this.gl, SH.VS_MAIN, SH.HALLS[k][0], SH.HALLS[k][1])).done(), c = !b.rain || (this.drip ??= { p: new Prog(this.gl, VS_RAIN, FS_RAIN, 'rain'), ...rainVao(this.gl), l: new Float32Array(0) }).p.done(); return (!b.sheet.rotor || this.through(2).done()) && a && c; }
   /** the program for windows of that kind, see sight() */
   private through(k: number): Prog { return (this.sights[k] ??= new Prog(this.gl, SH.VS_MAIN, SIGHTS[k][0], SIGHTS[k][1])); }
   /** the slow half of start-up. Never blocks for long, so the workers can start and the page stays alive */
@@ -272,6 +275,8 @@ export class Renderer {
         inst.push(d0 % ATLAS_W, b.vertRow + ((d0 / ATLAS_W) | 0), len, 1, s0 % ATLAS_W, a.vertRow + ((s0 / ATLAS_W) | 0), len - 1, 0, 0, 0, 1, 1, 1, 1); o += len;
       }
     }
+    // drops have no place in the light map: they are in the light of the cell they fall in
+    if (a.rain && b.rain) { const m = new Map<number, number[]>(), mid = (s: Sheet, c: number): number => (s.tile ? (s.tile.z + (((c / s.w) | 0) % s.tile.h)) * s.w + s.tile.x + ((c % s.w) % s.tile.w) : c), now = fold[0] ?? this.lately; for (const [c, q] of region) { const f = mid(sa, c), to = mid(sb, q); if (a.rain.at[f] < 0 || b.rain.at[to] < 0 || m.has(to)) continue; const w = prevMix > 0.004 ? this.shone.get(f) : undefined; m.set(to, [0, 1, 2].map((i) => { const v = a.floorLight[f * 4 + i] + a.floorLight[f * 4 + 3] * now[i]; return w ? v + (w[i] - v) * prevMix : v; })); } this.shone = m; } else this.shone.clear();
     // read the previous residual from a copy, since we are about to overwrite it
     let prev: RT | null = null;
     if (prevMix > 0.004) { prev = makeRT(gl, ATLAS_W, OLD_H, gl.RGBA16F, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.old.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, prev.fb); gl.blitFramebuffer(0, 0, ATLAS_W, OLD_H, 0, 0, ATLAS_W, OLD_H, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
@@ -293,9 +298,10 @@ export class Renderer {
     q.sort((a, b) => a[0] - b[0]); const c = film(time); return (p) => { p.f3('uShine', c[0], c[1], c[2]);
     for (let i = 0; i < 8; i++) { const e = q[i]; if (!e) { p.f4(`uRay[${i * 3}]`, 0, 0, 0, 0); break; } const [d, o, X, Z] = e; p.f4(`uRay[${i * 3}]`, o.x + X, o.y, o.z + Z, t ? 1 - smooth(24, 34, d) : 1).f4(`uRay[${i * 3 + 1}]`, o.sn, o.cs, o.D, 0).f4(`uRay[${i * 3 + 2}]`, o.r, o.lo, o.hi, 0); } };
   }
+  /** how the lamps that are not steady were in the last picture */ private lately: number[] = [0, 0, 0];
   /** opaque geometry of one sheet into the bound framebuffer */
   /** what the lamps of the lift show */ private lit: number[] = OFF; /** what is on the glass of the washing machine */ private suds: number[] = DRY; /** who is at the windows over there */ private yard: number[] = NOBODY; private tub: number[] = STILL;
-  private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; /** only the things, not the room they are in */ bare?: boolean; /** see uDye */ dye?: [number, number]; /** what else is drawn before everything that one can see through */ inner?: () => void; folk?: Body[]; /** see Body.on */ pass?: number; /** see game/soles.ts */ soles?: Float32Array | null }): void {
+  private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; /** only the things, not the room they are in */ bare?: boolean; /** see uDye */ dye?: [number, number]; /** what else is drawn before everything that one can see through */ inner?: () => void; folk?: Body[]; /** see Body.on */ pass?: number; /** see game/soles.ts */ soles?: Float32Array | null; /** how it rains, and whether the drops are drawn as well or only what they do to the floor */ rain?: Rainfall; drops?: boolean }): void {
     const q = o.soak, gl = this.gl, b = g.b, s = b.sheet, t = s.tile, rays = this.shafts(g, vis, eye, o.time, !!o.clip);
     const hung = this.hung?.g === g ? this.hung : null, clear = !hung && this.glazed?.g === g ? this.glazed : null, cast = !hung && !clear && this.thrown?.g === g ? this.thrown : null, cs = [1, 0, -1, 0][free.k], sn = [0, 1, 0, -1][free.k], near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL;
     /** what a shader has to know about this view */
@@ -304,13 +310,13 @@ export class Renderer {
       .f2('uLMSize', ATLAS_W, g.h).f4('uFree', cs, sn, near(free.tx), near(free.tz)).f('uFreeY', near((free.ty ?? 0) / CELL / 100)).f3('uEye', eye.x, eye.y, eye.z).f2('uYaw', Math.cos(eye.yaw), Math.sin(eye.yaw)).f4('uPin', 0, 0, 0, 0).f4('uTurn', s.rotor?.x ?? 0, s.rotor?.z ?? 0, s.rotor ? Math.sin(this.spin) : 0, s.rotor ? Math.cos(this.spin) : 0).f('uOldMix', o.oldMix).f('uFlick', o.flick).f3('uLamp', o.lamp[0], o.lamp[1], o.lamp[2]).f3('uLampOld', o.lamp[3], o.lamp[4], o.lamp[5]).f('uTime', o.time)
       .f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]).f2('uRes', o.w, o.h).f('uReflY', o.reflY ?? 0).f('uReflOn', o.reflY != null ? 1 : 0).f('uReflK', o.reflK ?? 1).f('uZoom', Math.hypot(vp[1], vp[5], vp[9]) / 2).f('uGain', o.gain ?? 1).f2('uDye', o.dye?.[0] ?? 0, o.dye?.[1] ?? 0).f4('uSuds', this.suds[0], this.suds[1], this.suds[2], this.suds[3])
       .f4('uWater', o.waterY ?? 0, Math.min(12, this.rings.length >> 2), 0, o.waterY != null ? 1 : 0).f('uTide', +(g.b.sheet.tags.tide ?? -99)).f4('uShore', ...surf(o.time)).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip ? 1 : 0).f4('uClip', ...((o.clip ?? [0, 0, 0, 1]) as [number, number, number, number]));
-    rays(p); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
+    rays(p); if (s.tags.rain) { const r = o.rain ?? DROUGHT; p.f4('uDrip', r.clock[0], r.clock[1], r.clock[2], r.clock[3]).v4('uDry[0]', new Float32Array(r.dry)); } if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
     const prints: Item[] = [], rest: Item[] = [], views: Item[][] = [[], [], []], late = (x: number, z: number, l: PropMesh[], t?: Turn): void => { const a = l.filter((m) => m.rCount && !this.missing.has(m)), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length) for (const k of [0, 1, 2]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w, t]); } if (a.length && able) rest.push([x, z, a, t]); if (c.length) prints.push([x, z, c, t]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
-    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l, t] of rest) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.rStart, m.rCount); done(); if (t) this.swung(r); } this.main.use(); } for (const k of [0, 1, 2]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k === 2 ? [] : k ? this.tub : this.yard, q = this.behind; if (k === 2) r.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l, t] of views[k]) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.wStart, m.wCount); done(); if (t) this.swung(r); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
+    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l, t] of rest) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.rStart, m.rCount); done(); if (t) this.swung(r); } this.main.use(); } for (const k of [0, 1, 2]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k === 2 ? [] : k ? this.tub : this.yard, q = this.behind; if (k === 2) r.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l, t] of views[k]) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.wStart, m.wCount); done(); if (t) this.swung(r); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); if (o.drops && b.rain) this.pour(g, vp, eye, vis, o.rain ?? DROUGHT, [cs, sn, near(free.tx), near(free.tz)], o); };
     if (t) { // the same block again and again, as far as one can see
       const px = eye.x / CELL, pz = eye.z / CELL, o0 = o.move;
       for (const [i, j, cells] of this.blocks(s, vis)) {
@@ -337,6 +343,18 @@ export class Renderer {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); gl.colorMask(true, true, true, false); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
     for (const [i, j] of t ? this.blocks(g.b.sheet, vis) : [[0, 0]]) { q.p.f2('uShift', t ? i * t.w * CELL : 0, t ? j * t.h * CELL : 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.length / SOLE); this.stats.draws++; }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); this.main.use(); gl.bindVertexArray(g.vao);
+  }
+  /** every drop that is in the air, and what is left of the last ones where they have landed. Who sees through them sees what is there already, so they come last */
+  private pour(g: GpuSheet, vp: M4, eye: Pose, vis: VisibleSet | null, r: Rainfall, free: number[], o: { w: number; h: number; fog: number[]; lamp: number[]; oldMix: number }): void {
+    const gl = this.gl, q = this.drip, b = g.b, s = b.sheet, R = b.rain!, t = s.tile, N = vis ? vis.n : s.open.length; if (!q) return; if (q.l.length < N * DRIP) q.l = new Float32Array(N * DRIP); const l = q.l, far: number[] = []; let n = 0, high = 0;
+    const put = (c: number, m: number, X: number, Z: number): void => { const k = R.at[m] * 17, e = n++ * DRIP, L = b.floorLight, w = o.oldMix > 0 ? this.shone.get(m) : undefined; l[e] = X * CELL; l[e + 1] = Z * CELL; l[e + 2] = R.y[k] / 100; high = Math.max(high, R.y[k]); for (let i = 0; i < 3; i++) { const v = L[m * 4 + i] + L[m * 4 + 3] * o.lamp[i]; l[e + 4 + i] = w ? v + (w[i] - v) * o.oldMix : v; } for (let i = 0; i < 16; i++) l[e + 8 + i] = R.y[k + 1 + i] / 100; };
+    for (let i = 0; i < N; i++) { const c = vis ? vis.list[i] : i, X = c % s.w, Z = (c / s.w) | 0, m = t ? (t.z + (Z % t.h)) * s.w + t.x + (X % t.w) : c; if (!s.open[c] || R.at[m] < 0) continue; if (Math.hypot((X + 0.5) * CELL - eye.x, (Z + 0.5) * CELL - eye.z) < 16) put(c, m, X, Z); else far.push(c, m, X, Z); }
+    const close = n; for (let i = 0; i < far.length; i += 4) put(far[i], far[i + 1], far[i + 2], far[i + 3]); if (!n) return;
+    gl.bindVertexArray(q.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); gl.bufferData(gl.ARRAY_BUFFER, l.subarray(0, n * DRIP), gl.STREAM_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); const look = [(o.h * Math.hypot(vp[1], vp[5], vp[9])) / 2, Math.min(1.5, Math.abs(r.rate)) / 50];
+    q.p.use().m4('uVP', vp).f4('uFree', free[0], free[1], free[2], free[3]).f4('uDrip', r.clock[0], r.clock[1], r.clock[2], r.clock[3]).v4('uDry[0]', new Float32Array(r.dry)).f3('uEye', eye.x, eye.y, eye.z).f2('uRes', o.w, o.h).f2('uShift', 0, 0).f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    const J = Math.ceil(Math.sqrt((high - R.low) / 490.5) / r.clock[2]) + 2; q.p.f3('uLook', look[0], look[1], 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, 96 * J, n); if (close) { q.p.f3('uLook', look[0], look[1], 1); gl.drawArraysInstanced(gl.TRIANGLES, 0, 96 * 8, close); } this.stats.draws += 2; this.stats.tris += (n * J + close * 8) * 32;
+    gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); this.main.use(); gl.bindVertexArray(g.vao);
   }
   private people(g: GpuSheet, l: Body[] | undefined, pass: number): void {
     const gl = this.gl, p = this.main, q = this.man; if (!q || !l || !l.some((b) => b.on & pass)) return; const m = q.b.propMeshes[0], o = q.b.sheet.props[0]; gl.bindVertexArray(q.vao); p.f2('uShift', -o.x, -o.z);
@@ -396,7 +414,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.seenTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.w, s.h, gl.RED, gl.UNSIGNED_BYTE, b); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); return this.seenTex;
   }
   /** the scene upside down below y = ry, into this.refl. Only what is in view: the visible set follows the light over glossy floors, too */
-  private reflect(g: GpuSheet, q: Pose, vp: M4, ry: number, free: Iso, vis: VisibleSet | null, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; folk?: Body[]; move?: Moves }): void {
+  private reflect(g: GpuSheet, q: Pose, vp: M4, ry: number, free: Iso, vis: VisibleSet | null, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; folk?: Body[]; move?: Moves; rain?: Rainfall }): void {
     const gl = this.gl, r = this.refl!, VP = m4mul(m4(), vp, reflect([0, 1, 0, -ry])), seen = vis ? this.seen(g.b.sheet, vis) : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, r.fb); gl.viewport(0, 0, r.w, r.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW);
     this.scene(g, VP, { ...q, y: 2 * ry - q.y }, free, vis, { ...com, w: r.w, h: r.h, clip: [0, 1, 0, -ry - 0.002], reflY: null, seen, pass: 2 });
@@ -480,7 +498,7 @@ export class Renderer {
     const gl = this.gl, { w, h } = this, asp = w / h, q = o.pose;
     this.stats.draws = 0; this.stats.tris = 0; this.lazy = !!o.lazy; if (o.clock) this.now = o.clock;
     m4persp(this.P, o.tanV, asp, o.near ?? NEAR, 140); m4view(this.V, q.x, q.y, q.z, q.yaw, q.pitch, q.roll); m4mul(this.VP, this.P, this.V);
-    const com = { oldMix: o.oldMix, flick: o.flick, lamp: o.lamp, time: o.time, fog: o.fog, soak: o.soak };
+    const com = { oldMix: o.oldMix, flick: o.flick, lamp: o.lamp, time: o.time, fog: o.fog, soak: o.soak, rain: o.rain }; this.lately = o.lamp;
     this.state3d(); this.hung = this.glazed = this.thrown = null; this.feet = o.feet ?? [0, 0, 0, 0]; this.dim = o.eye ?? [0, -99, 0, 1]; this.lit = o.lift ?? OFF; this.suds = o.drum?.suds ?? DRY; this.yard = o.yard ?? NOBODY; this.tub = o.tub ?? STILL; const drum = o.drum; if (o.pane) this.pane(o.pane, q, o.free, com); if (o.beam) this.cast(o.g, o.beam);
 
     // --- things that show other views
@@ -507,7 +525,7 @@ export class Renderer {
 
     // --- main view
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(o.fog); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
-    this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: o.move, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
+    this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: o.move, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
     if (this.ms) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hdr.fb); const [c0, c1] = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
       gl.readBuffer(c0); gl.drawBuffers([c0, gl.NONE]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c1); gl.drawBuffers([gl.NONE, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c0); gl.drawBuffers([c0, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
@@ -546,13 +564,13 @@ export class Renderer {
    * and in the one they enter (after), and compare. No culling, no post, so nothing can hide a difference.
    */
   private snapRT: RT | null = null; private snapRefl: RT | null = null;
-  snap(q: { g: GpuSheet; pose: Pose; free: Iso; oldMix: number; vis: VisibleSet; art?: FrameOpts['art']; move?: Moves; beam?: FrameOpts['beam'] }, tanV: number, asp: number, com: { flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; reflY?: number | null; reflK?: number; waterY?: number | null }, W = 480): Float32Array {
+  snap(q: { g: GpuSheet; pose: Pose; free: Iso; oldMix: number; vis: VisibleSet; art?: FrameOpts['art']; move?: Moves; beam?: FrameOpts['beam'] }, tanV: number, asp: number, com: { flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; rain?: Rainfall }, W = 480): Float32Array {
     const gl = this.gl, H = Math.round(W / asp);
     if (!this.snapRT || this.snapRT.w !== W || this.snapRT.h !== H) { freeRT(gl, this.snapRT); freeRT(gl, this.snapRefl); this.snapRT = makeRT(gl, W, H, gl.RGBA16F, gl.NEAREST, true); this.snapRefl = this.makeRefl(W * 2, H * 2); /* finer than in play: a lamp's glint must not hang on one pixel */ }
     const P = m4persp(m4(), tanV, asp, NEAR, 140), p = q.pose, VP = m4mul(m4(), P, m4view(m4(), p.x, p.y, p.z, p.yaw, p.pitch, p.roll)), ry = com.waterY ?? com.reflY ?? null, keep = this.refl; this.state3d(); this.hung = this.glazed = this.thrown = null; if (q.beam) this.cast(q.g, q.beam); if (q.art) this.fresco(q.g, q.art, q.free, tanV, { ...com, oldMix: q.oldMix }); this.refl = this.snapRefl;
-    if (ry != null) this.reflect(q.g, p, VP, ry, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, move: q.move });
+    if (ry != null) this.reflect(q.g, p, VP, ry, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, rain: com.rain, move: q.move });
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.snapRT.fb); gl.viewport(0, 0, W, H); this.clear(com.fog);
-    this.scene(q.g, VP, p, q.free, null, { ...com, reflY: ry, oldMix: q.oldMix, w: W, h: H, move: q.move });
+    this.scene(q.g, VP, p, q.free, null, { ...com, drops: true, reflY: ry, oldMix: q.oldMix, w: W, h: H, move: q.move });
     if (ry != null && com.waterY != null) { // the water sheet itself, over black: what it reflects is what matters here
       const m = this.by(q.g).use(); m.tex('uScreen', 7, this.black).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(q.g.vao); gl.disable(gl.CULL_FACE); this.pond(q.g, null); gl.enable(gl.CULL_FACE);
     }

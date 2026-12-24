@@ -7,6 +7,7 @@ import { MOODS } from '../gen/halls.ts';
 import { MATS } from '../world/mats.ts';
 import { bake } from './bake.ts';
 import { Built } from './built.ts';
+import { drops, wetted } from './drops.ts';
 import { LOOSE, type Col } from './mb.ts';
 import { ATLAS_W, K_FLOOR, MeshResult, VSTRIDE, buildMesh } from './mesher.ts';
 
@@ -32,7 +33,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   if ((globalThis as unknown as { NOBAKE?: boolean }).NOBAKE) return { sheet: s, col, colStart, colList } as Built; // tools that only care about geometry
   const way = flood({ sheet: s, col, colStart, colList }, s.hinges.flatMap((h) => h.cells.map((c): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL])), true);
   if (s.tile) { const t = s.tile; [col, colStart, colList] = shapes(m, (c) => { const x = c % s.w, z = (c / s.w) | 0; return x > t.x - 4 && z > t.z - 4 && x < t.x + t.w + 3 && z < t.z + t.h + 3; }, n); } // nobody gets any further than that
-  const b = bake(s, m);
+  const b = bake(s, m), rain = drops(s, m); if (rain) wetted(s, m, rain);
   if (s.tile) { // what is too far away to be seen has the colour of a wall in this light
     const R = s.rooms.find((r) => r.hall), mood = MOODS[R?.hall?.kind ?? ''], w = MATS[R?.wm ?? 1].avg, f = mood?.fog ?? BIOMES[R?.biome ?? 0].fog, lum = (v: ArrayLike<number>): number => v[0] * 0.25 + v[1] * 0.65 + v[2] * 0.1, h = [0, 1, 2].map((k) => b.avg[k] * w[k] * 0.75), l = lum(h), o = h.map((v, k) => Math.sqrt((v / l) * (f[k] / lum(f)))), n = l / lum(o);
     const end = mood?.end ?? 1; s.tags.haze0 = o[0] * n * end; s.tags.haze1 = o[1] * n * end; s.tags.haze2 = o[2] * n * end;
@@ -47,7 +48,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   return {
     sheet: s, vb: m.vb, ib: m.ib, chunks: m.chunks, chunksW: m.chunksW, chunksH: m.chunksH, propMeshes: m.propMeshes, water: m.water,
     faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
-    col, colStart, colList, way, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
+    col, colStart, colList, way, rain, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
   };
 }
 /** Somebody may sit down on a seat that is up (game/seats.ts), and then what is turned to the backrest now is turned to the ceiling. It gets as much light there as whatever else is on top in this row */
@@ -60,4 +61,4 @@ function lower(s: Sheet, m: MeshResult, data: Float32Array): void {
   }
 }
 /** buffers to hand over rather than copy when posting a Built between threads */
-export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer];
+export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer, ...(b.rain ? [b.rain.at.buffer as ArrayBuffer, b.rain.y.buffer as ArrayBuffer] : [])];

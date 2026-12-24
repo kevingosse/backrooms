@@ -11,6 +11,7 @@ import { isoPX, isoPZ } from '../core/iso.ts';
 import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
 import type { Body } from '../render/renderer.ts';
+import { M } from '../world/mats.ts';
 import { CELL, WATER, floorAt } from '../world/sheet.ts';
 import { isSoaked } from '../gen/halls.ts';
 import type { Game } from './game.ts';
@@ -33,7 +34,8 @@ export class Wake {
   private cell(x: number, z: number): number { const s = this.G.cur.s!, X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X < 0 || Z < 0 || X >= s.w || Z >= s.h ? -1 : Z * s.w + X; }
   /** how deep the water is there (cm), 0 if there is none */
   private depth(x: number, z: number): number { const s = this.G.cur.s!, c = this.cell(x, z); return c >= 0 && s.open[c] && s.wet[c] ? Math.max(0, WATER - floorAt(s, c, x, z)) : 0; }
-  add(x: number, z: number, k: number): void { if (this.depth(x, z) <= 0) return; this.rings.push({ x, z, t: this.G.time, k }); if (this.rings.length > 40) this.rings.shift(); }
+  /** or is there only a little of it on the floor, because it rains */ private film(x: number, z: number): boolean { return this.G.rain.on(x, z) && this.G.cur.s!.fMat[this.cell(x, z)] === M.rainFloor; }
+  add(x: number, z: number, k: number): void { if (this.depth(x, z) <= 0 && !this.film(x, z)) return; this.rings.push({ x, z, t: this.G.time, k }); if (this.rings.length > 40) this.rings.shift(); }
   /** the ones that matter, for the shader: x, z, how old, and how high they still are */
   data(): number[] {
     const G = this.G, P = G.P, o: number[] = [], l = this.rings.map((q) => { const a = G.time - q.t; return { q, a, k: q.k * Math.exp(-a * 0.62) * clamp((LASTS - a) / 1.2, 0, 1) }; }).filter((q) => q.k > 0.01).sort((a, b) => b.k / (1 + Math.hypot(b.q.x - P.x, b.q.z - P.z) / 7) - a.k / (1 + Math.hypot(a.q.x - P.x, a.q.z - P.z) / 7)).slice(0, RINGS);
@@ -80,7 +82,7 @@ export class Wake {
     this.leak(dt);
     const G = this.G, P = G.P, s = G.cur.s!; while (this.rings.length && G.time - this.rings[0].t > LASTS) this.rings.shift();
     const all: [string, Body][] = [['', { x: P.x, y: P.y, z: P.z, yaw: P.yaw, size: P.size, phase: P.gait, step: P.stride, nod: 0, veil: 1, light: [], on: 3 }]]; for (const q of G.others.list) if (q.veil > 0.3 && q.on & 1) all.push([q.who + q.key, q]);
-    const now = new Set<string>(); for (const [key, q] of all) { now.add(key); const n = Math.floor(q.phase / Math.PI), was = this.feet.get(key); this.feet.set(key, n); if (was !== undefined && was !== n && this.depth(q.x, q.z) > 0) this.step(q.x, q.z, q.yaw, q.phase, q.size, clamp(0.55 + q.step * 0.9, 0.5, 1.1) * Math.sqrt(q.size)); }
+    const now = new Set<string>(); for (const [key, q] of all) { now.add(key); const n = Math.floor(q.phase / Math.PI), was = this.feet.get(key); this.feet.set(key, n); if (was !== undefined && was !== n && (this.depth(q.x, q.z) > 0 || this.film(q.x, q.z))) this.step(q.x, q.z, q.yaw, q.phase, q.size, clamp(0.55 + q.step * 0.9, 0.5, 1.1) * Math.sqrt(q.size)); }
     for (const k of this.feet.keys()) if (!now.has(k)) this.feet.delete(k);
     const wade = this.depth(P.x, P.z) > 0; if (wade && !this.wet) this.add(P.x, P.z, 1.5); this.wet = wade; // somebody has stepped in
     const o = this.who; if (!o) {

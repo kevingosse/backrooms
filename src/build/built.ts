@@ -1,5 +1,6 @@
 import { V3 } from '../core/math.ts';
 import { Sheet } from '../world/sheet.ts';
+import type { Rain } from './drops.ts';
 import { Col } from './mb.ts';
 import { PropMesh } from './mesher.ts';
 
@@ -19,5 +20,7 @@ export interface Built {
   col: Col[]; colStart: Int32Array; colList: Int32Array;
   /** 36 places to stand per cell: 0 no room for a body, 1 room but no way out, 2 one can leave from here */
   way: Uint8Array;
+  /** what falls from the ceiling, and on what */
+  rain?: Rain;
   ms: { gen: number; mesh: number; bake: number };
 }

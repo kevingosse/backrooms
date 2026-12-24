@@ -109,7 +109,7 @@ export class Retry extends Error { constructor(why: string) { super(why); RETRIE
 export function makeSheet(spec: SheetSpec): Sheet {
   if (spec.lift) { const cut = cutRoom(spec.lift); if (spec.lift.tight && !cut.length) throw new Error('nothing in this room could stand on its own'); const s = makeSheet({ ...spec, lift: undefined, kin: [...cut, ...(spec.kin ?? [])] }); s.cut = cut; return s; }
   if (spec.attractor && spec.twins && !spec.own) spec = { ...spec, own: cutTwins(spec) };
-  const s = lay(spec); if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; return s;
+  const s = lay(spec); if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; if (s.cMat.includes(M.rainCeil) || s.fMat.includes(M.rainFloor)) s.tags.rain = 1; return s;
 }
 /** build the place once to find out what its landmark room looks like from the inside, and through its doors */
 function cutTwins(spec: SheetSpec): KinSpec[] {

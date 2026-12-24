@@ -6,7 +6,7 @@
  */
 import { wrapPi } from '../core/math.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from '../gen/biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from '../gen/biomes.ts';
 import { NOW, VISITOR } from '../gen/museum.ts';
 import { MODELS, callHall, isSoaked } from '../gen/halls.ts';
 import { isRight } from '../gen/registry.ts';
@@ -28,7 +28,7 @@ export interface Group { id: string; name: string; /** the area it stands for, -
 export interface Line { name: string | null; got: number; of: number }
 export interface Section { name: string | null; small: boolean; done: number; lines: Line[] }
 
-const AREAS: Record<number, string> = { [LOBBY]: 'Lobby', [OFFICE]: 'Offices', [POOLS]: 'Baths', [HOTEL]: 'Hotel', [UTILITY]: 'Underneath', [CLINIC]: 'Clinic', [HOME]: 'Homes', [MALL]: 'Shopping mall', [PARKING]: 'Car park', [SCHOOL]: 'School', [STREET]: 'Street', [NIGHT]: 'Night', [AIRPORT]: 'Airport', [METRO]: 'Metro', [CINEMA]: 'Cinema', [STUDIO]: 'Backstage', [MUSEUM]: 'Museum' };
+const AREAS: Record<number, string> = { [LOBBY]: 'Lobby', [OFFICE]: 'Offices', [POOLS]: 'Baths', [HOTEL]: 'Hotel', [UTILITY]: 'Underneath', [CLINIC]: 'Clinic', [HOME]: 'Homes', [MALL]: 'Shopping mall', [PARKING]: 'Car park', [SCHOOL]: 'School', [STREET]: 'Street', [NIGHT]: 'Night', [AIRPORT]: 'Airport', [METRO]: 'Metro', [CINEMA]: 'Cinema', [STUDIO]: 'Backstage', [MUSEUM]: 'Museum', [WEATHER]: 'Weather' };
 /** landmarks, as they are called on the list */
 const PLACES: Record<string, string> = {
   dog: 'the dog', house: 'the house', stairs: 'the stairs', garden: 'the grass', desk: 'the desk', pool: 'the swimming pool', bed: 'the bed', doors: 'the doors', mirror: 'the mirror', car: 'the car', lamp: 'the street lamp', tv: 'the televisions', waiting: 'the waiting room',
@@ -53,9 +53,10 @@ const HALLS: Record<number, [string, string][]> = {
   [CINEMA]: [['screen', 'it has already begun'], ['stalls', 'the same film, from both sides'], ['foyer', 'something to eat, first'], ['games', 'one more go'], ['soaked', 'a film about the sea']],
   [STUDIO]: [['stage', 'it was built as far as you looked'], ['takes', 'the same room, until it is right'], ['stock', 'some more of everything'], ['soaked', 'somebody asked for water']],
   [MUSEUM]: [['gallery', 'pictures of where you have been'], ['collection', 'everything they know about us'], ['soaked', 'please do not touch. It is wet']],
+  [WEATHER]: [['rain', 'it has been raining for a while']],
 };
 /** the largest rooms of all */
-const ENDLESS: Record<number, string> = { [LOBBY]: 'yellow, without an end', [OFFICE]: 'every desk there is', [POOLS]: 'water, without a shore', [HOTEL]: 'guests are still expected', [UTILITY]: 'what everything stands on', [CLINIC]: 'beds, as far as one can see', [HOME]: 'one home for all', [MALL]: 'all the shops there are', [PARKING]: 'all the spaces there are', [SCHOOL]: 'school does not end', [STREET]: 'the whole neighbourhood', [NIGHT]: 'nobody has found the edge of it', [AIRPORT]: 'gates A1 to A1', [METRO]: 'the next platform, and the next', [CINEMA]: 'every seat in the house', [STUDIO]: 'they have not got it right yet', [MUSEUM]: 'it is open all night' };
+const ENDLESS: Record<number, string> = { [LOBBY]: 'yellow, without an end', [OFFICE]: 'every desk there is', [POOLS]: 'water, without a shore', [HOTEL]: 'guests are still expected', [UTILITY]: 'what everything stands on', [CLINIC]: 'beds, as far as one can see', [HOME]: 'one home for all', [MALL]: 'all the shops there are', [PARKING]: 'all the spaces there are', [SCHOOL]: 'school does not end', [STREET]: 'the whole neighbourhood', [NIGHT]: 'nobody has found the edge of it', [AIRPORT]: 'gates A1 to A1', [METRO]: 'the next platform, and the next', [CINEMA]: 'every seat in the house', [STUDIO]: 'they have not got it right yet', [MUSEUM]: 'it is open all night', [WEATHER]: 'it is raining everywhere' };
 
 interface Spot { id: string; x: number; z: number; /** no further away than this (m) */ near: number; /** seconds of looking at it */ sec: number; bit?: number; now?: (time: number) => number; cells: number[]; yet?: (G: Game) => boolean }
 type Rule = { id: string; name: string; group: string; type: string; near: number; sec?: number; of?: number; bit?: (p: PropInst) => number; /** which version of it that is right now */ now?: (time: number) => number; when?: (p: PropInst, s: Sheet, biome: number) => boolean; /** the same, but it may be different every time one looks */ yet?: (p: PropInst, G: Game) => boolean };

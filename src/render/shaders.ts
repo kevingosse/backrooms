@@ -242,7 +242,7 @@ const RARE = `
       else { vec2 g = floor(vUV/.115); float v = 0., w = fwidth(vUV.x)+fwidth(vUV.y); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 o = g+vec2(i,j); ivec2 z = ivec2(o); float h = hash(z*3+5), t = uTime*1.9+h*9., f = fract(t); int n = int(floor(t))&1023; vec2 p = (o+.5+.42*(vec2(hash(z+ivec2(n,31)),hash(z+ivec2(77,n)))-.5)*2.)*.115; v += (1.-smoothstep(.0012,.0026+w,abs(length(vUV-p)-.004-f*.05)))*(1.-f)*(1.-f)*step(length(p),.5); }
         ink = min(v,1.)*.5; if(ink<.004) discard; col = irr*vec3(.95,1.,1.03); } }
     else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }`;
-const surfaces = (all: boolean, sea = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
+const surfaces = (all: boolean, sea = false, wet = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
 in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
@@ -262,7 +262,7 @@ vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
 vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
   vec3 c = mix(r.rgb+(1.-r.a)*enc(uFog.rgb),r.rgb/max(r.a,.001),smoothstep(.15,.5,r.a)); return c/max(1.-max(c.r,max(c.g,c.b)),.002); }
 /* what is left of a colour, see washed() in world/mats.ts. uDye: which of the two everything has been in, and for how long */
-uniform vec4 uShore; /* how the sea moves, see world/surf.ts */
+uniform vec4 uShore; /* how the sea moves, see world/surf.ts */ ${wet ? 'uniform vec4 uDrip, uDry[3]; /* how the rain falls, see Rainfall in render/rain.ts */ float wetAt(int bits, ivec2 p){ bool x = p.x>=0&&p.x<4, y = p.y>=0&&p.y<4; int s = int(vUV.x+.5); return float((x&&y?bits>>(p.y*4+p.x):x?s>>(p.y<0?p.x:4+p.x):y?s>>(p.x<0?8+p.y:12+p.y):int(vUV.y+.5)>>((p.x<0?0:1)+(p.y<0?0:2)))&1); }' : ''}
 /* what somebody has painted on the walls around a beach: the rest of it, and all of the sea. u: along the wall, y: above the water, D: how far out. The horizon is as high as the eyes of whoever stands on the sand */
 ${sea ? `vec3 seaside(float u, float y, float D){ const float H = 1.68; vec4 a = texture(uNoise,vec3(u*PER(.045),y*.12,.13)), b = texture(uNoise,vec3(u*PER(.23),y*1.9,.57)), c = texture(uNoise,vec3(u*PER(.9),y*6.1,.31)); float w = .004+fwidth(y);
   float t = max(y-H,0.); vec3 sky = mix(vec3(.60,.70,.72),vec3(.20,.42,.62),clamp(t*.42+(b.r-.5)*.16,0.,1.)); float cl = smoothstep(.50,.62,a.r*.62+b.g*.25+c.r*.13)*smoothstep(.06,.5,t); sky = mix(sky,vec3(.78,.79,.77)*(.9+.2*c.g),cl*.82);
@@ -386,6 +386,13 @@ ${sea ? `  if(id==${M.sand} && stat && N0.y>.5){ /* people have walked on it, an
       wet = smoothstep(-.14,.10,uShore.y+D+(nz2.g-.5)*.3); film = smoothstep(-.012,.03,d+(n2-.5)*.05); foam = film*clamp(exp(-d*d*220.)*1.1+exp(-abs(d-.10)*9.)*smoothstep(.42,.6,n2)*.7+lace*exp(-d*1.1)*.75,0.,1.)*(1.-smoothstep(.02,.75,(vC.r*255.-128.)*.15)); rp = vec2(n1-.5,n2-.5)*.10;
       /* what the highest ones have left lying */ d = D+1.95+(nq.b-.5)*.9; vec2 sd = vC.gb*2.-1.; sd = vec2(uFree.x*sd.x-uFree.y*sd.y,uFree.y*sd.x+uFree.x*sd.y); vec2 al = vec2(dot(q,vec2(-sd.y,sd.x)),dot(q,sd)); vec4 s1 = texture(uNoise,vec3(al.x*PER(.7),al.y*PER(3.4),.55)), s2 = texture(uNoise,vec3(al.x*PER(1.9)+.3,al.y*PER(6.1),.83)); weed = exp(-d*d*20.)*smoothstep(.44,.58,nq.a+.06)*max(max(1.-smoothstep(.010,.030,abs(s1.g-.5)),(1.-smoothstep(.012,.036,abs(s2.r-.5)))*.8),smoothstep(.62,.70,s2.b*.55+n5.a*.45)); }
     float dry = 1.-wet*.93; nxy = mix(nxy-(sg*.30+(n5.xy-.5)*.55)*dry*near,rp,film); cav *= clamp(1.+((h-.17)*1.15+dot(sg,vec2(.55,.35))*.24*near+(n5.r-.5)*.42*near+(nq.g-.5)*.35)*dry,.45,1.35); alb = mix(alb,bitc,bit*near*(1.-film*.5)*.85); alb = mix(alb,vec3(.105,.085,.045),weed*.9); alb *= mix(vec3(1.),vec3(.52,.47,.42),wet); rough = mix(mix(rough,.40,wet),.05,film); alb = mix(alb,vec3(.80,.81,.79),foam*.92); rough = mix(rough,.9,foam); cav = mix(cav,1.,foam); }` : ''}
+${wet ? `  float film = 0.; if(id==${M.rainFloor} && stat && N0.y>.5 && vC.a<.5){ /* it rains on this floor: which of the sixteen holes over this cell reach it, and how far the drops fall, see build/drops.ts */
+    int bits = int(vC.r*255.+.5)|(int(vC.g*255.+.5)<<8); vec4 n5 = texture(uNoise,vec3(fp.xz*PER(1.3),.37)), n6 = texture(uNoise,vec3(fp.xz*PER(.33),.61)), n7 = texture(uNoise,vec3(fp.xz*PER(4.7),.19)); vec2 g = fract(vP.xz/1.2)*4.-.5, f = fract(g); f = f*f*(3.-2.*f); ivec2 a = ivec2(floor(g)); vec4 k4 = vec4(wetAt(bits,a),wetAt(bits,a+ivec2(1,0)),wetAt(bits,a+ivec2(0,1)),wetAt(bits,a+1));
+    float w = smoothstep(.12,.82,mix(mix(k4.x,k4.y,f.x),mix(k4.z,k4.w,f.x),f.y)+((n6.r-.5)*.55+(n5.r-.5)*.75+(n7.r-.5)*.5)*.8), pool = smoothstep(.42,.60,nz.b*.45+n6.g*.55); vec2 q = floor(vP.xz/.3), at = (q+.5)*.3, o = vP.xz-at, lean = vec2(0.); float l = length(o)+1e-4, shine = 0.;
+    /* the last two drops that have come down here, and what the water does then */
+    if((bits>>((int(q.y)&3)*4+(int(q.x)&3))&1)==1){ float dry = 1.; for(int i=0;i<3;i++){ vec4 d = uDry[i]; if(d.z>0.) dry *= smoothstep(d.z,d.z+d.w,length(at-d.xy)); } ivec2 h = ivec2(floor(vec2(uFree.x*at.x-uFree.y*at.y+uFree.z,uFree.y*at.x+uFree.x*at.y+uFree.w)/.3)); h = (h%640+640)%640; float X = uDrip.x+uDrip.y-sqrt(vC.b*255.*.04/4.905)/uDrip.z, wd = smoothstep(.150,.085,l)*sqrt(dry);
+      for(int m=0;m<3;m++){ float n = floor(X)-float(m), s = (X-n-hash(ivec2(h.x+(int(floor(n+.5))&63)*641,h.y))*uDrip.w)*uDrip.z; if(s<=0.||s>.62) continue; float e = (l-.012-.235*s)/(.0085+.011*s), A = exp(-s*4.6)*wd/(1.+l*9.); lean += o/l*sin(e*2.6)*exp(-e*e*.42)*A; shine += cos(e*2.6)*exp(-e*e*.42)*A; } }
+    lean += rings(vP.xz).xy*.9; lean += (n5.xy-.5)*.05; lean *= w; vec2 deep = vec2(dot(T.xz,lean),dot(Bt.xz,lean)); nxy = mix(nxy*.8,nxy*.10,w)+deep*4.6; cav = mix(cav,1.,w*.6)*(1.+.85*shine*w); film = w; alb *= mix(1.02,mix(.68,.56,pool),w); rough = mix(.80,mix(.30,.10,pool)+.22*(1.-nf),w); }` : ''}
   nxy *= nf;
   vec3 N = normalize(N0+T*nxy.x+Bt*nxy.y);
   // the lightmap has no direction; assume light comes from the ceiling and from the room in front of the surface
@@ -404,7 +411,7 @@ ${sea ? `  if(id==${M.sand} && stat && N0.y>.5){ /* people have walked on it, an
   if(uReflOn>.5 && N0.y>.999 && abs(vP.y-uReflY)<.09 && rough<.75 && (uWater.w<.5||vP.y>uWater.x)){ // nothing shines under water
     vec2 q = gl_FragCoord.xy/uRes + bent(N)*.03/(1.+dist*.15); q.y -= 2.*(vP.y-uReflY)*uZoom/dist; float lod = clamp(rough*7.,0.,5.);
     vec3 rf = mirrored(q,lod);
-    float fr = .035+.60*pow(1.-max(dot(V,N0),0.),4.5); fr *= smoothstep(.75,.2,rough)*uReflK; col = mix(col,rf,clamp(fr,0.,1.));
+    float fr = .035+.60*pow(1.-max(dot(V,N0),0.),4.5); ${wet ? 'if(film>0.) fr = mix(fr,.05+.80*pow(1.-max(dot(V,N),0.),3.6),film); ' : ''}fr *= smoothstep(.75,.2,rough)*uReflK; col = mix(col,rf,clamp(fr,0.,1.));
   }
   if(uWater.w>.5 && vClip.y>.01){ // caustics on everything near the surface
     if(B.x>.68 && abs(N0.y)<.7){ float up = vP.y-uWater.x, e = .05+.13*nz2.r+.05*nz2.g; col *= mix(.56,1.,max(step(up,0.),smoothstep(e-.03,e+.02,up))); } // whatever soaks it up is darker for some way above it
@@ -423,7 +430,8 @@ ${sea ? `  if(id==${M.sand} && stat && N0.y>.5){ /* people have walked on it, an
   o0 = vec4(enc(col*uGain),uWater.w>.5 && uClipOn<.5 && vP.y>uWater.x+.002 ? .5 : 1.);
 }`;
 /** the same as the first one, and the sea. For places that have one, see Renderer.can() */
-export const FS_MAIN = surfaces(false), FS_RARE = surfaces(true), FS_SEA = surfaces(false, true);
+export const FS_MAIN = surfaces(false), FS_RARE = surfaces(true), FS_SEA = surfaces(false, true), FS_WET = surfaces(false, false, true);
+/** for whole places: 1 those by the sea, 2 those where it rains, 3 both */ export const HALLS: readonly [string, string][] = [[FS_MAIN, 'main'], [FS_SEA, 'sea'], [FS_WET, 'wet'], [surfaces(false, true, true), 'both']];
 
 /** what is painted: what is there (uPic, uFar) wherever something else is in the way here (uNear). In the last channel how far away that is, or 0 where there is nothing to paint over */
 export const FS_ART = `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uPic, uFar, uNear; uniform vec4 uProj;
