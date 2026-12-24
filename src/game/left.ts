@@ -110,7 +110,7 @@ export class Left {
     // when something is due
     if (l.length && (this.scan -= dt) <= 0) {
       this.scan = 0.4; const wait = this.on.length > 0 && this.on.every((e) => e.wait), quiet = !G.lift.inside && !G.rotor.inside && !G.showsElsewhere() && !G.others.list.some((q) => q.veil > 0) && !G.cur.spec.start && P.size > 0.9;
-      if (t < this.all) this.stage(l); else if (this.row && (t > this.until || !this.more)) { this.drop((e) => !e.wait); if (!this.on.length) this.end(); }
+      if (t < this.all) this.stage(l); else if (this.row && (t > this.until || this.more <= 0)) { this.drop((e) => !e.wait); if (!this.on.length) this.end(); }
       else if (quiet && (wait || this.row || (!this.on.length && t > this.due))) {
         if (!this.on.length && !this.row) { const hall = s.rooms.find((q) => q.id === s.room[G.cell])?.hall?.kind, desks = l.filter((o) => o.k === 'chair' && !this.may(o)).length; if ((hall === 'cubicles' || hall === 'desks') && desks > 9 && this.n > 1 && this.r.chance(0.6)) { this.all = t + 26; this.row = 1; this.more = 1; this.until = t + 30; G.wait(20); } else this.more = this.n > 2 && this.r.chance(0.4) ? this.r.irange(3, 5) : 1; }
         this.drop((e) => !e.wait || Math.hypot(...this.to(e.o.at[0], e.o.at[2])) < 30); this.stage(l);
@@ -126,7 +126,7 @@ export class Left {
       if (e.wait) continue; if (this.bare(o)) { e.seen += dt; this.met[o.k] += dt; if (o.k === 'chair') turning++; if (e.seen > 0.35 && e.seen - dt <= 0.35) { this.n++; this.more--; this.met.row = Math.max(this.met.row, this.row++); if (!(t < this.all) && far < 16) this.leave(o); if (o.k === 'chair') this.say('chair', o.at, 1); if (o.k === 'door') this.say('hinge', o.at, 1); } }
       if (e.left <= 0) { if (o.k === 'door') { this.say('shut', o.at, 1); this.shut = { x: o.p.x, y: o.p.y, z: o.p.z, t }; } if (o.k === 'disc') this.say('lie', o.at, 1, (o.p.p.k as number) ?? 0); o.last = t; if (o.k === 'chair' && e.seen > 1.2) this.rested = t; }
     }
-    if (turning > 4) this.met.all = Math.max(this.met.all, turning); this.on = this.on.filter((e) => e.wait || e.left > 0 || e.sat); if (!this.on.length && this.row && !this.more && t > this.all) this.end(); this.stays(l, dt);
+    if (turning > 4) this.met.all = Math.max(this.met.all, turning); this.on = this.on.filter((e) => e.wait || e.left > 0 || e.sat); if (!this.on.length && this.row && this.more <= 0 && t > this.all) this.end(); this.stays(l, dt);
   }
   private end(): void { this.row = 0; this.more = 0; this.drop(() => false); this.rest(); this.G.swing.hush(20); }
 
