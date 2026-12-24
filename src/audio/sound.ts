@@ -10,6 +10,7 @@ import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from '../gen/biomes.ts';
 import type { Director } from '../game/director.ts';
 import { PULLS, type Game, type SwapRecord } from '../game/game.ts';
+import { WAVE, reach } from '../world/surf.ts';
 import { CELL, E_OPEN, E_TALL, E_WALL, PropInst, getEdge, isOpen } from '../world/sheet.ts';
 import { reel } from '../world/film.ts';
 import { L, M, MATS, isDay, isSky } from '../world/mats.ts';
@@ -22,8 +23,8 @@ const TONE: Record<number, [number, number, number, number, number]> = { [LOBBY]
 const RUSH = 13;
 /** where there is music, and how loud */
 const MUSIC: Partial<Record<number, number>> = { [MALL]: 1, [HOTEL]: 0.16 };
-const KIND: Partial<Record<number, string>> = { [L.carpet]: 'soft', [L.carpettile]: 'soft', [L.hotelcarpet]: 'soft', [L.aircarpet]: 'soft', [L.cinecarpet]: 'soft', [L.fabric]: 'soft', [L.turf]: 'grass', [L.woodfloor]: 'wood', [L.veneer]: 'wood', [L.pooltile]: 'tile', [L.net]: 'tile', [L.vct]: 'tile', [L.terrazzo]: 'tile', [L.bigtile]: 'tile', [L.subway]: 'tile', [L.tactile]: 'tile', [L.concrete]: 'grit' };
-const HARD: Record<string, number> = { soft: 0.12, grass: 0.15, wood: 0.42, grit: 0.72, tile: 0.92 };
+const KIND: Partial<Record<number, string>> = { [L.carpet]: 'soft', [L.carpettile]: 'soft', [L.hotelcarpet]: 'soft', [L.aircarpet]: 'soft', [L.cinecarpet]: 'soft', [L.fabric]: 'soft', [L.sand]: 'sand', [L.plank]: 'wood', [L.turf]: 'grass', [L.woodfloor]: 'wood', [L.veneer]: 'wood', [L.pooltile]: 'tile', [L.net]: 'tile', [L.vct]: 'tile', [L.terrazzo]: 'tile', [L.bigtile]: 'tile', [L.subway]: 'tile', [L.tactile]: 'tile', [L.concrete]: 'grit' };
+const HARD: Record<string, number> = { soft: 0.12, grass: 0.15, sand: 0.38, wood: 0.42, grit: 0.72, tile: 0.92 };
 
 /** a place in space that makes noise */
 class Spot {
@@ -194,7 +195,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05 && this.blank < 0.4) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8) * (1 - 0.88 * this.blank), 1.1 - 0.8 * this.blank));
-    this.hoist(t); this.wash(t); this.court(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -231,6 +232,17 @@ export class Sound {
     if (G.others.glass) { if ((this.tap -= dt) <= 0) { this.tap = S.r.range(8, 19); const l = G.others.list.filter((q) => q.who === 'crowd' && (q.off ?? 0) > 1); if (l.length > 3) { const q = l[S.r.int(4)], sp = this.spot(q.x, q.z, 1.4); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.25; sp.in.gain.value = 0.9; for (let i = 0; i < 2 + S.r.int(2); i++) { S.tone(sp.in, t + 0.05 + i * 0.21, { f: 310, f2: 240, g: 0.16, a: 0.001, d: 0.09 }); S.noise(sp.in, t + 0.05 + i * 0.21, { f: 1250, q: 1.6, g: 0.2, a: 0.001, d: 0.03 }); } sp.until = G.time + 3; } } } else this.tap = 9; // although it says that one should not
     // --- somewhere else in the building
     if ((this.nextFar -= dt) <= 0) { this.nextFar = S.r.range(22, 65); if (this.blank < 0.4) this.far(); } for (const sp of this.spots) { if (sp.until < G.time) { sp.drop(); this.spots.delete(sp); } else if (sp !== this.voice?.spot) this.aim(sp, sp.x, sp.z); }
+  }
+  private wave = -1;
+  /** one wave after the other, exactly when they can be seen. From the next room it is only a rumbling, and it could be anything */
+  private shore(t: number): void {
+    const G = this.G, S = this.S, s = G.cur.s!; for (const e of G.soles.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + 0.05), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2; sp.in.gain.value = clamp(1.5 / (1 + d * 0.3), 0.15, 0.9); sp.lp.frequency.value = 3800; sp.send.gain.value = 0.2; S.step(sp.in, t + 0.01, 'sand', e.k * 1.3); }
+    const n = Math.floor(G.time / WAVE + 0.2); if (n === this.wave) return; this.wave = n; if (this.blank > 0.4) return; const R = s.rooms.find((q) => q.hall?.kind === 'beach'); if (!R) return; // the crest breaks a little before the water comes up
+    const x = clamp(G.P.x, (R.x0 + 0.5) * CELL, (R.x1 + 0.5) * CELL), z = clamp(G.P.z, (R.z0 + 0.5) * CELL, (R.z1 + 0.5) * CELL), out = s.tile ? 0 : Math.hypot(x - G.P.x, z - G.P.z), inside = s.room[G.cell] === R.id; if (out > 22) return; const e = G.soles.sea(x, z); if (!e) return; const k = 0.6 + 0.5 * reach(n);
+    for (const i of [-1, 0, 1]) {
+      const sp = this.spot(x - e[1] * e[0] + e[2] * i * 8, z - e[2] * e[0] - e[1] * i * 8, G.P.y), o = sp.in, a = t + 0.02 + Math.abs(i) * 0.24 + S.r.range(0, 0.12), g = k * (i ? 0.55 : 1), far = Math.abs(e[0]); sp.until = G.time + 8; o.gain.value = clamp(1.5 / (1 + far * 0.09), 0.3, 1) / (1 + out * 0.3) * (inside ? 1 : 0.6); sp.lp.frequency.value = inside ? 7000 : 520; sp.send.gain.value = inside ? 0.45 : 0.25;
+      S.noise(o, a, { type: 'lowpass', f: 380, q: 0.6, g: 0.2 * g, a: 0.4, d: 1.3 }); S.noise(o, a + 0.25, { f: 620, f2: 1400, q: 0.5, g: 0.085 * g, a: 0.75, d: 1.5 }); S.noise(o, a + 1.3, { f: 1800, f2: 2900, q: 0.5, g: 0.036 * g, a: 0.8, d: 1.4 }); S.noise(o, a + 3.0, { f: 2900, f2: 1300, q: 0.6, g: 0.022 * g, a: 0.7, d: 1.9 });
+    }
   }
   /** knocks, steps behind them, and steps on the other side of a door */
   private doors(t: number): void {
