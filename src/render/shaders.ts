@@ -239,7 +239,7 @@ const surfaces = (all: boolean): string => `precision highp float; precision hig
 in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
-uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak; uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
+uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak, uRing[12]; /* uWater: how high it is, how many rings there are on it, -, is there any */ uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
 // Patterns travel with the player from place to place (uFree). Everything made from fp repeats after 192 m, so that the offset can
 // start again there: a distance that keeps growing runs out of digits after a few hours, and the carpet begins to crumble
 #define PER(s) (floor((s)*192.+.5)/192.)
@@ -248,6 +248,8 @@ float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x +
 vec3 enc(vec3 c){ c = max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
 vec3 s2l(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
 /* which way a slanted surface pushes what it shows, seen on the screen. By the axes of the room it would change when somebody is put into another one with a turn */
+/* rings on the water: which way the surface leans there, and how much light they gather on the floor under them */
+vec3 rings(vec2 p){ vec3 o = vec3(0.); for(int i=0;i<12;i++){ if(float(i)>=uWater.y) break; vec4 k = uRing[i]; vec2 d = p-k.xy; float l = length(d)+1e-4, s = .07+.04*k.z, e = (l-.55*k.z)/s; if(abs(e)<3.) o += vec3(d/l*sin(e*4.6),cos(e*4.6))*exp(-e*e*.55)*k.w/sqrt(.35+l); } return o; }
 vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
 /* what a floor reflects. At the foot of a wall half of the picture is empty: there only the other half counts. Where nearly all of it is empty, there is nothing but haze, and one small lamp in it must not fill the whole spot */
 vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
@@ -295,7 +297,8 @@ ${all ? HELP : ''}void main(){
     else { // water
       vec2 w = fp.xz; float t = uTime*.55; vec2 g = vec2(0.);
       for(int i=0;i<4;i++){ float f = 2.1*pow(1.83,float(i)), a = float(i)*2.1+.7; vec2 d = vec2(cos(a),sin(a)); vec4 nz = texture(uNoise,vec3(w*PER(f*.045)+d*t*.06*sqrt(f),t*.035+float(i)*.37)); g += (nz.xy-.5)*(1./sqrt(f)); }
-      vec3 n = normalize(vec3(uFree.x*g.x+uFree.y*g.y,1./.16,-uFree.y*g.x+uFree.x*g.y)); vec2 q = gl_FragCoord.xy/uRes, nb = bent(n); float ed = 1./(1.+dist*.12);
+      vec2 ri = rings(vP.xz).xy*2.3;
+      vec3 n = normalize(vec3(uFree.x*g.x+uFree.y*g.y+ri.x,1./.16,-uFree.y*g.x+uFree.x*g.y+ri.y)); vec2 q = gl_FragCoord.xy/uRes, nb = bent(n); float ed = 1./(1.+dist*.12);
       vec3 rf = vec3(0.); float sm = .0014+.0045*ed, lm = log2(max(sm*float(textureSize(uRefl,0).y)*1.25,1.)); for(int i=-3;i<=3;i++) rf += mirrored(q+nb*vec2(.10,.26)*ed+vec2(((i&1)==0?.0008:-.0008),float(i)*sm),lm)*(i==0?.22:(i*i==1?.19:(i*i==4?.13:.07)));
       vec4 u4 = texture(uScreen,q+nb*.22*ed); if(u4.a<.8) u4 = texture(uScreen,q); vec3 under = u4.rgb; under = // what stands out of the water is not seen through it
         under/max(1.-max(under.r,max(under.g,under.b)),.002);
@@ -372,8 +375,9 @@ ${all ? HELP : ''}void main(){
     float fr = .035+.60*pow(1.-max(dot(V,N0),0.),4.5); fr *= smoothstep(.75,.2,rough)*uReflK; col = mix(col,rf,clamp(fr,0.,1.));
   }
   if(uWater.w>.5 && vClip.y>.01){ // caustics on everything near the surface
+    if(B.x>.68 && abs(N0.y)<.7){ float up = vP.y-uWater.x, e = .05+.13*nz2.r+.05*nz2.g; col *= mix(.56,1.,max(step(up,0.),smoothstep(e-.03,e+.02,up))); } // whatever soaks it up is darker for some way above it
     float t = uTime*.22; float c1 = texture(uNoise,vec3(fp.xz*PER(.24)+fp.y*PER(.084)+t*.05,t*.12)).r, c2 = texture(uNoise,vec3(fp.xz*PER(.35)+fp.y*PER(.1225)-t*.04,t*.10+.5)).g; float ca = pow(1.-abs(c1-c2)*2.6,9.); ca = max(ca,0.);
-    float dp = uWater.x-vP.y; float under = step(0.,dp); col += col*ca*vClip.y*uSoak.w*mix(exp(-max(-dp,0.)*.8)*.16,.30,under);
+    float dp = uWater.x-vP.y; float under = step(0.,dp); col += col*ca*vClip.y*uSoak.w*mix(exp(-max(-dp,0.)*.8)*.16,.30,under); if(under>.5 && N0.y>.5) col *= 1.+.42*rings(vP.xz).z;
     if(under>.5){ float path = dp/max(V.y,.18); vec3 ab = exp(-uSoak.rgb*path*.8); if(uEye.y>uWater.x) col = col*ab+uMurk*(1.-ab)*irr; }
   }
   float paint = 0.;${all ? ` if((fl&8)!=0){ vec3 pic; paint = art(pic); if(paint>0.) col = mix(col,brush(pic,irr,fp,dist),paint); }` : ''}

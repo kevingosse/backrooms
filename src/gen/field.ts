@@ -64,7 +64,7 @@ export function fieldSheet(spec: SheetSpec, seed: number): Sheet {
   for (const p of s.props) p.fixed = true;
 
   // all that is not wall is the hall
-  if (!R) { R = fieldHall(g, spec.biome, TILE); settle(g, R.hall!, (x, z) => boxes.some((b) => x >= b[0] - 1 && x <= b[2] + 1 && z >= b[1] - 1 && z <= b[3] + 1), r); } const top = R, core2 = (c: number): boolean => !boxes.some((b) => g.X(c) >= b[0] - 1 && g.X(c) <= b[2] + 1 && g.Z(c) >= b[1] - 1 && g.Z(c) <= b[3] + 1);
+  if (!R) { R = fieldHall(g, spec.biome, TILE, undefined, spec.want); settle(g, R.hall!, (x, z) => boxes.some((b) => x >= b[0] - 1 && x <= b[2] + 1 && z >= b[1] - 1 && z <= b[3] + 1), r); } const top = R, core2 = (c: number): boolean => !boxes.some((b) => g.X(c) >= b[0] - 1 && g.X(c) <= b[2] + 1 && g.Z(c) >= b[1] - 1 && g.Z(c) <= b[3] + 1);
   for (const N of stranded(g)) if (!flight(g, spec.biome, () => ({ a: 1, b: 1, kind: 'room', min: 1 }), { from: N, to: 0, into: top, ok: core2 })) throw new Retry('no stairs');
   const H = R, wall = new Set<number>(); for (const b of boxes) for (let z = b[1]; z <= b[3]; z++) for (let x = b[0]; x <= b[2]; x++) if (!lanes.has(g.c(x, z))) wall.add(g.c(x, z));
   for (let z = 0; z < TILE; z++) for (let x = 0; x < TILE; x++) if (!wall.has(g.c(x, z))) g.open(H, x, z);

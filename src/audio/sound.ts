@@ -228,7 +228,8 @@ export class Sound {
   }
   /** knocks, steps behind them, and steps on the other side of a door */
   private doors(t: number): void {
-    const G = this.G, S = this.S; for (const e of G.coat.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + 0.1), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2.5; sp.in.gain.value = clamp(1.3 / (1 + d * 0.2), 0.12, 0.5); sp.lp.frequency.value = 2300; sp.send.gain.value = 0.55; S.step(sp.in, t + 0.01, this.floor(), 0.75); }
+    const G = this.G, S = this.S; for (const e of G.wake.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2.5; sp.in.gain.value = clamp(1.25 / (1 + d * 0.22), 0.14, 0.6); sp.lp.frequency.value = 5200; sp.send.gain.value = 0.5; S.step(sp.in, t + 0.01, 'water', 0.8 * e.k); }
+    for (const e of G.coat.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + 0.1), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2.5; sp.in.gain.value = clamp(1.3 / (1 + d * 0.2), 0.12, 0.5); sp.lp.frequency.value = 2300; sp.send.gain.value = 0.55; S.step(sp.in, t + 0.01, this.floor(), 0.75); }
     for (const e of G.shade.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + 0.1), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2; sp.in.gain.value = clamp(0.62 / (1 + d * 0.35), 0.08, 0.5); sp.lp.frequency.value = 2600; sp.send.gain.value = 0.3; S.step(sp.in, t + 0.01, this.floor(), 0.6); } for (const e of G.peep.heard.splice(0)) {
       const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 3;
       if (e.k === 'knock') { o.gain.value = clamp(1.7 / (1 + d * 0.3), 0.25, 1) * e.v; sp.lp.frequency.value = 3600; sp.send.gain.value = 0.4; for (let i = 0; i < 3; i++) S.knock(o, t + 0.02 + i * 0.29, 0.24 - i * 0.03); }

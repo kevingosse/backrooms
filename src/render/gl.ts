@@ -44,6 +44,7 @@ export class Prog {
   f2(n: string, a: number, b: number): this { this.gl.uniform2f(this.u(n), a, b); return this; }
   f3(n: string, a: number, b: number, c: number): this { this.gl.uniform3f(this.u(n), a, b, c); return this; }
   f4(n: string, a: number, b: number, c: number, d: number): this { this.gl.uniform4f(this.u(n), a, b, c, d); return this; }
+  v4(n: string, l: Float32Array): this { this.gl.uniform4fv(this.u(n), l); return this; }
   m4(n: string, m: Float32Array): this { this.gl.uniformMatrix4fv(this.u(n), false, m); return this; }
   tex(n: string, unit: number, t: WebGLTexture | null, target?: number): this {
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target ?? gl.TEXTURE_2D, t); gl.uniform1i(this.u(n), unit); return this;

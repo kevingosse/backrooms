@@ -23,7 +23,7 @@ export interface Hall {
   L: Iso;
   /** the size of one bay. Columns stand on its corners. m: what they are made of, 0 like the walls */
   px: number; pz: number; col: '' | 'roundcol' | 'pillar'; w: number; m: number;
-  /** where the water is: '' nowhere, 'sea' everywhere but along the walls, 'flood' right up to them, 'tanks' one basin per bay, 'lanes' long ones, 'wade' ankle-deep everywhere */
+  /** where the water is: '' nowhere, 'sea' everywhere but along the walls, 'flood' right up to them, 'tanks' one basin per bay, 'lanes' long ones, 'wade' ankle-deep everywhere, 'canal' where the tracks would be */
   water: string; deep: number; rim: number; bed: number;
   /** how the daylight gets in: '' not at all, 'strip' along the middle of every bay, 'wells' one opening in each, 'vault' at the top of a barrel. up: how far above the ceiling the panes are (cm), sag: how far the barrel comes down (cm) */
   roof: '' | 'strip' | 'wells' | 'vault'; up: number; sag: number;
@@ -235,7 +235,7 @@ export const PIT = 120;
 const bed = (h: Pick<Hall, 'px'>, u: number): boolean => { const a = mod(u, h.px); return a > 2 && a < 9; };
 /** behind the last wall of a station the tracks go on for a bit, as far as there is room for it. After that there is only the dark */
 export function tunnels(g: Gen, R: Room): void {
-  const h = R.hall!; if (h.kind !== 'platform' || g.torus) return; const s = g.s, r = g.r, inv = isoInv(h.L); let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of R.cells) { const u = isoCX(inv, g.X(c), g.Z(c)), v = isoCZ(inv, g.X(c), g.Z(c)); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const h = R.hall!; if (h.kind !== 'platform' || h.water || g.torus) return; const s = g.s, r = g.r, inv = isoInv(h.L); let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of R.cells) { const u = isoCX(inv, g.X(c), g.Z(c)), v = isoCZ(inv, g.X(c), g.Z(c)); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   for (let a = Math.floor(u0 / 12) * 12; a <= u1; a += 12) for (const e of [-1, 1]) {
     if (u0 > a + 3 || u1 < a + 8 || r.chance(0.2)) continue; const from = e < 0 ? v0 - 1 : v1 + 1, X = (i: number, n: number): number => isoCX(h.L, a + 3 + i, from + e * n), Z = (i: number, n: number): number => isoCZ(h.L, a + 3 + i, from + e * n), six = [0, 1, 2, 3, 4, 5], most = r.irange(6, 13); let n = 0; while (n < most && six.every((i) => g.free(X(i, n), Z(i, n), 3))) n++; if (n < 4) continue;
     const T = g.room('tunnel', R.biome, { wm: M.tunnel, fm: M.ballast, cm: M.tunnel, ceil: 400, floor: R.floor - PIT, style: 'hall', quiet: true, hall: { ...DRY, kind: 'tunnel', px: 12, pz: 6, seed: r.int(1 << 30), L: h.L } as Hall, light: { ...R.light!, type: 'none' } });
@@ -260,6 +260,18 @@ export const MOODS: Record<string, { fog: [number, number, number, number]; brig
   /* not a hall: the room with the stair that goes round */ spiral: { fog: [0.21, 0.25, 0.21, 0.007], bright: 1.1, water: [1.15, 0.13, 0.2, 0.9, 0.008, 0.13, 0.112] },
 };
 export const moodOf = (R: { hall?: Pick<Hall, 'kind'> | null; mood?: string } | undefined): (typeof MOODS)[string] | undefined => MOODS[R?.hall?.kind ?? R?.mood ?? ''];
+/**
+ * How often a hall stands under water, although nobody ever meant it to. Nothing in it has been moved: the desks are where they were, the lamps are on,
+ * and everything is there a second time, upside down
+ */
+const SOAK: Record<string, number> = { bare: 0.1, posts: 0.14, baffles: 0.14, crosses: 0.14, cubicles: 0.16, desks: 0.16, banquet: 0.12, store: 0.12, ward: 0.16, seats: 0.14, dorm: 0.14, atrium: 0.1, aisles: 0.16, arcade: 0.12, court: 0.12, exam: 0.16, lockers: 0.16, gym: 0.12, stacks: 0.14, gates: 0.16, belts: 0.1, checkin: 0.12, claim: 0.12, platform: 0.16, tickets: 0.12, stalls: 0.1, foyer: 0.1, games: 0.12, stock: 0.1, gallery: 0.14, collection: 0.12 };
+/** is it such a hall? */
+export const isSoaked = (h: Pick<Hall, 'kind' | 'water'> | null | undefined): boolean => !!h && (h.water === 'canal' || (h.water === 'wade' && h.kind !== 'bath' && h.kind !== 'cistern'));
+/** the draws are its own, so that everything else about the hall stays what it would have been */
+function soak(R: Room, seed: number, want: string[] = []): void {
+  const h = R.hall!, p = SOAK[h.kind] ?? 0, r = new RNG(hashInts(seed, 77)); if (!p || h.water || R.floor || !r.chance(want.includes('flooded') ? 1 : want.includes('soaked') ? Math.max(p, 0.24) : p)) return;
+  if (h.kind === 'platform') Object.assign(h, { water: 'canal' }); else Object.assign(h, { water: 'wade', deep: r.pick([-15, -15, -30]), rim: 0, bed: R.fm, sunk: 0 });
+}
 /** which level of the car park: the colour of its walls */
 export const level = (wm: number): number => Math.max(0, [M.parkR, M.parkB, M.parkG, M.parkY].indexOf(wm));
 /** what a hall has to know about the room it is in */
@@ -528,7 +540,7 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
   const taken = (x: number, z: number, w: number, h: number): number => S[(z + h) * (W + 1) + x + w] - S[z * (W + 1) + x + w] - S[(z + h) * (W + 1) + x] + S[z * (W + 1) + x];
   const { ceil, fm, wm, cm, ...idea } = made, seed = r.int(1 << 30), w0 = r.irange(...plan.w), h0 = r.irange(...plan.h), flip = r.chance(0.5), fit = (v: number, p: number): number => Math.round(v / p) * p; // whole bays only
   const found = (x: number, z: number, w: number, h: number, f: boolean, L: Iso): Room => {
-    const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}) }); if (fm) R.fm = fm; if (wm) R.wm = wm; R.style = 'hall'; R.hall = { ...suit(idea, R.wm), seed, L };
+    const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}) }); if (fm) R.fm = fm; if (wm) R.wm = wm; R.style = 'hall'; R.hall = { ...suit(idea, R.wm), seed, L }; soak(R, seed, want);
     const l = plan.lamp, tall = Math.max(1, R.ceil / 270), px = f ? l.pz : l.px, pz = f ? l.px : l.pz, /* SKY is not known yet when the table is made */ glow = l.type === 'skyglow' && !(l.int[1] < 0.2); R.light = { px, pz, ox: x + (px >> 1), oz: z + (pz >> 1), type: idea.roof ? 'none' : l.type, rot: f ? 90 : 0, int: glow ? SKY : r.range(...l.int) * Math.pow(tall, 1.1), col: glow ? 8 : BIOMES[biome].light.col } as LightPattern;
     g.fillRect(R, [x, z, x + w - 1, z + h - 1]); if (idea.kind === 'platform') { const inv = isoInv(L); for (const c of R.cells) if (bed(idea, isoCX(inv, g.X(c), g.Z(c)))) g.s.floorH[c] = R.floor - PIT; } return R; // nobody puts a door where there is no floor
   };
@@ -550,12 +562,12 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
 /** can there be a hall without an end in this area? */
 export const endless = (biome: number): boolean => !!PLANS[biome];
 /** the room for a hall that goes on for ever, see field.ts. Its pattern has to come round again after n cells. like: a room it is to be the rest of */
-export function fieldHall(g: Gen, biome: number, n: number, like?: Partial<Room>): Room {
+export function fieldHall(g: Gen, biome: number, n: number, like?: Partial<Room>, want?: string[]): Room {
   const r = g.r, round = (h: Pick<Hall, 'kind' | 'px' | 'pz'>): boolean => !(n % h.px || n % h.pz || (h.kind === 'baffles' && (n / h.px) & 1)), dry = !!like && like.biome !== undefined && !like.hall;
   for (let i = 0; ; i++) {
     const plan = r.weighted(PLANS[biome]!), { ceil, fm, wm, cm, ...idea } = plan.make(r); if (!round(idea) || (dry && idea.water && i < 60) || (like && ((idea.roof === 'vault' && like.ceil! < idea.sag + 300) || (idea.arch && like.ceil! < 560)))) continue;
     const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}), ...like }), l = plan.lamp, glow = isDay(R.cm), tall = Math.max(1, R.ceil / 270); if (!like) { if (fm) R.fm = fm; if (wm) R.wm = wm; } R.style = 'hall';
-    if (!R.hall || !round(R.hall)) R.hall = { ...suit(idea, R.wm), seed: r.int(1 << 30), L: { k: 0, tx: 0, tz: 0 } }, R.foreign = !!like; else R.hall = { ...R.hall };
+    if (!R.hall || !round(R.hall)) R.hall = { ...suit(idea, R.wm), seed: r.int(1 << 30), L: { k: 0, tx: 0, tz: 0 } }, R.foreign = !!like, like || soak(R, R.hall.seed, want); else R.hall = { ...R.hall };
     if (R.hall.water === 'sea') R.hall.water = 'flood'; if (R.hall.water) R.hall.rim = 0;
     if (!R.light || n % R.light.px || n % R.light.pz) R.light = { px: l.px, pz: l.pz, ox: l.px >> 1, oz: l.pz >> 1, type: R.hall.roof ? 'none' : glow ? 'skyglow' : R.light && R.light.type !== 'none' ? R.light.type : l.type, rot: 0, int: glow ? SKY : R.light?.int ?? r.range(...l.int) * Math.pow(tall, 1.1), col: glow ? 8 : R.light?.col ?? BIOMES[biome].light.col } as LightPattern; return R;
   }
@@ -588,9 +600,9 @@ class Ground {
 /** the inside of a hall, or of what has been added to a part of one */
 export function layHall(g: Gen, R: Room): void {
   const h = R.hall!, s = g.s, inv = isoInv(h.L), own = new Set(R.cells), U = (c: number): number => isoCX(inv, g.X(c), g.Z(c)), V = (c: number): number => isoCZ(inv, g.X(c), g.Z(c));
-  if (h.water) { basins(g, R, h, own, U, V); stairways(g, R, h, own); }
+  if (h.water && h.water !== 'canal') { basins(g, R, h, own, U, V); stairways(g, R, h, own); }
   if (h.kind === 'street') street(g, R, h, own, U, V); if (h.kind === 'runway') for (const c of R.cells) if (!s.frozen[c]) s.fMat[c] = mod(U(c), h.px) < 12 ? M.roadWet : M.lawn;
-  if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') tracks(g, R, h, own, U, V); if (enclosed(h)) for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
+  if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') { tracks(g, R, h, own, U, V); if (h.water) for (const c of R.cells) if (!s.frozen[c] && s.floorH[c] < R.floor) s.wet[c] = 255; } if (enclosed(h)) for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
   const o = DX.map((x, d) => x + DZ[d] * g.W); let low = false;
   for (const c of R.cells) { if (s.frozen[c]) continue; for (const e of [0, 3]) { const k = edgeOf(h, U(c), V(c), e), d = (e + h.L.k) & 3, n = c + o[d]; if (k === E_OPEN || !own.has(n) || s.frozen[n] || getEdge(s, g.X(c), g.Z(c), d) !== E_OPEN || R.clear?.has(c) || R.clear?.has(n)) continue; setEdge(s, g.X(c), g.Z(c), d, k); if (k === E_HALF) low = true; } }
   if (low) for (let again = true; again; ) { // a cubicle whose way in has ended up against a wall

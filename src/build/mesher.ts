@@ -283,7 +283,7 @@ export function buildMesh(s: Sheet): MeshResult {
   // the water itself, lit like the floor under it
   const wi = ii, page = new Map<number, Face>(); for (const f of faces) if (f.key === K_FLOOR * 4 && s.wet[f.cell]) page.set(f.cell, f);
   for (const c of pools) {
-    const f = page.get(c)!, X = (c % s.w) * CELL, Z = ((c / s.w) | 0) * CELL, y = WATER / 100, lx = f.px * 16 + 8, ly = f.py * 16 + 8, e = 8 * 16;
+    const own = page.get(c), f = own ?? [c - 1, c + 1, c - s.w, c + s.w].map((k) => page.get(k)).find((k) => k) ?? faces[0], X = (c % s.w) * CELL, Z = ((c / s.w) | 0) * CELL, y = WATER / 100, m = own ? 0 : 64, lx = f.px * 16 + 8 + m, ly = f.py * 16 + 8 + m, e = own ? 8 * 16 : 0; // over a flight of steps there is no floor to take the light from. The one next to it will do
     ([[0, 1, 0, 0], [1, 1, 1, 0], [1, 0, 1, 1], [0, 0, 0, 1]] as const).forEach(([a, b, i, j], q) => put(vi + q, X + a * CELL, y, Z + b * CELL, 0, 1, 0, 0, 0, lx + i * e, ly + j * e, 255, 255, 255, 255, X_WATER, 0, F_STATIC, 1));
     ib.set([vi, vi + 1, vi + 2, vi, vi + 2, vi + 3], ii); vi += 4; ii += 6;
   }

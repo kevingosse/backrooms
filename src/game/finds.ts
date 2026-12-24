@@ -8,7 +8,7 @@ import { wrapPi } from '../core/math.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
 import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from '../gen/biomes.ts';
 import { NOW, VISITOR } from '../gen/museum.ts';
-import { callHall } from '../gen/halls.ts';
+import { callHall, isSoaked } from '../gen/halls.ts';
 import { isRight } from '../gen/registry.ts';
 import { NOTES } from '../world/atlas.ts';
 import { M } from '../world/mats.ts';
@@ -36,23 +36,23 @@ const PLACES: Record<string, string> = {
 };
 /** halls by what they are filled with, and how that is called */
 const HALLS: Record<number, [string, string][]> = {
-  [LOBBY]: [['bare', 'a hall with nothing in it'], ['posts', 'a hall full of pillars'], ['baffles', 'walls that lead nowhere'], ['crosses', 'corners without rooms']],
-  [OFFICE]: [['cubicles', 'a desk for everybody'], ['desks', 'desks, all facing the same way']],
+  [LOBBY]: [['bare', 'a hall with nothing in it'], ['posts', 'a hall full of pillars'], ['baffles', 'walls that lead nowhere'], ['crosses', 'corners without rooms'], ['soaked', 'the carpet has always been moist']],
+  [OFFICE]: [['cubicles', 'a desk for everybody'], ['desks', 'desks, all facing the same way'], ['soaked', 'it has got as far as the office']],
   [POOLS]: [['sea', 'a pool as large as its room'], ['flood', 'water from wall to wall'], ['tanks', 'a pool each'], ['lanes', 'lanes'], ['wade', 'up to the ankles'], ['rings', 'one round hole behind the other'], ['walk', 'a way between the pools']],
-  [HOTEL]: [['banquet', 'a wedding, before or after'], ['bare', 'a ballroom']],
-  [UTILITY]: [['cistern', 'black water'], ['store', 'what has been put away'], ['bare', 'what has not been put anywhere']],
-  [CLINIC]: [['ward', 'forty beds, all made'], ['seats', 'nobody has been called yet']],
-  [HOME]: [['bare', 'a living room for giants'], ['dorm', 'everybody\'s bedroom']],
-  [MALL]: [['atrium', 'daylight'], ['aisles', 'everything has been sold'], ['arcade', 'a street of shops'], ['court', 'please clear your table']],
-  [PARKING]: [['bays', 'room for every car'], ['deck', 'a level nobody needed']],
-  [SCHOOL]: [['exam', 'you may turn over your papers'], ['lockers', 'a corridor of lockers'], ['gym', 'four games on one floor'], ['stacks', 'the library']],
+  [HOTEL]: [['banquet', 'a wedding, before or after'], ['bare', 'a ballroom'], ['soaked', 'the party was called off']],
+  [UTILITY]: [['cistern', 'black water'], ['store', 'what has been put away'], ['bare', 'what has not been put anywhere'], ['soaked', 'somebody ought to call somebody']],
+  [CLINIC]: [['ward', 'forty beds, all made'], ['seats', 'nobody has been called yet'], ['soaked', 'please take off your shoes']],
+  [HOME]: [['bare', 'a living room for giants'], ['dorm', 'everybody\'s bedroom'], ['soaked', 'somebody has left the bath running']],
+  [MALL]: [['atrium', 'daylight'], ['aisles', 'everything has been sold'], ['arcade', 'a street of shops'], ['court', 'please clear your table'], ['soaked', 'everything must go, because of the water']],
+  [PARKING]: [['bays', 'room for every car'], ['deck', 'a level nobody needed'], ['soaked', 'no parking below the line']],
+  [SCHOOL]: [['exam', 'you may turn over your papers'], ['lockers', 'a corridor of lockers'], ['gym', 'four games on one floor'], ['stacks', 'the library'], ['soaked', 'swimming lessons']],
   [STREET]: [['street', 'a street'], ['lawn', 'a lawn'], ['plots', 'gardens, one after another'], ['square', 'a square']],
   [NIGHT]: [['street', 'the same street, later'], ['lawn', 'a lawn in the dark'], ['plots', 'gardens with the lights on'], ['square', 'a square, and nobody']],
-  [AIRPORT]: [['gates', 'everybody is early'], ['belts', 'a floor that goes without you'], ['checkin', 'ten desks and one queue'], ['claim', 'nothing has arrived'], ['runway', 'lights, for somebody above']],
-  [METRO]: [['platform', 'a floor that stops'], ['tunnel', 'where the trains would come from'], ['tickets', 'the gates are open'], ['depot', 'trains, when nobody needs them']],
-  [CINEMA]: [['screen', 'it has already begun'], ['stalls', 'the same film, from both sides'], ['foyer', 'something to eat, first'], ['games', 'one more go']],
-  [STUDIO]: [['stage', 'it was built as far as you looked'], ['takes', 'the same room, until it is right'], ['stock', 'some more of everything']],
-  [MUSEUM]: [['gallery', 'pictures of where you have been'], ['collection', 'everything they know about us']],
+  [AIRPORT]: [['gates', 'everybody is early'], ['belts', 'a floor that goes without you'], ['checkin', 'ten desks and one queue'], ['claim', 'nothing has arrived'], ['runway', 'lights, for somebody above'], ['soaked', 'delayed, because of the weather']],
+  [METRO]: [['platform', 'a floor that stops'], ['tunnel', 'where the trains would come from'], ['tickets', 'the gates are open'], ['depot', 'trains, when nobody needs them'], ['soaked', 'this service has been replaced by boats']],
+  [CINEMA]: [['screen', 'it has already begun'], ['stalls', 'the same film, from both sides'], ['foyer', 'something to eat, first'], ['games', 'one more go'], ['soaked', 'a film about the sea']],
+  [STUDIO]: [['stage', 'it was built as far as you looked'], ['takes', 'the same room, until it is right'], ['stock', 'some more of everything'], ['soaked', 'somebody asked for water']],
+  [MUSEUM]: [['gallery', 'pictures of where you have been'], ['collection', 'everything they know about us'], ['soaked', 'please do not touch. It is wet']],
 };
 /** the largest rooms of all */
 const ENDLESS: Record<number, string> = { [LOBBY]: 'yellow, without an end', [OFFICE]: 'every desk there is', [POOLS]: 'water, without a shore', [HOTEL]: 'guests are still expected', [UTILITY]: 'what everything stands on', [CLINIC]: 'beds, as far as one can see', [HOME]: 'one home for all', [MALL]: 'all the shops there are', [PARKING]: 'all the spaces there are', [SCHOOL]: 'school does not end', [STREET]: 'the whole neighbourhood', [NIGHT]: 'nobody has found the edge of it', [AIRPORT]: 'gates A1 to A1', [METRO]: 'the next platform, and the next', [CINEMA]: 'every seat in the house', [STUDIO]: 'they have not got it right yet', [MUSEUM]: 'it is open all night' };
@@ -126,7 +126,7 @@ const THINGS: Rule[] = [
   ...NOTES.map((n, i): Rule => ({ id: 'note' + i, name: n.t, group: 'told', type: 'note', near: 2.5, sec: 0.7, when: (p) => num(p, 'i', -1) === i })),
 ];
 const MISTAKES: [string, string][] = [['highdoor', 'a door with no floor'], ['tinydoor', 'a door for somebody else'], ['steps', 'stairs into a wall'], ['ceilchair', 'furniture on the ceiling'], ['ring', 'a circle of chairs'], ['many', 'too many of the same'], ['pillar', 'a pillar that holds nothing'], ['wallchair', 'half in the wall'], ['exit', 'a way out that is a wall'], ['ceilfloor', 'a ceiling in the floor'], ['glass', 'a mirror with nobody in it'], ['lump', 'something under the carpet'], ['lampfloor', 'a lamp for your knees'], ['street', 'something from outside'], ['blank', 'a picture of the wall'], ['shade', 'a shadow by itself'], ['balloon', 'balloons, and no party'], ['climb', 'the floor goes on up the wall'], ['crawl', 'a way through, for something lower']];
-const BETWEEN: [string, string][] = [['loop', 'a corridor that is longer than it is'], ['loop-up', 'stairs that only go up'], ['loop-down', 'stairs that only go down'], ['loop-slope', 'a slope that does not level out'], ['well', 'every floor is this floor'], ['lift-goes', 'a lift that goes'], ['uncalled', 'a lift that nobody has called'], ['bricked', 'a floor that has been bricked up'], ['turned', 'somebody who stands where you stand and looks where you look'], ['theirs', 'it was their floor'], ['floor-you', 'the floor that is called YOU'], ['stayed', 'to get in, and not to get out again'], ['turn', 'stairs that come up through a floor'], ['back', 'you had left this room'], ['gone', 'a room you know, with nothing in it'], ['led', 'this is not the room you went into'],
+const BETWEEN: [string, string][] = [['wake', 'somebody came, and nobody was there'], ['loop', 'a corridor that is longer than it is'], ['loop-up', 'stairs that only go up'], ['loop-down', 'stairs that only go down'], ['loop-slope', 'a slope that does not level out'], ['well', 'every floor is this floor'], ['lift-goes', 'a lift that goes'], ['uncalled', 'a lift that nobody has called'], ['bricked', 'a floor that has been bricked up'], ['turned', 'somebody who stands where you stand and looks where you look'], ['theirs', 'it was their floor'], ['floor-you', 'the floor that is called YOU'], ['stayed', 'to get in, and not to get out again'], ['turn', 'stairs that come up through a floor'], ['back', 'you had left this room'], ['gone', 'a room you know, with nothing in it'], ['led', 'this is not the room you went into'],
   ['same', 'somebody who does what you do'], ['ahead', 'somebody on the same way, further on'], ['water', 'somebody who is only in the water'], ['small', 'everything is larger than it was'], ['through', 'it was meant for something lower'], ['faced', 'you stopped, and the room did not'], ['clock', 'what time it really is'], ['written', 'somebody is writing this down'], ['returned', 'where you left off'],
   ['raw', 'nobody has coloured this in yet'], ['raw-gone', 'it had a colour a moment ago'], ['raw-word', 'somebody was going to finish it'], ['raw-man', 'nobody, for scale'], ['set', 'there was only this one wall'], ['recent', 'a picture of a minute ago'], ['over', 'the lid was off'], ['edge', 'the edge of the table'], ['mirrored', 'left is where right was'], ['otherone', 'the one in the mirror went away'], ['otherside', 'it was written for this side'], ['righted', 'out again, the way you went in'], ['into', 'from there it was right, and it still is'], ['blank', 'from there it was never open'],
   ['who', 'somebody on the other side of the glass'], ['palm', 'a hand, and it was not yours'], ['were', 'somebody where you had just been standing'], ['row', 'they had all come up to the glass'], ['feet', 'two feet under a door'], ['dark', 'they have switched off the light'], ['call', 'the call that was still on'],
@@ -217,7 +217,7 @@ export class Finds {
     if ((this.wait -= dt) > 0) return; const step = 0.2 - this.wait; this.wait = 0.2;
     const id = s.room[c]; if (id !== this.roomId) { this.roomId = id; this.stay = 0; } else this.stay += step; const R = G.room(), set = R?.mood === 'stage', b = G.roomBiome();
     if (this.stay > 1.2 && !G.lift.inside) { const g = 'a' + b; if (!this.has(g) && GROUPS.some((q) => q.id === g)) { this.got.set(g, 1); this.save(); } }
-    if (R?.hall && !set && this.stay > 2 && (s.tile || (!R.foreign && R.area > 110))) { const k = callHall(R.hall); this.note(s.tile && this.stay > 6 ? 'endless-' + b : `hall-${b}-${k}`); }
+    if (R?.hall && !set && this.stay > 2 && (s.tile || (!R.foreign && R.area > 110))) { const k = callHall(R.hall); this.note(s.tile && this.stay > 6 ? 'endless-' + b : `hall-${b}-${k}`); if (isSoaked(R.hall)) this.note(`hall-${b}-soaked`); }
     for (const q of this.list(s)) { const bit = q.now ? q.now(G.time) : q.bit; if ((((this.got.get(q.id) ?? 0) >> (bit ?? 0)) & 1) || (q.yet && !q.yet(G))) continue; const key = q.id + (bit ?? ''); if (!this.sees(s, q)) { if (this.looked.has(key)) this.looked.delete(key); continue; } const n = (this.looked.get(key) ?? 0) + step; this.looked.set(key, n); if (n >= q.sec) this.note(q.id, bit); }
     // the places that keep happening
     const l = this.D.markOf(p); if (l && l.place === p && l.sight === G.time) { if (this.home) { if (this.home === l.id) this.note('returned'); this.home = ''; } this.note('mark-' + l.id, Math.min(p.spec.attractor!.rev, ATTRACTORS[l.id].revs - 1)); if (this.back === l.id) { this.note('back'); if (this.looked.get('gone') === 0.5) this.note('gone'); this.back = ''; } }
@@ -228,7 +228,7 @@ export class Finds {
     if (this.led >= 0 && G.time - this.led > 8) { this.led = -1; this.note('led'); }
     if (this.D.laps >= 2) { const up = (s.tags.loopUp as number) || 0; this.note(!up ? 'loop' : p.spec.climb && !p.spec.climb.steps ? 'loop-slope' : up > 0 ? 'loop-up' : 'loop-down'); }
     { const p = G.peep.met; if (p.hole > 0.8) this.note('eye'); if (p.far > 1.6) this.note('eye-far'); if (p.own > 1.2) this.note('eye-own'); if (p.behind > 1.4) this.note('eye-behind'); if (p.thumb > 0.7) this.note('eye-thumb'); if (p.knock > 0.5) this.note('knocked'); }
-    { const b = G.below.met; if (b.hung > 1.2) this.note('hung'); if (b.ears > 2.5) this.note('ears'); if (b.knock > 2) this.note('broom'); if (b.eyes > 1.4) this.note('eyes'); if (b.all > 2.2) this.note('tenants'); if (b.up > 2.2) this.note('comeup'); if (G.coat.met > 1) this.note('fits'); }
+    { const b = G.below.met; if (b.hung > 1.2) this.note('hung'); if (b.ears > 2.5) this.note('ears'); if (b.knock > 2) this.note('broom'); if (b.eyes > 1.4) this.note('eyes'); if (b.all > 2.2) this.note('tenants'); if (b.up > 2.2) this.note('comeup'); if (G.wake.met.who > 3) this.note('wake'); if (G.coat.met > 1) this.note('fits'); }
     { const w = G.laundry.met, a = p.spec.attractor; if (w.room > 2.5) this.note('wash'); if (w.self > 3) this.note('wash-self'); if (w.out > 3.5) this.note('wash-out'); if (a?.dye && this.stay > 1.5 && id === s.tags.attractorRoom) this.note(a.dye === 1 ? 'wash-red' : 'wash-pale'); }
     { const y = G.yard.met; if (y.self > 2.4) this.note('yard-self'); if (y.all > 3) this.note('yard-all'); if (y.chair > 0.9) this.note('yard-chair'); if (y.dark > 1.8) this.note('yard-glass'); if (y.window > 1.4) this.note('yard-window'); }
     { const h = G.shade.met; if (h.own > 1.8) this.note('inpicture'); if (h.beside > 1.6) this.note('besideyou'); if (h.hand > 1.2) this.note('shoulder'); if (h.late > 1.2) this.note('slower'); if (h.left > 1.6) this.note('walksout'); if (h.front > 1.6) this.note('infront'); }

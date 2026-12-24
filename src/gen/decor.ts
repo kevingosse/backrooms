@@ -12,7 +12,7 @@ import { beyond, fronts } from './decor_beyond.ts';
 import { described, fans, labels } from './decor_told.ts';
 import { seasonal } from './decor_season.ts';
 import { Gen, Room } from './gen.ts';
-import { Hall, Item, PIT, bag, items, level, wallAt } from './halls.ts';
+import { Hall, Item, PIT, bag, isSoaked, items, level, wallAt } from './halls.ts';
 import type { SheetSpec } from './make.ts';
 import { CHALK, GRAPHITE, fitted } from './props_drawn.ts';
 import { picture, ray } from './props_cinema.ts';
@@ -201,9 +201,9 @@ function aim(g: Gen): void {
 }
 
 function vast(D: Deco, R: Room, h: Hall): void {
-  const r = D.r, g = D.g, s = g.s, inv = isoInv(h.L), own = new Set(R.cells); let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of R.cells) { const u = isoCX(inv, g.X(c), g.Z(c)), v = isoCZ(inv, g.X(c), g.Z(c)); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const r = D.r, g = D.g, s = g.s, inv = isoInv(h.L), own = new Set(R.cells), soaked = isSoaked(h); let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of R.cells) { const u = isoCX(inv, g.X(c), g.Z(c)), v = isoCZ(inv, g.X(c), g.Z(c)); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   const wrap = (v: number, n: number): number => (g.torus ? ((v % n) + n) % n : v), at = (u: number, v: number): number => { const x = Math.floor(wrap(isoPX(h.L, u, v), g.W)), z = Math.floor(wrap(isoPZ(h.L, u, v), g.H)); return x >= 0 && z >= 0 && x < g.W && z < g.H ? g.c(x, z) : -1; };
-  const o4 = DX.map((x, d) => x + DZ[d] * g.W), over = (l: number[]): boolean => l.every((c) => c >= 0 && own.has(c) && !s.frozen[c] && s.ceilH[c] === R.floor + R.ceil && [1, 2].every((d) => !l.includes(c + o4[d]) || getEdge(s, g.X(c), g.Z(c), d) === E_OPEN)), ok = (c: number, wet = false): boolean => c >= 0 && own.has(c) && !s.frozen[c] && (wet || !s.wet[c]) && !R.clear?.has(c), steps = (e: number): number[] => { if (!e) return [0]; const n = Math.max(1, Math.ceil(e * 2 - 0.01)); return Array.from({ length: n + 1 }, (_, i) => -e + (2 * e * i) / n); };
+  const o4 = DX.map((x, d) => x + DZ[d] * g.W), over = (l: number[]): boolean => l.every((c) => c >= 0 && own.has(c) && !s.frozen[c] && s.ceilH[c] === R.floor + R.ceil && [1, 2].every((d) => !l.includes(c + o4[d]) || getEdge(s, g.X(c), g.Z(c), d) === E_OPEN)), ok = (c: number, wet = false): boolean => c >= 0 && own.has(c) && !s.frozen[c] && (wet || soaked || !s.wet[c]) && !R.clear?.has(c), steps = (e: number): number[] => { if (!e) return [0]; const n = Math.max(1, Math.ceil(e * 2 - 0.01)); return Array.from({ length: n + 1 }, (_, i) => -e + (2 * e * i) / n); };
   const walled = (u: number, v: number, d: number): boolean => { const c = at(u, v), n = at(u + DX[d], v + DZ[d]), q = (d + h.L.k) & 3; if (!ok(c, true)) return false; const x = g.X(c) + DX[q], z = g.Z(c) + DZ[q]; return g.torus && (x < 0 || z < 0 || x >= g.W || z >= g.H) ? ok(n, true) && wallAt(h, g.X(c), g.Z(c), q) === E_WALL : sideKind(s, g.X(c), g.Z(c), q) === E_WALL; };
   /** false if there is no room for it, or if it would be in the way */
   const set = (q: Item, U: number, V: number, n: number): boolean => {
