@@ -370,7 +370,7 @@ const L: AttractorDef[] = [
       S.port(0, 11, 3, E_WIDE, 2).port(12, 1, 1, E_DOOR).port(5, 13, 2, E_WIDE, 3); S.lights('downlight', 4, 4, 2, 1, 105);
       S.each(0, 0, 13, 1, (c) => { g.s.wMat[c] = M.cineRed; g.s.ident[c] = 1; }); S.wall(6, 0, 0, 'filmscreen', { w: 8.8, y: 0.8, i: 4.6, live: 1 });
       // seven rows of eighteen. One of the seats is for somebody, and it is in the third row
-      const mine = (j: number, k: number): boolean => j === 2 && k === 1; for (let j = 0; j < 7; j++) for (let k = 0; k < 3; k++) S.at('cineseats', 3.5 + k * 3, 4.5 + j, 0, { n: 6, c: 0x8a1d24, ...(v === 6 ? (on ? {} : { all: 1 }) : on && v === 3 ? (mine(j, k) ? { all: 1 } : { all: 1 }) : mine(j, k) ? { down: 3 } : {}) });
+      const mine = (j: number, k: number): boolean => j === 2 && k === 1; for (let j = 0; j < 7; j++) for (let k = 0; k < 3; k++) S.at('cineseats', 3.5 + k * 3, 4.5 + j, 0, { n: 6, c: 0x8a1d24, still: 1, ...(v === 6 ? (on ? {} : { all: 1 }) : on && v === 3 ? (mine(j, k) ? { all: 1 } : { all: 1 }) : mine(j, k) ? { down: 3 } : {}) });
       if (on) { // nobody has told them that it is being recorded
         const P = (j: number, k: number, i: number): void => { S.at('somebody', 3.5 + k * 3 + ((i - 2.5) * 0.6) / CELL, 4.5 + j, 0, { sit: 1 }); }, you = (n: number): void => { S.at('somebody', 6.5, 12, 0, { you: n }); };
         if (v === 1) P(2, 1, 3); if (v === 3) for (let j = 0; j < 7; j++) for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) if (!mine(j, k) || i !== 3) P(j, k, i); if (v === 2 || v === 4) you(1); if (v === 4) you(3); if (v === 5) you(2);

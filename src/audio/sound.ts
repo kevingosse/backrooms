@@ -195,7 +195,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05 && this.blank < 0.4) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8) * (1 - 0.88 * this.blank), 1.1 - 0.8 * this.blank));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -247,6 +247,30 @@ export class Sound {
   }
   private brush: Spot | null = null; private nextBrush = 0;
   /** the door that goes round: brushes along its wall, a wing that comes to the edge of it, and somebody else in there */
+  /** what somebody has let go of, and the seats they have got up from */
+  private gone(t: number): void {
+    const G = this.G, S = this.S, P = G.P, at = (x: number, z: number, y: number, v: number, lp: number, send: number, sec: number): AudioNode => { const sp = this.spot(x, z, y), d = Math.hypot(x - P.x, z - P.z); sp.until = G.time + sec; sp.in.gain.value = clamp(1.5 / (1 + d * 0.22), 0.1, 1) * v; sp.lp.frequency.value = lp / (1 + Math.max(0, d - 6) * 0.05); sp.send.gain.value = send; return sp.in; };
+    for (const e of G.left.heard.splice(0)) {
+      const v = e.v; if (e.k === 'step') { S.step(at(e.x, e.z, e.y + 0.05, 0.75 * v, 1300, 0.42, 1.5), t + 0.01, this.floor(), 0.9); continue; }
+      if (e.k === 'chair') { const o = at(e.x, e.z, e.y, v, 4200, 0.2, 4); S.noise(o, t + 0.01, { f: 1150, f2: 520, q: 1.4, g: 0.045, a: 0.2, d: 1.9 }); S.noise(o, t + 0.01, { type: 'lowpass', f: 240, q: 0.8, g: 0.05, a: 0.15, d: 1.4 }); for (let i = 0; i < 3; i++) S.creak(o, t + 0.1 + i * (0.42 + i * 0.16), 0.017, 330 - i * 38); }
+      else if (e.k === 'hinge') { const o = at(e.x, e.z, e.y, v, 2600, 0.36, 4); for (let i = 0; i < 3; i++) S.creak(o, t + 0.02 + i * 0.27, 0.015 + 0.005 * i, 148 + i * 9); S.noise(o, t + 0.02, { type: 'lowpass', f: 260, q: 0.6, g: 0.035, a: 0.5, d: 1.1 }); }
+      else if (e.k === 'shut') { const o = at(e.x, e.z, e.y, v, 3000, 0.5, 3); S.noise(o, t + 0.01, { type: 'lowpass', f: 190, q: 0.9, g: 0.42, a: 0.003, d: 0.17 }); S.noise(o, t + 0.012, { f: 980, q: 1.6, g: 0.075, a: 0.001, d: 0.035 }); S.noise(o, t + 0.052, { f: 2500, q: 3.5, g: 0.09, a: 0.001, d: 0.02 }); S.noise(o, t + 0.082, { f: 1750, q: 3, g: 0.05, a: 0.001, d: 0.02 }); }
+      else if (e.k === 'key') { const o = at(e.x, e.z, e.y, v, 4200, 0.2, 3); for (const [a, f, g] of [[0, 3100, 0.05], [0.11, 2600, 0.04], [0.31, 2200, 0.05], [0.52, 1500, 0.085]] as const) S.noise(o, t + 0.02 + a, { f, q: 4, g, a: 0.001, d: 0.022 }); S.noise(o, t + 0.55, { type: 'lowpass', f: 420, q: 1, g: 0.13, a: 0.001, d: 0.06 }); }
+      else if (e.k === 'wow') { const o = at(e.x, e.z, e.y, 1, 7000, 0.26, 1.2), f = [1180, 560, 790][e.w]; for (const [m, g, d] of [[1, 0.05, 0.16], [2.63, 0.03, 0.1], [4.21, 0.014, 0.06]] as const) S.tone(o, t + 0.005, { f: f * m * (1 + S.r.range(-0.006, 0.006)), g: g * v, a: 0.004, d }); S.noise(o, t + 0.005, { f: f * 2.1, q: 1.1, g: 0.05 * v, a: 0.008, d: 0.045 }); }
+      else if (e.k === 'lie') { const o = at(e.x, e.z, e.y, 1, 6000, 0.26, 2), f = [1180, 560, 790][e.w]; for (let i = 0; i < 12; i++) S.noise(o, t + i * 0.016, { f: f * 1.9, q: 1.2, g: 0.045 * (1 - i / 14), a: 0.001, d: 0.014 }); S.noise(o, t + 0.2, { type: 'lowpass', f: 480, q: 1, g: 0.12, a: 0.001, d: 0.05 }); S.tone(o, t + 0.2, { f, g: 0.018, a: 0.001, d: 0.1 }); }
+      else if (e.k === 'bounce') { const o = at(e.x, e.z, e.y, Math.sqrt(v), 1500 + 2600 * v, 0.55, 2); S.tone(o, t + 0.005, { f: 98, f2: 66, g: 0.23, a: 0.002, d: 0.13 }); S.noise(o, t + 0.005, { f: 520, q: 0.9, g: 0.1, a: 0.001, d: 0.035 }); S.tone(o, t + 0.008, { f: 232, f2: 214, g: 0.036, a: 0.002, d: 0.14 }); }
+      else if (e.k === 'sit') { const o = at(e.x, e.z, e.y, v, 5200, 0.2, 3); S.noise(o, t + 0.02, { f: 2600, f2: 1300, q: 0.9, g: 0.035, a: 0.09, d: 0.55 }); S.creak(o, t + 0.05, 0.016, 122); S.noise(o, t + 0.03, { type: 'lowpass', f: 300, q: 0.7, g: 0.1, a: 0.03, d: 0.22 }); }
+      else if (e.k === 'rise') { const o = at(e.x, e.z, e.y, v, 5200, 0.2, 3); S.creak(o, t + 0.01, 0.016, 168); S.noise(o, t + 0.05, { f: 1300, f2: 2400, q: 0.9, g: 0.026, a: 0.16, d: 0.24 }); }
+    }
+    for (const e of G.swing.heard.splice(0)) {
+      const v = e.v; if (e.k === 'step') { S.step(at(e.x, e.z, e.y + 0.05, 0.9 * v, 2400, 0.3, 1.5), t + 0.01, this.floor(), 0.9); continue; }
+      if (e.k === 'push') { const o = at(e.x, e.z, e.y, v, 3200, 0.3, 2.5); S.noise(o, t + 0.005, { type: 'lowpass', f: 240, q: 1, g: 0.3, a: 0.003, d: 0.12 }); S.noise(o, t + 0.01, { f: 1300, q: 2.2, g: 0.04, a: 0.002, d: 0.05 }); S.creak(o, t + 0.05, 0.012, 186); }
+      else { const o = at(e.x, e.z, e.y, 1, 2900, 0.36, 2.5), q = t + 0.005; S.noise(o, q, { type: 'lowpass', f: 210, q: 0.8, g: 0.2 * v, a: 0.03, d: 0.16 }); S.noise(o, q, { f: 760, q: 0.8, g: 0.055 * v, a: 0.022, d: 0.1 }); S.noise(o, q + 0.03, { type: 'lowpass', f: 420, q: 0.6, g: 0.07 * v, a: 0.08, d: 0.3 }); if (v < 0.75) S.creak(o, q + 0.1, 0.007 * (0.4 + v), 232); }
+    }
+    // Seats: those that are near one by one, and what is further away all together
+    const l = G.seats.heard.splice(0), far = l.filter((e) => Math.hypot(e.x - P.x, e.z - P.z) > 6.5), hit = (o: AudioNode, q: number, up: boolean, g: number): void => { if (up) { S.noise(o, q, { type: 'lowpass', f: 230, q: 0.9, g: 0.24 * g, a: 0.002, d: 0.1 }); S.noise(o, q + 0.004, { f: 830, q: 1.3, g: 0.085 * g, a: 0.001, d: 0.04 }); S.noise(o, q + 0.05, { f: 1900, q: 3, g: 0.016 * g, a: 0.001, d: 0.02 }); } else { S.noise(o, q, { type: 'lowpass', f: 340, q: 0.7, g: 0.075 * g, a: 0.03, d: 0.16 }); S.creak(o, q + 0.02, 0.006 * g, 205); } };
+    for (const e of l.filter((q) => !far.includes(q)).slice(0, 3)) hit(at(e.x, e.z, e.y, 1, 3600, 0.16, 1.5), t + 0.01 + S.r.next() * 0.03, e.up, S.r.range(0.7, 1.1)); if (far.length) { const o = at(far.reduce((a, e) => a + e.x, 0) / far.length, far.reduce((a, e) => a + e.z, 0) / far.length, far[0].y, 1, 2400, 0.3, 1.5); far.slice(0, 5).forEach((e) => hit(o, t + 0.01 + S.r.next() * 0.09, e.up, S.r.range(0.5, 0.9))); }
+  }
   private mill(t: number): void {
     const G = this.G, S = this.S, R = G.rotor, m = G.cur.s!.rotor; for (const e of R.heard.splice(0)) {
       const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2.5; o.gain.value = clamp(1.4 / (1 + d * 0.35), 0.1, 0.9) * e.v; sp.lp.frequency.value = 2600; sp.send.gain.value = R.inside ? 0.07 : 0.32;

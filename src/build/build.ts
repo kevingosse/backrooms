@@ -7,8 +7,8 @@ import { MOODS } from '../gen/halls.ts';
 import { MATS } from '../world/mats.ts';
 import { bake } from './bake.ts';
 import { Built } from './built.ts';
-import type { Col } from './mb.ts';
-import { ATLAS_W, K_FLOOR, MeshResult, buildMesh } from './mesher.ts';
+import { LOOSE, type Col } from './mb.ts';
+import { ATLAS_W, K_FLOOR, MeshResult, VSTRIDE, buildMesh } from './mesher.ts';
 
 /** what one can bump into, by cell */
 function shapes(m: MeshResult, want: (c: number) => boolean, n: number): [Col[], Int32Array, Int32Array] {
@@ -41,6 +41,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     const w = m.propMeshes.filter((q) => s.props[q.prop].type === 'rotorwing'), at = (q: number, j: number): number => (m.vertRow * ATLAS_W + w[q].lmStart + j) * 4;
     if (w.length) for (let j = 0; j < w[0].vCount; j++) for (let k = 0; k < 4; k++) { let v = 0; for (let q = 0; q < w.length; q++) v += b.data[at(q, j) + k] / w.length; for (let q = 0; q < w.length; q++) b.data[at(q, j) + k] = v; }
   }
+  lower(s, m, b.data);
   const lm = new Uint16Array(b.data.length);
   for (let i = 0; i < lm.length; i++) { const v = b.data[i]; lm[i] = v === 0 ? 0 : toHalf(v); }
   return {
@@ -48,6 +49,15 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
     col, colStart, colList, way, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
   };
+}
+/** Somebody may sit down on a seat that is up (game/seats.ts), and then what is turned to the backrest now is turned to the ceiling. It gets as much light there as whatever else is on top in this row */
+function lower(s: Sheet, m: MeshResult, data: Float32Array): void {
+  const u8 = new Uint8Array(m.vb), first = m.vb.byteLength / VSTRIDE - m.propMeshes.reduce((a, p) => a + p.vCount, 0);
+  for (const q of m.propMeshes) {
+    const p = s.props[q.prop]; if (p.type !== 'cineseats') continue; const a = (p.yaw * Math.PI) / 180, bx = -Math.sin(a), bz = Math.cos(a), top = [0, 0, 0, 0], at = (j: number): number => (m.vertRow * ATLAS_W + q.lmStart + j) * 4; let n = 0;
+    for (let j = 0; j < q.vCount; j++) { const v = (q.vStart + j) * 3; if (m.pn[v + 1] > 0.9 && m.pv[v + 1] > p.y + 0.63) { n++; for (let k = 0; k < 4; k++) top[k] += data[at(j) + k]; } }
+    if (n) for (let j = 0; j < q.vCount; j++) { const v = (q.vStart + j) * 3; if (u8[(first + q.vStart + j) * VSTRIDE + 35] === LOOSE && m.pn[v] * bx + m.pn[v + 2] * bz > 0.6) for (let k = 0; k < 4; k++) data[at(j) + k] = (top[k] / n) * 0.8; }
+  }
 }
 /** buffers to hand over rather than copy when posting a Built between threads */
 export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer];

@@ -41,9 +41,9 @@ defProp('wchairs', (b, p) => {
 defProp('swivel', (b, p) => {
   const c = num(p, 'c', 0x2f3942), n = num(p, 'n', 5), h = num(p, 'sh', 0.47); b.tess = 0.12; b.mat(M.pPlastic, 0x1c1c1d);
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a); b.tube([[0, 0.12, 0], [x * 0.14, 0.09, z * 0.14], [x * 0.28, 0.07, z * 0.28]], 0.018, 7); b.sphere(x * 0.28, 0.032, z * 0.28, 0.026, 0.03, 0.026, 10); }
-  b.mat(M.pMetal, 0x77797a).cyl([0, 0.08, 0], [0, h - 0.05, 0], 0.024, 0.018, 12); b.mat(M.pFabric, c); rr(b, 0, h, 0, 0.5, 0.09, 0.48); b.mat(M.pPlastic, 0x1c1c1d).box(0, h + 0.12, 0.25, 0.06, 0.3, 0.02); b.mat(M.pFabric, c); b.push(0, h + 0.36, 0.235, 0, 84); rr(b, 0, 0, 0, 0.44, 0.07, 0.44); b.pop();
+  b.mat(M.pMetal, 0x77797a).cyl([0, 0.08, 0], [0, h - 0.05, 0], 0.024, 0.018, 12); const from = b.verts; /* from here on it turns */ b.mat(M.pFabric, c); rr(b, 0, h, 0, 0.5, 0.09, 0.48); b.mat(M.pPlastic, 0x1c1c1d).box(0, h + 0.12, 0.25, 0.06, 0.3, 0.02); b.mat(M.pFabric, c); b.push(0, h + 0.36, 0.235, 0, 84); rr(b, 0, 0, 0, 0.44, 0.07, 0.44); b.pop();
   if (num(p, 'arms', 1)) for (const s of [-1, 1]) b.mat(M.pPlastic, 0x1c1c1d).tube([[s * 0.24, h, 0.1], [s * 0.29, h + 0.06, 0.08], [s * 0.29, h + 0.2, 0.04], [s * 0.28, h + 0.21, -0.12]], 0.014, 7);
-  b.occBox(0, h, 0, 0.48, 0.08, 0.46, { solid: false }).occBox(0, h + 0.36, 0.24, 0.42, 0.42, 0.06, { solid: false }).occCyl(0, 0, 0, 0.9, 0.26, { light: false });
+  b.loose(from).occBox(0, h, 0, 0.48, 0.08, 0.46, { solid: false }).occBox(0, h + 0.36, 0.24, 0.42, 0.42, 0.06, { solid: false }).occCyl(0, 0, 0, 0.9, 0.26, { light: false });
 });
 /** upholstered seat for n; n = 1 is an armchair. Back at z = 0. */
 defProp('sofa', (b, p) => {

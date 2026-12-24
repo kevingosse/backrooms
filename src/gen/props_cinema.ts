@@ -43,7 +43,7 @@ defProp('cineseats', (b, p) => {
   const n = num(p, 'n', 8), c = num(p, 'c', VELVET), down = num(p, 'down', -1), /* or all of them */ all = num(p, 'all', 0), miss = num(p, 'miss', -1), L = n * 0.6, bev = b.lo ? 0 : 0.028; b.tess = b.lo ? 0.7 : 0.35;
   for (let i = 0; i < n; i++) {
     if (i === miss) continue; const x = (i - (n - 1) / 2) * 0.6; b.push(x, 0.4, 0.42, 0, 9); b.mat(M.pFabric, c).box(0, 0.31, -0.005, 0.51, 0.62, 0.09, { b: bev, skip: b.lo ? 'yZ' : 'Z' }); b.box(0, 0.29, 0.052, 0.53, 0.62, 0.024, { b: 0, skip: 'z' }).pop();
-    if (i === down || all) b.push(x, 0.43, 0.36, 0, 4).mat(M.pFabric, c).box(0, 0, -0.22, 0.49, 0.1, 0.44, { b: bev }).pop(); else b.push(x, 0.41, 0.345, 0, 8).mat(M.pFabric, c).box(0, 0.2, 0, 0.49, 0.42, 0.085, { b: bev, skip: b.lo ? 'Z' : '' }).pop();
+    if (i === down || all) b.push(x, 0.43, 0.36, 0, 4).mat(M.pFabric, c).box(0, 0, -0.22, 0.49, 0.1, 0.44, { b: bev }).pop(); else { const from = b.verts; b.push(x, 0.41, 0.345, 0, 8).mat(M.pFabric, c).box(0, 0.2, 0, 0.49, 0.42, 0.085, { b: bev }).pop(); b.loose(from, i); } // somebody may sit down on it, see game/seats.ts
   }
   b.mat(M.pMetal, 0x26262a); for (let i = 0; i <= n; i++) b.box((i - n / 2) * 0.6, 0.31, 0.36, 0.035, 0.6, 0.27, { b: 0, skip: 'y' }); b.mat(M.pWood, 0x3a241a); for (let i = 0; i <= n; i++) b.box((i - n / 2) * 0.6, 0.625, 0.31, 0.052, 0.03, 0.34, { b: b.lo ? 0 : 0.006, skip: 'y' });
   b.occBox(0, 0.7, 0.47, L, 0.6, 0.05, { solid: false }).occBox(0, 0.61, 0.345, L, 0.4, 0.05, { solid: false }).occBox(0, 0.5, 0.435, L, 1, 0.29, { light: false });

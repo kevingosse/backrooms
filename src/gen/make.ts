@@ -87,6 +87,7 @@ export interface SheetSpec {
   told?: string[];
   /** how high the water has stood in all of its rooms (cm). For trying it out: otherwise it is left to chance, see decor_sea.ts */
   tide?: number;
+  /** for the tests: there are doors that swing both ways */ swing?: boolean;
   /** some of the furniture has left, see the landmark 'parts'. Who has legs can be anywhere */
   away?: boolean;
   /** what the calendars say: which day it is, which day is the first Sunday (from 0), and whether there would be a tree in the room */

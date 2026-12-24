@@ -511,7 +511,8 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
     const L = (u: number, v: number, l: number, yaw: number, c: number, wd = 0.05): void => { o.push({ t: 'bayline', u, v, yaw, p: { l: l * CELL, c, w: wd }, r: yaw ? 0.1 : l / 2 - 0.1, ru: yaw ? l / 2 - 0.1 : 0.1 }); }, red = 0xc23a2a, blue = 0x3f6fb0;
     for (const u of [1, 11]) for (const v of [3, 6, 9]) L(u, v, 3, 0, 0xffffff); for (const v of [1, 11]) for (const u of [2.5, 6, 9.5]) L(u, v, 3.5, 90, 0xffffff); L(6, 6, 9.9, 90, red); for (const u of [3, 9]) L(u, 6, 6.6, 0, blue); o.push({ t: 'floorring', u: 6, v: 6, yaw: 0, p: { r: 1.8, c: 0xffffff }, r: 1.6 });
     if (!few(0.04)) for (const s of [0, 1]) o.push({ t: 'hoopstand', u: 6, v: s ? 10.6 : 1.4, yaw: s ? 0 : 180, p: { h: few(0.08) ? q.pick([1.4, 4.4]) : 3.05 }, r: 0.4, ru: 0.6, solid: true, off: true });
-    if (few(0.4)) o.push({ t: few(0.6) ? 'gymmat' : 'gymbox', u: q.range(2.5, 9.5), v: q.range(3.4, 8.6), yaw: q.int(4) * 90, p: { n: q.irange(1, 5) }, r: 0.8, solid: true, off: true });
+    const mat: Item | null = few(0.4) ? { t: few(0.6) ? 'gymmat' : 'gymbox', u: q.range(2.5, 9.5), v: q.range(3.4, 8.6), yaw: q.int(4) * 90, p: { n: q.irange(1, 5) }, r: 0.8, solid: true, off: true } : null; if (mat) o.push(mat);
+    if (few(0.6)) for (let i = 0; i < 5; i++) { const u = q.range(2.2, 9.8), v = q.range(2.8, 9.2); if (mat && Math.hypot(u - mat.u, v - mat.v) < 1.7) continue; o.push({ t: 'basketball', u, v, yaw: 0, p: { a: q.irange(0, 80), b: q.irange(0, 359) }, r: 0.2, off: true }); break; } // the last one who was here has let go of it
   }
   if (h.kind === 'stacks' && !few(0.02)) for (const s of [0, 1]) for (let i = 0; i < 5; i++) o.push({ t: 'shelf', u: 1.1 + i * 0.95, v: 1.5, yaw: s ? 180 : 0, p: { lo, w: 1.12, h: 1.9, c: 0xffe6c0, fill: few(0.9) ? (all.chance(0.7) ? 2 : 0) : q.int(3) }, r: 0.3, ru: 0.45, solid: true, off: true });
   if (h.kind === 'cubicles') for (let i = 0; i < 4; i++) for (const s of [0, 1]) {

@@ -4,6 +4,8 @@ import { COATS, M } from '../world/mats.ts';
 export const VS_MAIN = `precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aUV; layout(location=3) in vec2 aLM; layout(location=4) in vec4 aC; layout(location=5) in vec4 aM;
 uniform mat4 uVP; uniform vec4 uFree; uniform sampler2D uLM, uOld; uniform float uOldMix; uniform vec2 uLMSize, uShift; uniform vec4 uClip; uniform vec3 uLamp, uLampOld; uniform float uTime; uniform vec4 uTurn; /* the door that goes round: its middle, and how far round it is (sine and cosine) */
+/* the thing that is being drawn has been set moving. uPin: the point it turns about, and what moves: 0 nothing, 1 the parts that are loose, 2 all of it. uAxis: the line through it. uHop: where that point has got to. uSwing: how far round each of its parts is */
+uniform vec4 uPin, uSwing[4]; uniform vec3 uAxis, uHop;
 /* somebody who is not part of the place. A: where, and whether this is one at all. B: sine and cosine of the way they look, how tall. C: where they are in their step, how far the legs go. L: the light where they stand */
 uniform vec4 uManA, uManB, uManC, uManD; /* B.w: how far round their head is. C.w: one arm is raised, the other one if it is below 0. Beyond 1 it goes out to the side, at 2 there is somebody's shoulder. D: how far they sit, how far both hands are up with something in them, and beyond 1 how hard they push. -1: they stand on the ceiling. -1: the light comes from below. L.w: which coat they wear */ uniform vec4 uManL;
 const vec3 COAT[${COATS.length}] = vec3[${COATS.length}](${COATS.map((c) => 'vec3(' + [16, 8, 0].map((s) => (((c >> s) & 255) / 255).toFixed(4)).join(',') + ')').join(',')});
@@ -36,7 +38,8 @@ void main(){
   if(aM.w>20.5&&aM.w<21.5){ /* something that floats. Which way it leans must not depend on which way the place has been turned */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float b = floor(aM.y/32.), h = (aM.y-b*32.)*.61, a = (b<.5?1.:b<1.5?.7:.05)*(.30*sin(uTime*.16+h)+.10*sin(uTime*.41+h*2.3)), c = cos(a), s = sin(a);
     vec2 e = vec2(c*d.x-s*d.y,s*d.x+c*d.y), q = vec2(uFree.x*e.x-uFree.y*e.y,uFree.y*e.x+uFree.x*e.y), k = (b<.5?.010:b<1.5?.055:.016)*vec2(sin(uTime*(b<1.5?.93:.44)+h*1.7),sin(uTime*(b<1.5?1.11:.53)+h*2.9));
     vP.xz += e-d; vP.y += dot(q,k)+(b<.5?.0015:b<1.5?.005:.022)*sin(uTime*(b<1.5?1.3:.61)+h); vN.xz = vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z)-vec2(uFree.x*k.x+uFree.y*k.y,-uFree.y*k.x+uFree.x*k.y)*vN.y; vUV = aUV-g*8.-4.; vM.yw = vec2(0.); }
-  if(aM.w>21.5&&dot(uTurn.zw,uTurn.zw)>.5){ vec2 d = aP.xz-uTurn.xy; vP.xz += vec2(uTurn.w*d.x-uTurn.z*d.y,uTurn.z*d.x+uTurn.w*d.y)-d; vN.xz = vec2(uTurn.w*vN.x-uTurn.z*vN.z,uTurn.z*vN.x+uTurn.w*vN.z); vM.w = 0.; }
+  if(aM.w>22.5||uPin.w>1.5){ if(uPin.w>.5){ int i = uPin.w>1.5?0:int(aM.y+.5); float a = uSwing[i>>2][i&3], c = cos(a), s = sin(a); vec3 d = aP-uPin.xyz, k = uAxis; vP += (d*c+cross(k,d)*s+k*(dot(k,d)*(1.-c)))-d+(aM.w>23.5?uHop*vec3(1.,0.,1.):uHop); vN = vN*c+cross(k,vN)*s+k*(dot(k,vN)*(1.-c)); } if(aM.w>22.5) vM.yw = vec2(0.); }
+  else if(aM.w>21.5&&dot(uTurn.zw,uTurn.zw)>.5){ vec2 d = aP.xz-uTurn.xy; vP.xz += vec2(uTurn.w*d.x-uTurn.z*d.y,uTurn.z*d.x+uTurn.w*d.y)-d; vN.xz = vec2(uTurn.w*vN.x-uTurn.z*vN.z,uTurn.z*vN.x+uTurn.w*vN.z); vM.w = 0.; }
   vClip = vec2(dot(vec4(vP,1.),uClip), max(aN.w,0.));
   gl_Position = uVP*vec4(vP,1.);
 }`;
