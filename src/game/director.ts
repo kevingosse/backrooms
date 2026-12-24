@@ -134,7 +134,7 @@ export class Director {
     // or that there never was more of it than this
     if (!wide && this.ledOn > 0 && !this.inArea.has(STUDIO) && ![...W.places.values()].some((q) => q.spec.biome === STUDIO && !q.visited) && this.r.chance(this.ever.has('a' + STUDIO) ? 0.25 : 0.8)) { const spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: STUDIO, exits: 3, weird: 0.6, want: ['stage'], lift: { ...lift, tight: true } }; this.share(spec, this.found(), 2); this.ahead.push({ p: W.request(spec, 3), from: p.id, room, whole, t, key: key(whole) }); return false; }
     const l = this.left(p), id = l[0] && l[0] === this.promised ? l[0] : l.length ? this.r.weighted(l.map((q) => [q, this.worth(ATTRACTORS[q].biome) * (this.ever.has('mark-' + q) ? 1 : 2.5)] as const)) : null, spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: id ? ATTRACTORS[id].biome : this.area(p.spec.biome, 1), exits: 3, weird: clamp(0.4 + (t / 60) * 0.015 + c * 0.15, 0.2, 1), lift };
-    this.wish(spec); if (id) spec.attractor = this.newly(id); this.share(spec, this.found(), 2); this.unfinished(spec, 1.5); if (spec.raw) spec.raw = 1; this.ahead.push({ p: W.request(spec, 3), from: p.id, room, whole, t, key: key(whole) }); return false;
+    this.wish(spec); if (id) spec.attractor = this.newly(id); this.share(spec, this.found(), 2); this.amend(spec); this.ahead.push({ p: W.request(spec, 3), from: p.id, room, whole, t, key: key(whole) }); return false;
   }
   /** the door they are looking at, and the place that has been built with the same one in it. And those that cannot be copied */
   private door: { key: string; p: Place; from: number } | null = null; private only = new Set<string>();
@@ -171,14 +171,10 @@ export class Director {
 
   private found(from?: Place): Landmark[] { return [...this.marks.values()].filter((l) => (l.first >= 0 || l.place === from) && this.home(l).s?.anchors.length); }
 
-  /** not everything has been coloured in. Not at first, and then not often */
-  private drafts = -9; private bareAt = -1; /** they are in one */ bare(): void { this.bareAt = this.t; }
-  private unfinished(spec: SheetSpec, k = 1): SheetSpec {
-    if (spec.cabin || spec.rotor) return spec; const r = new RNG(hashInts(spec.seed, 505)), t = this.t, none = this.bareAt < 0 && !this.ever.has('raw'); if (!this.enabled.drift || t < 150 || this.n - this.drafts < 7) return spec;
-    if (r.chance(k * lerp(0.5, 1.2, this.cursor) * (none ? clamp((t - 150) / 700, 0.12, 0.5) : 0.09))) { spec.raw = r.weighted([[1, none ? 6 : 3], [2, 2.5], [3, 2.5]] as const); this.drafts = this.n; } return spec;
-  }
+  /** the last word on what is going to be built. A test may have its own */
+  amend(spec: SheetSpec): SheetSpec { return spec; }
   /** well: it has to have this stairwell. head: the stairs that go round come out there. cabin: the lift stops there. rotor: the door that goes round is there */
-  private plan(from: Place, h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec { const s = this.unfinished(this.next(from, h, well, head, cabin, rotor)); if (this.G.flip && !s.raw && !s.loop && !s.field && this.n - this.panes > 2) s.glass = true; /* whoever is on the wrong side comes past a mirror more often, see ready() */ return s; }
+  private plan(from: Place, h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec { const s = this.amend(this.next(from, h, well, head, cabin, rotor)); if (this.G.flip && !s.loop && !s.field && this.n - this.panes > 2) s.glass = true; /* whoever is on the wrong side comes past a mirror more often, see ready() */ return s; }
   private next(from: Place, _h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec {
     const r = this.r, seed = hashInts(this.seed, ++this.n, 7), c = this.cursor;
     const here = from.spec.attractor; if (here && here.rev < 1000 && !this.marks.has(here.id)) this.add(here.id, from); // they are about to see it
@@ -480,7 +476,7 @@ export class Director {
     }
     if (this.t < this.nextDrift || still(p) || this.roomT < 4 || G.W.pending > 1 || (p.spec.drift?.length ?? 0) > 5) return;
     const cells: number[] = [], room = s.room[G.cell]; for (const c of this.known) if (!G.vis.has(c) && !s.frozen[c] && !s.ident[c] && (s.room[c] === room || this.t - (this.knownAt.get(c) ?? 0) < 40)) { const x = (c % s.w) + 0.5 - G.P.x / CELL, z = ((c / s.w) | 0) + 0.5 - G.P.z / CELL; if (Math.hypot(x, z) < 11) cells.push(c); }
-    if (cells.length < 14) return; const d: DriftSpec = { seed: this.r.int(1 << 30), cells, n: 1 + Math.round(this.cursor * 3 * this.r.next()), bold: this.cursor }; if (this.t > 260 && cells.length > 24 && new RNG(hashInts(d.seed, 505)).chance((this.ever.has('raw-gone') ? 0.07 : 0.2) * lerp(0.4, 1.3, this.cursor))) d.bare = true;
+    if (cells.length < 14) return; const d: DriftSpec = { seed: this.r.int(1 << 30), cells, n: 1 + Math.round(this.cursor * 3 * this.r.next()), bold: this.cursor };
     const v = G.W.request({ ...p.spec, own: s.twins as KinSpec[] | undefined, drift: [...(p.spec.drift ?? []), d] }, 5); this.variant = { p: v, of: p, log: '' };
   }
 

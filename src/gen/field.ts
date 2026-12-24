@@ -12,8 +12,6 @@ import { BIOMES, NIGHT, STREET, THIN } from './biomes.ts';
 import { decorate } from './decor.ts';
 import { Gen, HingeX, Room } from './gen.ts';
 import { MOODS, column, fieldHall, layHall, moveHall, settle, wallAt } from './halls.ts';
-import { annotate } from './notes.ts';
-import { blend, leaveBare } from './raw.ts';
 import { Retry, SheetSpec, corners, even, flight, info, layEntry, level, makeWay, nextDoor, prune, rotLight, steep, stranded } from './make.ts';
 
 /** cells along one side of the block. All patterns fit into it: bays of 2, 3, 4, 6 and 9 */
@@ -72,11 +70,11 @@ export function fieldSheet(spec: SheetSpec, seed: number): Sheet {
   // room to walk around the walls and in and out of the doors
   R.clear = new Set([...lanes, ...near]); for (const c of R.cells) { const x = g.X(c), z = g.Z(c); if (boxes.some((b) => x >= b[0] - 1 && x <= b[2] + 1 && z >= b[1] - 1 && z <= b[3] + 1)) R.clear.add(c); }
   for (const p of g.ports) { let x = p.x, z = p.z; for (let i = 0; i < 9; i++) { x += DX[p.d]; z += DZ[p.d]; if (x < 0 || z < 0 || x >= TILE || z >= TILE) break; if (i > 3 && !lanes.has(g.c(x, z))) break; R.clear.add(g.c(x, z)); } }
-  g.rim = (x, z, d) => wallAt(H.hall!, x, z, d); layHall(g, R); must.push(R.id); s.tags.rims = `${rims.length} ${corners(g, rims)}`; const start = prune(g, must); for (const Q of g.rooms) if (Q === R || Q.kind === 'hall' || Q.kind === 'stairs') g.lights(Q); even(g); decorate(g, spec); makeWay(g, start); steep(s); level(s); if (spec.raw) { leaveBare(g, spec.raw, hashInts(seed, 91)); annotate(g, hashInts(seed, 92)); }
+  g.rim = (x, z, d) => wallAt(H.hall!, x, z, d); layHall(g, R); must.push(R.id); s.tags.rims = `${rims.length} ${corners(g, rims)}`; const start = prune(g, must); for (const Q of g.rooms) if (Q === R || Q.kind === 'hall' || Q.kind === 'stairs') g.lights(Q); even(g); decorate(g, spec); makeWay(g, start); steep(s); level(s);
   for (const Q of g.rooms) if (Q.cells.length) s.rooms.push(info(g, Q));
   const p = g.ports.find((q) => g.rooms[q.room - 1].kind === 'hinge')!; s.spawn = { x: (p.x + DX[p.d] * 2 + 0.5) * CELL, z: (p.z + DZ[p.d] * 2 + 0.5) * CELL, yaw: (p.d * Math.PI) / 2 };
   Object.assign(s.tags, { field: 1, loopRoom: R.id, fog: (MOODS[R.hall!.kind]?.fog ?? B.fog)[3] * THIN });
-  const a = repeat(s, R); if (g.bare) { blend(a, Uint8Array.from({ length: a.open.length }, (_, c) => g.bare![(((c / a.w) | 0) % TILE) * TILE + ((c % a.w) % TILE)])); } return a;
+  return repeat(s, R);
 }
 
 /** the same block again and again, side by side. Only the one in the middle has its things in it: what is seen in the others are pictures of them */

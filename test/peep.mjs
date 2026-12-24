@@ -15,7 +15,7 @@ try {
     for (const b of areas.split(',').map(Number)) {
       const f = await find(b); if (!f) { bad.push(b + ' has no such door'); continue; } const { p, h } = f, name = `${b}:${p.spec.seed}`, yaw = Math.atan2(-h.nx, h.nz); let first = true;
       for (const tale of ['empty', 'far', 'own', 'near', 'gone']) {
-        G.anew(7); const D = new B.Director(G, 5 + b), P = G.P, no = (t) => bad.push(`${name} ${tale}: ${t}`); D.enabled.drift = D.enabled.lure = false; D.unfinished = (s) => s; G.enter(p); G.fade = 1; const E = G.peep; E.todo = [tale]; E.nextKnock = 1e9;
+        G.anew(7); const D = new B.Director(G, 5 + b), P = G.P, no = (t) => bad.push(`${name} ${tale}: ${t}`); D.enabled.drift = D.enabled.lure = false; G.enter(p); G.fade = 1; const E = G.peep; E.todo = [tale]; E.nextKnock = 1e9;
         P.place(h.x + h.nx * 1.4, h.z + h.nz * 1.4, yaw, h.y - 1.5, tale === 'empty' ? 0 : -0.1); /* once they do not even look at it, but lean on the door */ G.see(); for (let i = 0; i < 25; i++) await step(); let w = 0; while (G.behindDoor(h) === undefined && performance.now() && w++ < 20000) { G.W.tick(); await nap(); }
         // they walk up to it until they cannot go any further, and keep the key pressed
         if (!(await until(() => E.k > 0, 4, { fwd: 1 }))) { const o = E.nearest(); no(`they do not look: ${o?.d.toFixed(2)} m, ${o?.a.toFixed(2)} off, ${P.speed.toFixed(2)}`); continue; } if (first) { await run(0.3, { fwd: 1 }); snap(`${name} they bend down`); } if (!(await until(() => E.k === 2, 1.5, { fwd: 1 }))) { no('they do not get there'); continue; } await run(1, { fwd: 1 }); if (E.k !== 2) no('the key they walked up to it with has made them leave');

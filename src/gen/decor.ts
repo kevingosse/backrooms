@@ -113,7 +113,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;
   // the larger mistakes
   const big = plain.filter((R) => R.cells.length > 11); let k = Math.round(spec.weird * 5 + r.next() * 1.5); for (let i = 0; i < 40 && k > 0 && big.length; i++) { const R = big[(i * 7) % big.length], n = s.props.length; D.hole = -1; if (!mistake(D, R)) continue; k--; const l = s.props.slice(n); if (D.hole >= 0) s.odd.push({ id: D.did, x: (g.X(D.hole) + 0.5) * CELL, z: (g.Z(D.hole) + 0.5) * CELL }); else if (l.length) s.odd.push({ id: D.did, x: l.reduce((a, p) => a + p.x, 0) / l.length, z: l.reduce((a, p) => a + p.z, 0) / l.length }); }
-  aim(g); if (!g.torus && !spec.raw) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); sea(D, plain, spec); }
+  aim(g); if (!g.torus) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); sea(D, plain, spec); }
 }
 /** Behind some of the windows at night there is more than the night, see render/yard.ts. All those in one wall look out at the same yard, each of them from where it is */
 function outlook(D: Deco, spec: SheetSpec): void {

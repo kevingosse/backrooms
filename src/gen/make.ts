@@ -23,8 +23,6 @@ import { WellStyle, layWell } from './well.ts';
 import { layHead } from './wind.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
-import { annotate, remark } from './notes.ts';
-import { Bare, blend, leaveBare } from './raw.ts';
 import { barred, between, solid, solidOutside } from './solid.ts';
 
 export interface PortSpec { x: number; z: number; d: number; k: number }
@@ -77,8 +75,6 @@ export interface SheetSpec {
   climb?: { steps: number; rise: number; sign: number };
   /** so many more holes in the walls that only something low fits through */
   low?: number;
-  /** nobody has coloured it in, see raw.ts */
-  raw?: Bare;
   /** a hall without an edge */
   field?: boolean;
   /** who has written in the book */
@@ -356,8 +352,8 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   // 11. anything unreachable is not a place
   const start = prune(g, must);
   for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
-  even(g); decorate(g, spec); makeWay(g, start); if (spec.raw) { leaveBare(g, spec.raw, hashInts(seed, 91)); annotate(g, hashInts(seed, 92)); }
-  if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; } if (g.bare) blend(s, g.bare);
+  even(g); decorate(g, spec); makeWay(g, start);
+  if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; }
   for (const f of g.after) f(); steep(s); glow(s);
   // 12. bookkeeping
   for (const R of g.rooms) if (R.cells.length) s.rooms.push(info(g, R));
@@ -517,13 +513,12 @@ function loopSheet(spec: SheetSpec, seed: number, tryNo: number): Sheet {
       for (const [o, d] of [[5, 3], [7, 3], [1, 1]] as const) on(d === 3 ? cx : cx + 1, z + o, d, 'sconce', { on: 1 }, 2.05); on(cx + 1, z + 4, 1, 'note', { i: 45, k: 0, tilt: 0 }, 1.5); continue; }
     for (const [o, d] of [[2, 3], [6, 3], [0, 1], [4, 1]] as const) on(d === 3 ? cx : cx + 1, z + o, d, 'door', { c: dc, n: num, peep: hotel ? 1 : 0, k: hotel ? 0 : 1, fc: 0x6a7470 }, 0);
     on(cx, z + 4, 3, 'picture', { i: 5, s: 0.55, c: 0xa88a4c }, 1.5); on(cx + 1, z + 2, 1, 'socket', { n: 1 }, 0.3); on(cx + 1, z + 6, 1, 'note', { i: 14, k: 0, tilt: 0 }, 1.5); }
-  if (spec.raw) { const w = remark(new RNG(hashInts(seed, 92))); for (let q = 0; q < REP; q++) for (const [o, d, t, h, y] of w) { const z = HEAD + q * PERIOD + (o % PERIOD), x = d === 3 ? cx : cx + 1, X = (x + (d === 3 ? 0 : 1)) * CELL, Z = (z + 0.5) * CELL; if (!s.props.some((p) => Math.abs(p.x - X) < 0.5 && Math.abs(p.z - Z) < 1 && p.y < 2.3 && p.type !== 'traincar')) on(x, z, d, 'word', { t, h }, y); } }
   if (up?.steps) g.rails(R, R.cells, 2);
   for (const p of s.props) p.fixed = true;
   if ((globalThis as unknown as { DBG?: (g: Gen) => void }).DBG) (globalThis as unknown as { DBG: (g: Gen) => void }).DBG(g);
   prune(g, must); g.lights(A); if (train) s.tags.train = 1; Object.assign(s.tags, { loop: PERIOD, loopUp: storey, loopZ0: HEAD, loopZ1: HEAD + N, loopX: cx, loopRoom: R.id, fog: day ? 0.018 : air ? 0.014 : train ? 0.012 : 0.036 });
   for (const Q of g.rooms) if (Q.cells.length) s.rooms.push(info(g, Q));
-  if (spec.raw) { if (spec.raw === 1) for (const c of R.cells) s.frozen[c] = 0; leaveBare(g, 1, 1); blend(s, g.bare!); for (const c of R.cells) s.frozen[c] = 1; } s.spawn = { x: (cx + 1) * CELL, z: (HEAD + 1.5) * CELL, yaw: Math.PI }; return s;
+  s.spawn = { x: (cx + 1) * CELL, z: (HEAD + 1.5) * CELL, yaw: Math.PI }; return s;
 }
 
 /** parts of fragments that lie lower or higher than the rest and cannot be reached from anywhere */

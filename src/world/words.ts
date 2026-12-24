@@ -1,22 +1,7 @@
 /**
- * What somebody has written on drawings of rooms, to remember what still has to be done, and the hand they wrote it with.
+ * The hand in which things are written on walls and floors in here.
  * The letters are made of strokes and not of a typeface, so that it is the same hand on every computer, and it can write anything.
  */
-/** wall, floor, door, thing, light, up (on the ceiling), somebody, size: what it is written next to */
-export const WORDS = {
-  wall: ['WALL', 'WALL AGAIN', 'SAME WALL', 'MORE OF THIS', 'YELLOW', 'COLOUR LATER', 'NO WINDOW', 'WINDOW?', 'TOO LONG', 'NOT LIKE THIS', 'LIKE THE OTHER ONE', 'WHAT IS BEHIND IT', 'KEEP EMPTY', 'NOBODY LOOKS HERE', 'ASK AGAIN', 'WHO LIVES HERE', 'FROM MEMORY', 'ENOUGH WALLS', 'ALREADY USED', 'CORNER, THEN MORE', 'IT WAS WARMER', 'DO THIS ONE LAST'],
-  floor: ['FLOOR', 'GOES ON', 'COMES IN HERE', 'STOPS HERE', 'LOOKS UP', 'TURNS ROUND', 'NOT YET', 'STANDS HERE A WHILE', 'READS THIS'],
-  door: ['DOOR', 'DOOR?', 'TO THE SAME ROOM', 'WHERE TO', 'OPENS IF ASKED', 'NO DOOR', 'ONLY OUT'],
-  thing: ['CHAIR', 'HOW MANY LEGS', 'ONE TOO MANY', 'WHAT IS IT FOR', 'THING', 'SITS HERE', 'SOFT OR HARD', 'SOMETHING LOW'],
-  light: ['LIGHT', 'HUMS', 'FROM WHERE?'],
-  up: ['NOTHING UP HERE', 'HIGHER?', 'SKY OR NOT', 'WHY LOOK'],
-  somebody: ['SOMEBODY', 'NO FACE YET', 'TOO TALL?', 'STANDS HERE', 'ARMS TOO LONG'],
-  size: ['2.70', '4.80', '4.80?', '9.60', 'LONGER', '12 OR 13'],
-} as const;
-export type Topic = keyof typeof WORDS;
-/** what is written along a corridor that repeats */
-export const REMARKS = ['MORE OF THIS', 'WALL AGAIN', 'SAME WALL', 'TOO LONG', 'ENOUGH WALLS', 'LONGER', 'DOOR?', 'NO DOOR', 'TO THE SAME ROOM', 'NOBODY LOOKS HERE'];
-
 /** what is written the wrong way round. There is somebody for whom that is the right one */
 export const OTHERWISE = ['NOW YOU CAN READ THIS', 'THIS IS THE OTHER SIDE', 'IT HAS GONE OUT FOR YOU', 'IT IS BETTER AT BEING YOU', 'NOBODY HAS NOTICED YET', 'WHICH HAND IS THAT', 'THEY ARE TALKING TO IT NOW', 'COME BACK THE WAY YOU WENT', 'DO NOT WAVE', 'SAME FROM HERE', 'IT REMEMBERS YOUR ROOM'];
 
