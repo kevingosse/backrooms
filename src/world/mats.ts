@@ -7,9 +7,9 @@ export const L = {
   veneer: 8, hotelcarpet: 9, damask: 10, vct: 11, fabric: 12, metal: 13, turf: 14, brick: 15, siding: 16,
   stucco: 17, kids: 18, terrazzo: 19, fur: 20, stripes: 21, bigtile: 22, foliage: 23,
   mosaic: 24, glaze: 25, cloud: 26, plank: 27, shingle: 28, paving: 29, tarmac: 30, net: 31, aircarpet: 32, slat: 33,
-  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40,
+  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40, panel: 41, shower: 42,
 } as const;
-export const LAYERS = 41;
+export const LAYERS = 43;
 
 export interface Mat {
   name: string; layer: number;
@@ -214,6 +214,12 @@ export const M = {
   // a beach, and what somebody has painted on the walls around it: the rest of the beach, and all of the sea (seaside() in render/shaders.ts)
   sand: def('sand', L.sand, 0xd6b994, { free: 1, rough: 0.95, stain: 0.3 }), seaWall: def('seaWall', L.paint, 0xaebfc4, { rough: 0.66, nrm: 0.6, stain: 0.7 }),
   pier: def('pier', L.plank, 0x8f8676, { stain: 0.8, nrm: 1.2, rough: 0.8 }),
+  // where the weather is made: walls like those of a cold store, and a ceiling with a hole in it every 30 cm. Whatever is under rainCeil gets wet (world/drops.ts)
+  coldWall: def('coldWall', L.panel, 0xc3cdd0, { rough: 0.5, nrm: 0.8, stain: 0.35, skirt: 0.12, skirtCol: hex(0x59656b) }), coldWallB: def('coldWallB', L.panel, 0x93a9b4, { rough: 0.5, nrm: 0.8, stain: 0.35, skirt: 0.12, skirtCol: hex(0x434e55) }),
+  coldFloor: def('coldFloor', L.concrete, 0x8b969a, { free: 1, rough: 0.72, nrm: 0.5, stain: 0.6 }), coldCeil: def('coldCeil', L.panel, 0xdadfde, { rough: 0.6, nrm: 0.5, stain: 0.2 }),
+  rainWall: def('rainWall', L.panel, 0x8fa0a6, { rough: 0.4, nrm: 0.8, stain: 0.9 }), rainFloor: def('rainFloor', L.concrete, 0x4d5254, { free: 1, rough: 0.2, nrm: 0.45, stain: 0.9 }), rainCeil: def('rainCeil', L.shower, 0xb9c2c3, { rough: 0.5, nrm: 1, stain: 0.7 }),
+  // a ceiling that shows the floor
+  foilCeil: def('foilCeil', L.paint, 0x7d8082, { rough: 0.04, nrm: 0, stain: 0 }), sunWall: def('sunWall', L.concrete, 0x77787a, { free: 1, rough: 0.9, nrm: 0.9, stain: 0.9 }), sunFloor: def('sunFloor', L.concrete, 0x6d6e70, { free: 1, rough: 0.86, nrm: 0.6, stain: 0.8 }),
 } as const;
 
 export type MatName = keyof typeof M;

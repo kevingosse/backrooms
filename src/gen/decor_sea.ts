@@ -6,7 +6,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { isSky } from '../world/mats.ts';
 import { CELL, E_DOOR, E_OPEN, E_WIDE, WATER, getEdge } from '../world/sheet.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY } from './biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Deco } from './decor.ts';
 import { around, bright, crossing, put, quarter, wall } from './decor_told.ts';
 import type { Room } from './gen.ts';
@@ -19,7 +19,7 @@ import { TOLD } from './told.ts';
 const LOOSE: Record<number, readonly (readonly [number, number])[]> = {
   [LOBBY]: [[0, 3], [7, 1], [5, 1], [1, 1], [10, 1], [3, 1]], [OFFICE]: [[0, 6], [1, 2.4], [9, 1], [5, 0.5], [3, 0.5]], [POOLS]: [[2, 3], [4, 3], [7, 0.7], [10, 0.7], [3, 0.7], [5, 0.4]], [HOTEL]: [[10, 4], [3, 1.4], [5, 1], [6, 1], [7, 1]],
   [UTILITY]: [[3, 2], [7, 1], [0, 1], [2, 0.7]], [CLINIC]: [[6, 3], [0, 3], [7, 1.6], [10, 1]], [HOME]: [[7, 2], [6, 2], [4, 1.6], [9, 2], [11, 1.4], [1, 1]], [MALL]: [[2, 2], [5, 1], [8, 1.4], [0, 1], [10, 1], [4, 1]], [PARKING]: [[2, 1.4], [3, 1], [7, 1], [0, 1]],
-  [SCHOOL]: [[0, 3], [1, 4], [9, 3], [2, 1], [7, 0.6]], [AIRPORT]: [[0, 3], [5, 2.4], [6, 1], [7, 1], [3, 0.6], [1, 1]], [METRO]: [[0, 3], [5, 2.4], [7, 1], [3, 1], [1, 1]], [CINEMA]: [[8, 5], [5, 1], [0, 1]], [STUDIO]: [[0, 4], [5, 1], [10, 1], [1, 1]], [MUSEUM]: [[11, 3], [0, 2], [1, 1]],
+  [SCHOOL]: [[0, 3], [1, 4], [9, 3], [2, 1], [7, 0.6]], [AIRPORT]: [[0, 3], [5, 2.4], [6, 1], [7, 1], [3, 0.6], [1, 1]], [METRO]: [[0, 3], [5, 2.4], [7, 1], [3, 1], [1, 1]], [CINEMA]: [[8, 5], [5, 1], [0, 1]], [STUDIO]: [[0, 4], [5, 1], [10, 1], [1, 1]], [MUSEUM]: [[11, 3], [0, 2], [1, 1]], [WEATHER]: [[0, 3], [5, 2], [1, 1.4], [2, 1], [3, 1]],
 };
 const HATS = [0x2b2724, 0x4a3f34, 0x6a5a44, 0x1b1b1e] as const, SHOES = [0x2a1c14, 0x151312, 0x5c1c1c, 0x7a5c40] as const, COVERS = [0x7a2b26, 0x2c4a5e, 0x2f4a36, 0xb8862c] as const, LEAVES = [0xa8262a, 0xe6b8c0, 0xe9e2d2] as const, FRAMES = [0x8a6a35, 0x3a2418, 0x1f1f22] as const;
 const colour = (k: number, r: RNG): PropParams => (k === 0 ? { c: r.pick([0xe9e6da, 0xe9e6da, 0xe6dfc4, 0xd3dde2]) } : k === 1 ? { c: r.pick([0xe9e6da, 0xe6dfc4, 0xd8c8b0]) } : k === 5 ? { c: r.pick(HATS) } : k === 6 ? { c: r.pick([0xe4e0d4, 0xd8dcd8]) } : k === 7 ? { c: r.pick(SHOES) } : k === 9 ? { c: r.pick(COVERS) } : k === 10 ? { c: r.pick(LEAVES) } : k === 11 ? { c: r.pick(FRAMES) } : {});

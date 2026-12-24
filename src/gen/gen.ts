@@ -10,7 +10,7 @@ import {
   addProp, applyStamp, ceilAt, getEdge, isOpen, ledge, newSheet, onFoot, setEdge, slope, slopeDir, slopeRise, slopeSame, slopeUp, stampFits,
 } from '../world/sheet.ts';
 import { VisibleSet } from '../world/visible.ts';
-import { AIRPORT, BIOMES, Biome, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, OFFICE, NIGHT, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
+import { AIRPORT, BIOMES, Biome, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, OFFICE, NIGHT, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
 import { M, isDay, isSky } from '../world/mats.ts';
 import type { Deco } from './decor.ts';
 import type { Stage } from './studio.ts';
@@ -41,11 +41,11 @@ type Kind = 'flat' | 'stairs' | 'ramp';
 /** how many of the corridors between places are not level, and which way they are not */
 const CLIMB: Record<number, [Kind, number][]> = {
   [LOBBY]: [['flat', 5], ['stairs', 4], ['ramp', 1.2]], [OFFICE]: [['flat', 5], ['stairs', 4], ['ramp', 0.6]], [POOLS]: [['flat', 5], ['stairs', 3], ['ramp', 2]], [HOTEL]: [['flat', 5], ['stairs', 4], ['ramp', 0.8]], [UTILITY]: [['flat', 4], ['stairs', 4], ['ramp', 2]],
-  [CLINIC]: [['flat', 5], ['stairs', 2], ['ramp', 3]], [HOME]: [['flat', 6], ['stairs', 4], ['ramp', 0.5]], [MALL]: [['flat', 5], ['stairs', 3], ['ramp', 2]], [PARKING]: [['flat', 3.5], ['stairs', 2.5], ['ramp', 5]], [STREET]: [['flat', 5], ['stairs', 4], ['ramp', 1.5]], [NIGHT]: [['flat', 5], ['stairs', 4], ['ramp', 1.5]], [SCHOOL]: [['flat', 4.5], ['stairs', 5], ['ramp', 1]], [AIRPORT]: [['flat', 5], ['stairs', 2.5], ['ramp', 3]], [METRO]: [['flat', 4], ['stairs', 6], ['ramp', 1.2]], [CINEMA]: [['flat', 5], ['stairs', 4], ['ramp', 2]], [STUDIO]: [['flat', 5], ['stairs', 3], ['ramp', 3]], [MUSEUM]: [['flat', 5], ['stairs', 4], ['ramp', 2.4]],
+  [CLINIC]: [['flat', 5], ['stairs', 2], ['ramp', 3]], [HOME]: [['flat', 6], ['stairs', 4], ['ramp', 0.5]], [MALL]: [['flat', 5], ['stairs', 3], ['ramp', 2]], [PARKING]: [['flat', 3.5], ['stairs', 2.5], ['ramp', 5]], [STREET]: [['flat', 5], ['stairs', 4], ['ramp', 1.5]], [NIGHT]: [['flat', 5], ['stairs', 4], ['ramp', 1.5]], [SCHOOL]: [['flat', 4.5], ['stairs', 5], ['ramp', 1]], [AIRPORT]: [['flat', 5], ['stairs', 2.5], ['ramp', 3]], [METRO]: [['flat', 4], ['stairs', 6], ['ramp', 1.2]], [CINEMA]: [['flat', 5], ['stairs', 4], ['ramp', 2]], [STUDIO]: [['flat', 5], ['stairs', 3], ['ramp', 3]], [MUSEUM]: [['flat', 5], ['stairs', 4], ['ramp', 2.4]], [WEATHER]: [['flat', 5], ['stairs', 2.6], ['ramp', 3]],
 };
 export const RAILS: Record<number, [{ c: number; m: number }, number][]> = {
   [LOBBY]: [[{ c: 0x8a6442, m: M.pWood }, 2], [{ c: 0xb8964e, m: M.pMetal }, 1]], [OFFICE]: [[{ c: 0x9a9c9e, m: M.pMetal }, 1]], [POOLS]: [[{ c: 0xd6dadc, m: M.pMetal }, 1]], [HOTEL]: [[{ c: 0xb8964e, m: M.pMetal }, 1]], [UTILITY]: [[{ c: 0xe0b436, m: M.pPaint }, 1]],
-  [CLINIC]: [[{ c: 0xf2f0e6, m: M.pPlastic }, 1]], [HOME]: [[{ c: 0xa07850, m: M.pWood }, 1]], [STREET]: [[{ c: 0xf2f0e8, m: M.pPaint }, 1]], [NIGHT]: [[{ c: 0xf2f0e8, m: M.pPaint }, 1]], [MALL]: [[{ c: 0xd6dadc, m: M.pMetal }, 1]], [PARKING]: [[{ c: 0xe0b436, m: M.pPaint }, 2], [{ c: 0x9a9c9e, m: M.pMetal }, 1]], [SCHOOL]: [[{ c: 0xb8402e, m: M.pPaint }, 1], [{ c: 0x3a64a8, m: M.pPaint }, 1]], [AIRPORT]: [[{ c: 0xc6ccce, m: M.pMetal }, 1]], [METRO]: [[{ c: 0xb9bdb8, m: M.pMetal }, 2], [{ c: 0xb8964e, m: M.pMetal }, 1]], [CINEMA]: [[{ c: 0xb08a4a, m: M.pMetal }, 1]], [STUDIO]: [[{ c: 0xd8b43a, m: M.pPaint }, 2], [{ c: 0x9a9c9e, m: M.pMetal }, 1]], [MUSEUM]: [[{ c: 0xb9995a, m: M.pMetal }, 1], [{ c: 0x2a2b2e, m: M.pMetal }, 1]],
+  [CLINIC]: [[{ c: 0xf2f0e6, m: M.pPlastic }, 1]], [HOME]: [[{ c: 0xa07850, m: M.pWood }, 1]], [STREET]: [[{ c: 0xf2f0e8, m: M.pPaint }, 1]], [NIGHT]: [[{ c: 0xf2f0e8, m: M.pPaint }, 1]], [MALL]: [[{ c: 0xd6dadc, m: M.pMetal }, 1]], [PARKING]: [[{ c: 0xe0b436, m: M.pPaint }, 2], [{ c: 0x9a9c9e, m: M.pMetal }, 1]], [SCHOOL]: [[{ c: 0xb8402e, m: M.pPaint }, 1], [{ c: 0x3a64a8, m: M.pPaint }, 1]], [AIRPORT]: [[{ c: 0xc6ccce, m: M.pMetal }, 1]], [METRO]: [[{ c: 0xb9bdb8, m: M.pMetal }, 2], [{ c: 0xb8964e, m: M.pMetal }, 1]], [CINEMA]: [[{ c: 0xb08a4a, m: M.pMetal }, 1]], [STUDIO]: [[{ c: 0xd8b43a, m: M.pPaint }, 2], [{ c: 0x9a9c9e, m: M.pMetal }, 1]], [MUSEUM]: [[{ c: 0xb9995a, m: M.pMetal }, 1], [{ c: 0x2a2b2e, m: M.pMetal }, 1]], [WEATHER]: [[{ c: 0xc4c9ca, m: M.pMetal }, 1]],
 };
 export interface Port { x: number; z: number; d: number; room: number }
 interface Cand { c: number; d: number }

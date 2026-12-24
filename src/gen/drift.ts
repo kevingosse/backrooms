@@ -6,7 +6,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { DRAWINGS } from '../world/atlas.ts';
 import { CELL, E_CRAWL, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, PropInst, getEdge, isOpen, ledge, propHash, setEdge } from '../world/sheet.ts';
-import { CINEMA, CLINIC, HOME, HOTEL, MUSEUM, NIGHT, OFFICE, POOLS, STREET } from './biomes.ts';
+import { CINEMA, CLINIC, HOME, HOTEL, MUSEUM, NIGHT, OFFICE, POOLS, STREET, WEATHER } from './biomes.ts';
 import { Deco } from './decor.ts';
 import type { Gen } from './gen.ts';
 import type { PropParams } from './registry.ts';
@@ -35,7 +35,7 @@ const touch = (p: PropInst) => { p.id = propHash(p.type, p.seed, p.p); };
 
 /** the kind of chair that would be there */
 function addChair(biome: number, x: number, y: number, z: number, yaw: number): PropInst {
-  const [type, p] = biome === OFFICE || biome === CLINIC ? (['swivel', {}] as const) : biome === HOME || biome === HOTEL || biome === STREET || biome === NIGHT || biome === CINEMA ? (['chair', { wood: 1, c: 0x7a5434 }] as const) : (['chair', { c: biome === POOLS ? 0xe4e2d8 : biome === MUSEUM ? 0x2b2b30 : 0xb0573a }] as const); return { type, x, y, z, yaw, seed: 1, p: { ...p }, id: propHash(type, 1, { ...p }), ident: false, cells: [] } as PropInst;
+  const [type, p] = biome === OFFICE || biome === CLINIC ? (['swivel', {}] as const) : biome === HOME || biome === HOTEL || biome === STREET || biome === NIGHT || biome === CINEMA ? (['chair', { wood: 1, c: 0x7a5434 }] as const) : (['chair', { c: biome === POOLS ? 0xe4e2d8 : biome === MUSEUM ? 0x2b2b30 : biome === WEATHER ? 0xd9b23c : 0xb0573a }] as const); return { type, x, y, z, yaw, seed: 1, p: { ...p }, id: propHash(type, 1, { ...p }), ident: false, cells: [] } as PropInst;
 }
 
 export function applyDrift(g: Gen, d: DriftSpec): string[] {

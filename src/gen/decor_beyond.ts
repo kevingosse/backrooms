@@ -5,7 +5,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { CELL, E_DOOR, E_OPEN, E_TALL, E_WIDE, PropInst, getEdge, isOpen, propHash } from '../world/sheet.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, OFFICE, PARKING, POOLS, SCHOOL, STUDIO, UTILITY } from './biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, OFFICE, PARKING, POOLS, SCHOOL, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Deco } from './decor.ts';
 import type { Room } from './gen.ts';
 import type { SheetSpec } from './make.ts';
@@ -15,7 +15,7 @@ import type { PropParams } from './registry.ts';
 const WHERE: Record<number, readonly [number, number, number, readonly [number, number, number]]> = {
   [LOBBY]: [0.2, 0.12, 0.1, [2, 2, 2]], [OFFICE]: [0.36, 0.2, 0.14, [2, 4, 2]], [POOLS]: [0.28, 0.1, 0.05, [2, 4, 1]], [HOTEL]: [0.2, 0.36, 0.12, [1, 1, 4]], [UTILITY]: [0.12, 0.12, 0.1, [3, 1, 2]], [CLINIC]: [0.42, 0.22, 0.12, [3, 3, 3]],
   [HOME]: [0.2, 0.22, 0.1, [1, 1, 5]], [MALL]: [0.16, 0.12, 0.06, [2, 3, 2]], [PARKING]: [0.14, 0.14, 0.1, [4, 0, 2]], [SCHOOL]: [0.34, 0.2, 0.08, [4, 1, 4]], [AIRPORT]: [0.18, 0.1, 0.1, [2, 4, 1]], [METRO]: [0.16, 0.12, 0.14, [3, 1, 3]],
-  [CINEMA]: [0.12, 0.16, 0.06, [1, 1, 3]], [STUDIO]: [0.2, 0.2, 0.1, [3, 2, 3]], [MUSEUM]: [0.14, 0.12, 0.05, [2, 3, 1]],
+  [CINEMA]: [0.12, 0.16, 0.06, [1, 1, 3]], [STUDIO]: [0.2, 0.2, 0.1, [3, 2, 3]], [MUSEUM]: [0.14, 0.12, 0.05, [2, 3, 1]], [WEATHER]: [0.3, 0.16, 0.12, [3, 3, 3]],
 };
 /** these are not in anybody's way */
 const FLAT = new Set(['rug', 'tracks', 'word', 'slip', 'dent', 'bayline', 'floorpaint', 'socket', 'switch', 'vent', 'floornum', 'oddments']);
@@ -55,7 +55,7 @@ function light(D: Deco, rooms: Room[], r: RNG): boolean {
   if (!p) return false; touch(p, { glim: 1 }); for (const q of s.props) if (unsteady(q)) touch(q, { fl: 0 }); return true;
 }
 /** how likely it is that there is a door with a number and an eye in it, the kind that leads to where somebody lives. None of them opens, see game/peep.ts */
-const FRONT: Record<number, number> = { [HOME]: 0.75, [HOTEL]: 0.4, [LOBBY]: 0.34, [CLINIC]: 0.28, [OFFICE]: 0.26, [STUDIO]: 0.22, [UTILITY]: 0.2, [CINEMA]: 0.18, [SCHOOL]: 0.16, [MUSEUM]: 0.16, [POOLS]: 0.14, [PARKING]: 0.14, [METRO]: 0.12, [MALL]: 0.12, [AIRPORT]: 0.12 };
+const FRONT: Record<number, number> = { [HOME]: 0.75, [HOTEL]: 0.4, [LOBBY]: 0.34, [CLINIC]: 0.28, [OFFICE]: 0.26, [STUDIO]: 0.22, [UTILITY]: 0.2, [CINEMA]: 0.18, [SCHOOL]: 0.16, [MUSEUM]: 0.16, [WEATHER]: 0.18, [POOLS]: 0.14, [PARKING]: 0.14, [METRO]: 0.12, [MALL]: 0.12, [AIRPORT]: 0.12 };
 export function fronts(D: Deco, rooms: Room[], spec: SheetSpec): void {
   const s = D.g.s, r = new RNG(hashInts(s.seed, 2701, spec.biome)); if (!r.chance(FRONT[spec.biome] ?? 0)) return;
   for (const R of r.shuffle(rooms.filter((q) => !q.hall))) { const q = D.run(R, 1, false, (c, d) => clear(D, c, d) && !D.doorway(c), true); if (!q) continue; D.on(q, 'door', { c: r.pick([0x8b6f52, 0x7a5638, 0x9a8468, 0x6d5a48]), hy: 1, hx: r.chance(0.5) ? 0.82 : -0.82, n: r.int(12), peep: 1 }); D.use(q); return; }

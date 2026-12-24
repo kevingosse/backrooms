@@ -7,7 +7,7 @@
  */
 import { DX, DZ, Iso, isoPX, isoPZ } from '../core/iso.ts';
 import { clamp, lerp, wrapPi } from '../core/math.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from '../gen/biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from '../gen/biomes.ts';
 import type { Director } from '../game/director.ts';
 import { PULLS, type Game, type SwapRecord } from '../game/game.ts';
 import { WAVE, reach } from '../world/surf.ts';
@@ -18,7 +18,7 @@ import { faces, seenIn } from '../world/glass.ts';
 import { Synth } from './synth.ts';
 
 /** hum of the tubes, moving air, water, machinery, a refrigerator somewhere */
-const TONE: Record<number, [number, number, number, number, number]> = { [LOBBY]: [1, 0.5, 0, 0, 0], [OFFICE]: [0.62, 0.95, 0, 0, 0], [POOLS]: [0.24, 0.4, 0.8, 0, 0], [HOTEL]: [0.1, 0.42, 0, 0, 0.12], [UTILITY]: [0.42, 0.75, 0, 1, 0], [CLINIC]: [0.55, 0.6, 0, 0, 0.1], [HOME]: [0.08, 0.2, 0, 0, 1], [MALL]: [0.3, 0.8, 0.12, 0, 0.1], [PARKING]: [0.6, 1.1, 0, 0.4, 0], [SCHOOL]: [0.7, 0.45, 0, 0, 0], [STREET]: [0.34, 0.5, 0, 0, 0], [NIGHT]: [0.07, 0.5, 0, 0, 0.06], [AIRPORT]: [0.2, 1.25, 0, 0.1, 0], [METRO]: [0.5, 1.15, 0.06, 0.3, 0], [CINEMA]: [0.1, 0.42, 0, 0, 0], [STUDIO]: [0.16, 0.7, 0, 0.1, 0], [MUSEUM]: [0.2, 0.62, 0, 0, 0] };
+const TONE: Record<number, [number, number, number, number, number]> = { [LOBBY]: [1, 0.5, 0, 0, 0], [OFFICE]: [0.62, 0.95, 0, 0, 0], [POOLS]: [0.24, 0.4, 0.8, 0, 0], [HOTEL]: [0.1, 0.42, 0, 0, 0.12], [UTILITY]: [0.42, 0.75, 0, 1, 0], [CLINIC]: [0.55, 0.6, 0, 0, 0.1], [HOME]: [0.08, 0.2, 0, 0, 1], [MALL]: [0.3, 0.8, 0.12, 0, 0.1], [PARKING]: [0.6, 1.1, 0, 0.4, 0], [SCHOOL]: [0.7, 0.45, 0, 0, 0], [STREET]: [0.34, 0.5, 0, 0, 0], [NIGHT]: [0.07, 0.5, 0, 0, 0.06], [AIRPORT]: [0.2, 1.25, 0, 0.1, 0], [METRO]: [0.5, 1.15, 0.06, 0.3, 0], [CINEMA]: [0.1, 0.42, 0, 0, 0], [STUDIO]: [0.16, 0.7, 0, 0.1, 0], [MUSEUM]: [0.2, 0.62, 0, 0, 0], [WEATHER]: [0.3, 1.3, 0.05, 0.2, 0.1] };
 /** how fast the endless train goes (m/s), here and in the picture outside its windows */
 const RUSH = 13;
 /** where there is music, and how loud */

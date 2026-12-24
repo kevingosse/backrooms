@@ -3,7 +3,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { isSky } from '../world/mats.ts';
 import { CELL, propHash } from '../world/sheet.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, OFFICE, PARKING, POOLS, SCHOOL, STUDIO, UTILITY } from './biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, OFFICE, PARKING, POOLS, SCHOOL, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Deco } from './decor.ts';
 import { MAKE, bright, floor, slip, wall } from './decor_told.ts';
 import type { Room } from './gen.ts';
@@ -12,7 +12,7 @@ import type { SheetSpec } from './make.ts';
 /** what there may be: a present, somebody in the chimney, socks. And how likely little lamps are */
 const WHERE: Record<number, readonly [number, number, number, number]> = {
   [LOBBY]: [3, 2.6, 2, 0.4], [OFFICE]: [3, 1.6, 2, 0.5], [POOLS]: [3, 0, 1.4, 0.2], [HOTEL]: [2, 6, 1.6, 0.5], [UTILITY]: [3, 0, 2, 0.4], [CLINIC]: [3, 1.2, 2.4, 0.4], [HOME]: [2, 6, 2, 0.6], [MALL]: [4, 1.4, 1.4, 0.3],
-  [PARKING]: [4, 0, 0.6, 0.3], [SCHOOL]: [3, 1.2, 2.6, 0.4], [AIRPORT]: [4, 1, 1, 0.2], [METRO]: [4, 0, 1, 0.2], [CINEMA]: [3, 2.4, 1, 0.3], [STUDIO]: [4, 2, 1, 0.2], [MUSEUM]: [2, 1.4, 0.6, 0.1],
+  [PARKING]: [4, 0, 0.6, 0.3], [SCHOOL]: [3, 1.2, 2.6, 0.4], [AIRPORT]: [4, 1, 1, 0.2], [METRO]: [4, 0, 1, 0.2], [CINEMA]: [3, 2.4, 1, 0.3], [STUDIO]: [4, 2, 1, 0.2], [MUSEUM]: [2, 1.4, 0.6, 0.1], [WEATHER]: [4, 0, 1.4, 0.2],
 };
 const PAPER: readonly (readonly [number, number])[] = [[0xa8322c, 0xd8b04a], [0x2f5f4a, 0xb3271f], [0x3a4f7a, 0xd8d2c4], [0xc9b27a, 0xa8322c], [0xd8d2c4, 0x2f5f4a]];
 

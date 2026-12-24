@@ -231,6 +231,14 @@ const LAYER_SRC: string[] = [
     float shell = step(.975,q.z)*(1.-smoothstep(.10,.2,q.x));
     c = vec3(.5)*(1.02+a*.12+b*.12+(g-.5)*.20+(e-.5)*.14); c *= mix(vec3(1.),vec3(.62,.55,.48),step(.955,e)*.55); c = mix(c,vec3(.72,.70,.68),shell*.8);
     h = a*2.2+b*1.6+(e-.5)*.5+shell*.7; r = .95;`,
+  /* 41 */ `// walls of a cold store: sheet metal around foam, 1.2 m wide, pressed into shallow folds, and a joint between two of them
+    float f = fract(uv.x*24.), e = min(uv.x,1.-uv.x)*1200., n = fbm(uv,vec2(5.),3,4.), o = fbm(uv,vec2(70.,5.),3,9.), fold = smoothstep(.08,.24,f)*(1.-smoothstep(.76,.92,f)), gap = 1.-smoothstep(2.4,3.6,e), lip = smoothstep(3.,5.,e)*(1.-smoothstep(11.,17.,e));
+    c = vec3(.5)*(1.02+.05*n+.035*o)*(1.-.04*(1.-fold)); c *= 1.+.05*lip; c = mix(c,vec3(.085,.09,.095),gap); h = (1.-gap)*(.7*fold+.5*n+1.4*smoothstep(3.,15.,e)); r = mix(.62+.12*n,.95,gap);`,
+  /* 42 */ `// a ceiling out of which it can rain: enamelled trays of 60 cm, and in each of them four holes with a ring of chrome around them
+    vec2 t = fract(uv*2.), q = fract(uv*4.)-.5, id = floor(uv*4.), p = q*300.; float e = min(min(t.x,1.-t.x),min(t.y,1.-t.y))*600., gap = 1.-smoothstep(1.8,2.8,e), d = length(p), k = h1(id,5.), a = atan(p.y,p.x), n = fbm(uv,vec2(7.),4,3.), s = fbm(uv,vec2(38.),3,8.);
+    float lime = exp(-max(d-17.,0.)/(9.+16.*k))*(.6+.9*s), ring = 1.-smoothstep(16.5,17.5,d), hole = 1.-smoothstep(4.5,5.5,d), w = (d-10.8)/6.4;
+    c = vec3(.5)*(1.02+.05*n); c *= mix(vec3(1.),vec3(.78,.68,.52),clamp(lime*.8,0.,.8)); c = mix(c,vec3(.10,.105,.11),gap); c = mix(c,vec3(.33,.34,.35)*(1.+.4*sin(a*2.+k*6.)),ring); c = mix(c,vec3(.012),hole);
+    h = (1.-gap)*1.4*smoothstep(2.,12.,e)+ring*4.*sqrt(max(0.,1.-w*w)); r = mix(mix(.55,.95,gap),.22,ring);`,
 ];
 /** colour and height, or roughness, of one material */
 export const layerSource = (i: number) => `precision highp float; precision highp int; in vec2 vUv; uniform float uWhich; out vec4 o0;

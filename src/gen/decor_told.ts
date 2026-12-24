@@ -7,7 +7,7 @@ import { E_OPEN, getEdge, sideKind } from '../world/sheet.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { COATS, M, isSky } from '../world/mats.ts';
 import { CELL, HALF, PropInst } from '../world/sheet.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY } from './biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Deco, Run } from './decor.ts';
 import type { Room } from './gen.ts';
 import type { SheetSpec } from './make.ts';
@@ -33,6 +33,7 @@ const WHERE: Record<number, readonly (readonly [string, number])[]> = {
   [CINEMA]: [['sword', 1], ['mermaid', 0.8], ['palm', 1.8], ['coat', 2.2], ['people', 1.8], ['fan', 1], ['rain', 1], ['eyes', 3], ['faced', 2], ['piano', 2.4], ['ears', 1.6], ['die', 1]],
   [STUDIO]: [['lighthouse', 1.6], ['bottle', 1.2], ['mermaid', 1], ['seahorse', 1], ['winter', 1.4], ['palm', 1.4], ['flowers', 1.2], ['rain', 2], ['people', 1.4], ['fork', 1], ['xmas', 2.4], ['snow', 2.4], ['signal', 2], ['bike', 1.4], ['die', 1], ['piano', 1]],
   [MUSEUM]: [['seahorse', 1.4], ['mermaid', 1.4], ['sword', 1.8], ['bottle', 1], ['shell', 1.2], ['books', 1.8], ['cat', 1.6], ['grand', 1.6], ['coat', 1.4], ['rain', 1.4], ['zebra', 0.8], ['chess', 2], ['eyes', 3], ['piano', 1.6], ['die', 2], ['laid', 1]],
+  [WEATHER]: [['rain', 2], ['snow', 3], ['winter', 2.4], ['fan', 2.4], ['palm', 2], ['lighthouse', 1.6], ['coat', 2], ['days', 2.4], ['shell', 1], ['taps', 1.4], ['flowers', 1.2], ['bottle', 1], ['signal', 1], ['computer', 1], ['ears', 1]],
 };
 const SKIN = [0xc79f78, 0xd8b592, 0x8a5e40, 0xb98a63] as const, PAINT = [0x7d2320, 0x2c4a5e, 0x2f4a36, 0x1f1f22, 0xb8862c, 0x8a8f94] as const, WOOD = [0x2c1a12, 0x120e0c, 0x5a3420] as const;
 

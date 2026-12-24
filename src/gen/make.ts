@@ -11,7 +11,7 @@ import { computeAnchors, wallAnchors } from './anchors.ts';
 import { beams, shade } from '../world/sun.ts';
 import { VisibleSet } from '../world/visible.ts';
 import { BILLS } from '../world/atlas.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
 import { Stage } from './studio.ts';
 import { decorate } from './decor.ts';
 import { DriftSpec, applyDrift } from './drift.ts';
@@ -456,7 +456,7 @@ export function layEntry(g: Gen, e: EntrySpec, win: [number, number, number, num
 }
 
 /** corridors without an end, per area: how often one is level, how often it is a staircase, how often a ramp */
-export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8] };
+export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8], [WEATHER]: [2.4, 1, 1.2] };
 /** what the next one is like: nothing for a level one */
 export function straight(biome: number, r: RNG): SheetSpec['climb'] {
   const [flat, stairs, ramp] = STRAIGHT[biome], kind = r.weighted([[0, flat], [1, stairs], [2, ramp]] as const); if (!kind) return undefined; const sign = r.chance(0.65) ? 1 : -1; return kind === 1 ? { ...r.pick([{ steps: 4, rise: 60 }, { steps: 4, rise: 68 }, { steps: 3, rise: 45 }]), sign } : { steps: 0, rise: r.pick([16, 20, 24]), sign };
@@ -528,7 +528,7 @@ export function stranded(g: Gen): Room[] {
   const out: Room[] = [], done = new Set<number>(); for (const R of g.rooms) { const k = g.find(R.id); if (R.kind !== 'nextdoor' || Math.abs(R.floor) <= 32 || ground.has(k) || done.has(k) || !R.cells.some((c) => !s.frozen[c] && !s.tilt[c])) continue; done.add(k); out.push(R); } return out;
 }
 /** how likely it is that a room leads to one on another level. It is asked three times per place */
-const LEVELS: Record<number, number> = { [LOBBY]: 0.4, [OFFICE]: 0.3, [POOLS]: 0.12, [HOTEL]: 0.3, [UTILITY]: 0.5, [CLINIC]: 0.25, [HOME]: 0.5, [MALL]: 0.2, [PARKING]: 0.25, [SCHOOL]: 0.4, [STREET]: 0.3, [NIGHT]: 0.3, [AIRPORT]: 0.25, [METRO]: 0.5, [CINEMA]: 0.35, [STUDIO]: 0.35, [MUSEUM]: 0.35 }, RAMPS: Record<number, number> = { [MUSEUM]: 0.35, [STUDIO]: 0.4, [CINEMA]: 0.3, [AIRPORT]: 0.5, [METRO]: 0.2, [STREET]: 0.5, [NIGHT]: 0.5, [POOLS]: 0.3, [CLINIC]: 0.6, [MALL]: 0.3, [PARKING]: 0.7, [UTILITY]: 0.25 };
+const LEVELS: Record<number, number> = { [LOBBY]: 0.4, [OFFICE]: 0.3, [POOLS]: 0.12, [HOTEL]: 0.3, [UTILITY]: 0.5, [CLINIC]: 0.25, [HOME]: 0.5, [MALL]: 0.2, [PARKING]: 0.25, [SCHOOL]: 0.4, [STREET]: 0.3, [NIGHT]: 0.3, [AIRPORT]: 0.25, [METRO]: 0.5, [CINEMA]: 0.35, [STUDIO]: 0.35, [MUSEUM]: 0.35, [WEATHER]: 0.3 }, RAMPS: Record<number, number> = { [WEATHER]: 0.5, [MUSEUM]: 0.35, [STUDIO]: 0.4, [CINEMA]: 0.3, [AIRPORT]: 0.5, [METRO]: 0.2, [STREET]: 0.5, [NIGHT]: 0.5, [POOLS]: 0.3, [CLINIC]: 0.6, [MALL]: 0.3, [PARKING]: 0.7, [UTILITY]: 0.25 };
 /**
  * Stairs (or a ramp) between walls, from a room to another one that does not exist yet and lies higher or lower.
  * from, to: which room, and how high the other one has to be; otherwise that is up to chance. into: the room they lead to. False when there is no space for it.
