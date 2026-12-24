@@ -16,7 +16,7 @@ npm test                      generator tests, about six minutes
 node test/soak.mjs 1 60 .5    a wanderer explores for you and proves every swap (seed, minutes, dial)
 ```
 
-Whatever is pushed to `master` is built and [put online](https://kevingosse.github.io/backrooms/) by `.github/workflows/pages.yml`. The generator tests run on GitHub as well, on four machines at once, so they are done in about two minutes. The others need a browser with a real graphics card, so they only run on a computer that has one. Run those that fit your change before you push.
+Whatever is pushed to `master` is built and [put online](https://kevingosse.github.io/backrooms/) by `.github/workflows/pages.yml`. The generator tests run on GitHub as well, on four machines at once, so they are done in a few minutes. The others need a browser with a real graphics card, so they only run on a computer that has one. Run those that fit your change before you push.
 
 ## Where things are
 

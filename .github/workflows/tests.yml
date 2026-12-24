@@ -3,6 +3,7 @@ name: Generator tests
 
 on:
   push:
+    branches: ['**'] # and not once more for the tag
     paths: ['src/**', 'test/**', 'package.json', 'package-lock.json', 'tsconfig.json', '.github/workflows/tests.yml']
   pull_request:
   workflow_dispatch:
