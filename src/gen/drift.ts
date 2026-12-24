@@ -5,12 +5,10 @@
 import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { DRAWINGS } from '../world/atlas.ts';
-import { WORDS } from '../world/words.ts';
 import { CELL, E_CRAWL, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, PropInst, getEdge, isOpen, ledge, propHash, setEdge } from '../world/sheet.ts';
 import { CINEMA, CLINIC, HOME, HOTEL, MUSEUM, NIGHT, OFFICE, POOLS, STREET } from './biomes.ts';
 import { Deco } from './decor.ts';
 import type { Gen } from './gen.ts';
-import { fitted } from './props_drawn.ts';
 import type { PropParams } from './registry.ts';
 import { barred, solidOutside } from './solid.ts';
 
@@ -24,8 +22,6 @@ export interface DriftSpec {
   face?: [number, number, number];
   /** nothing of the above. This stands there now */
   put?: { type: string; x: number; y: number; z: number; yaw: number; p: PropParams };
-  /** first of all, some of it is only a drawing now */
-  bare?: boolean;
 }
 const SEATS = new Set(['chair', 'dirchair', 'wchairs', 'swivel', 'sofa', 'bench', 'wheelchair', 'guardchair', 'desk', 'crt', 'bed', 'table', 'bodychair', 'bodytable']);
 const LOOSE = new Set(['chair', 'swivel', 'plant', 'bin', 'boxes', 'barrel', 'cone', 'crt', 'floorlamp', 'table', 'gurney', 'wheelchair', 'cart', 'balloon', 'wetfloor', 'filecab', 'cooler', 'ivstand', 'bench', 'pallet', 'wchairs']);
@@ -89,12 +85,6 @@ export function applyDrift(g: Gen, d: DriftSpec): string[] {
       const b = undo(), biome = g.rooms.find((R) => R.id === room)?.biome ?? 0; s.props.push(addChair(biome, x, s.floorH[c] / 100, z, (Math.round((Math.atan2(X - x, -(Z - z)) * 180) / Math.PI) + 360) % 360)); if (ok(0)) return ['face', String(c)]; b();
     }
     return hit.length ? ['face', ...hit.map(String)] : ['face'];
-  }
-  if (d.bare) { // the colour goes, and it was never there. Whatever borders on it changes with it, so that has to be out of sight as well
-    const ok = (c: number): boolean => { if (frozen(c) || g.bare?.[c]) return false; const x = c % s.w, z = (c / s.w) | 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (isOpen(s, x + i, z + j) && !own.has(c + i + j * s.w) && !s.frozen[c + i + j * s.w]) return false; return true; }, can = new Set(d.cells.filter(ok)), size = r.irange(16, 60); let best: number[] = [];
-    for (let k = 0; k < 6 && best.length < size && can.size; k++) { const q = [r.pick([...can])], seen = new Set(q); for (let i = 0; i < q.length && q.length < size; i++) for (let e = 0; e < 4; e++) { const n = q[i] + DX[e] + DZ[e] * s.w; if (!can.has(n) || seen.has(n) || getEdge(s, q[i] % s.w, (q[i] / s.w) | 0, e) === E_WALL) continue; seen.add(n); q.push(n); } if (q.length > best.length) best = q; }
-    if (best.length > 9) { const b = (g.bare ??= new Uint8Array(s.open.length)); for (const c of best) b[c] = 1; s.tags.bared = best.join(','); log.push('bare');
-      for (let k = 0, m = r.int(3); k < m; k++) { const c = r.pick(best), e = r.int(4), t = r.pick(WORDS.wall as readonly string[]); if (D.isWall(c, e) && !D.wall[c * 4 + e] && s.ceilH[c] - s.floorH[c] > 200) { const q = D.at([c], e); D.on(q, 'word', { t, h: fitted(t, 0.1, 1), tilt: r.irange(-4, 4) }, r.pick([1.5, 1.3, 0.5])); D.use(q); } } }
   }
   // what somebody has made from a description does as described: he goes away by himself, what has a face opens its eyes, somebody else wears the coat, and the man comes out
   const e = new RNG(hashInts(d.seed, 71)); for (const p of e.chance(0.65) ? near : []) { if (p.type === 'snowman' && p.p.v !== 2) { p.p = { ...p.p, v: 2 }; touch(p); log.push('thaw'); break; } if (p.type === 'facedclock' && !p.p.o) { p.p = { ...p.p, o: 1 }; touch(p); log.push('wake'); break; } if (p.type === 'coatstand' && !p.p.v && !p.p.back) { p.p = { ...p.p, v: 1 }; touch(p); log.push('coat'); break; }

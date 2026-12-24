@@ -54,7 +54,7 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 
 ## What it should feel like
 
-- Everything stays real. What is wrong are things, rooms and people, never the picture: no filters, no drawing styles. The one area that looks drawn was the one that didn't work out.
+- Everything stays real. What is wrong are things, rooms and people, never the picture: no filters, no drawing styles. There were rooms once that looked drawn, and any room could turn into one. They were taken out in version 35.1: an effect that can come over any room spoils the best ones too.
 - People are rare and far away, or on a screen, in a mirror, behind glass. They are gone when you look for them, and nobody ever does anything to you.
 - A thing can move without its place being built again: `Moves` in the renderer moves its triangles, and `shove()` in `src/game/yard.ts` what stands in the way there. Its baked shadow would stay behind, so it has to be made without one (`roam` on the sofa), with a soft spot that comes along.
 - If something changes the player's body or camera, they must be able to see why, and to undo it.

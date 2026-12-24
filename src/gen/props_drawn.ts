@@ -1,4 +1,4 @@
-/** What is on a drawing and not in the room: words, sizes, and outlines of what should be there. Pencil, laid over whatever is behind it. */
+/** Handwriting and drawn lines, laid over whatever is behind them, and a home that is only marked out on the floor. */
 import type { MB } from '../build/mb.ts';
 import type { V3 } from '../core/math.ts';
 import type { RNG } from '../core/rng.ts';
@@ -42,18 +42,6 @@ defProp('word', (b, p, r) => {
   const h = num(p, 'h', 0.09), c = num(p, 'c', GRAPHITE); if (num(p, 'fl', 0)) { onFloor(b, r, text(p), 0, 0, h, c); return; } if (num(p, 'cl', 0)) { scrawl(b, r, text(p), [0, -0.004, 0], RIGHT, AWAY, h, c); return; }
   b.push(0, 0, 0, 0, 0, num(p, 'tilt', 0)); scrawl(b, r, text(p), [0, 0, -0.003], LEFT, HIGH, h, c, num(p, 'mir', 0) > 0); b.pop();
 });
-/** how long something is, with an arrow at both ends */
-defProp('dims', (b, p, r) => {
-  const w = num(p, 'w', 2) / 2, c = num(p, 'c', GRAPHITE), z = -0.003; rule(b, [w, 0, z], [-w, 0, z], HIGH, 0.012, c, 0); for (const s of [-1, 1]) { rule(b, [s * w, -0.09, z], [s * w, 0.09, z], RIGHT, 0.012, c, 0.02); for (const e of [-1, 1]) { const x0 = s * w, x1 = s * (w - 0.1), l = Math.hypot(0.1, 0.045); rule(b, [x0, 0, z], [x1, e * 0.045, z], [(e * 0.045) / l, (x0 - x1) / l, 0], 0.01, c, 0); } } scrawl(b, r, text(p), [0, 0.1, z], LEFT, HIGH, num(p, 'h', 0.075), c);
-});
-/** somebody was to stand here */
-defProp('outline', (b, p) => { const k = num(p, 'k', 1), h = (1.8 * FIGURE.h) / 500 * k, w = ((FIGURE.w / FIGURE.h) * h) / 2; put(b, FIGURE, [[w, 0, -0.003], [-w, 0, -0.003], [-w, h, -0.003], [w, h, -0.003]], num(p, 'c', GRAPHITE)); });
-/** the place on the floor of something that is not there: w wide, l deep, front towards -z, and what it was to be. x: crossed through */
-defProp('place', (b, p, r) => {
-  const w = num(p, 'w', 1), l = num(p, 'l', 1), c = num(p, 'c', GRAPHITE); floorRect(b, 0, 0, w, l, 0.02, c); if (num(p, 'x', 0)) { floorLine(b, -w / 2, -l / 2, w / 2, l / 2, 0.016, c, 0); floorLine(b, w / 2, -l / 2, -w / 2, l / 2, 0.016, c, 0); }
-  const t = text(p); if (t) onFloor(b, r, t, 0, 0, fitted(t, num(p, 'h', 0.16), w * 0.88), c, num(p, 'tn', 0) > 0);
-});
-
 /** the walls of a home, in metres from the middle of it: x0, z0, x1, z1, and which stretches of them are open. The front door is at the bottom */
 const WALLS: [number, number, number, number, ...[number, number][]][] = [
   [-6, -4.8, 6, -4.8], [-6, 4.8, 6, 4.8, [5.5, 6.5]], [-6, -4.8, -6, 4.8], [6, -4.8, 6, 4.8],

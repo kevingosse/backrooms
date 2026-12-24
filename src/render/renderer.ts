@@ -12,7 +12,6 @@ import { CELL, CLEARLY, Sheet, twin as same } from '../world/sheet.ts';
 import { VisibleSet } from '../world/visible.ts';
 import { FSQ, GL, Prog, RT, freeRT, makeRT, makeTex } from './gl.ts';
 import { FS_GROUND, HALO } from './ground.ts';
-import { FS_PENCIL } from './pencil.ts';
 import { paintWords } from './words.ts';
 import * as SH from './shaders.ts';
 import { MatTextures, makeMaterials, materialPrograms } from './texgen.ts';
@@ -31,7 +30,7 @@ export const NEAR = 0.07;
 const WRAP = 160;
 
 export interface GpuSheet {
-  b: Built; vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer; lm: WebGLTexture; h: number; /** how far it has been coloured in, if there is anything about it that has not: see Sheet.raw */ raw: WebGLTexture | null;
+  b: Built; vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer; lm: WebGLTexture; h: number;
   mirrors: number[]; screens: number[]; /** screens with something written on them, see scribe.ts */ pages: number[]; /** what shows where they have been, see prints.ts */ photos: number[]; /** the room itself, standing in it on a table: which of the things that is, or -1 */ nest: number; /** what a picture is painted on that is right from one place */ arts: number[];
   bytes: number;
 }
@@ -96,7 +95,7 @@ export interface Piece { g: GpuSheet; m: M4; eye: V3; k: number; free: Iso; /** 
 
 export class Renderer {
   gl: GL; mats!: MatTextures; matTex: WebGLTexture; atlas!: WebGLTexture; private paint: Prog[];
-  /** for almost every place. */ private plain: Prog; /** the same for places by the sea, made when the first one of them is there */ private sea: Prog | null = null; /** the one of the two for the place that is being drawn */ private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
+  /** for almost every place. */ private plain: Prog; /** the same for places by the sea, made when the first one of them is there */ private sea: Prog | null = null; /** the one of the two for the place that is being drawn */ private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
   private empty: WebGLVertexArrayObject; private black: WebGLTexture; /** footprints: made when there are any for the first time */ private sole: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array | null } | null = null;
   old: RT; private copyVao: WebGLVertexArrayObject; private copyBuf: WebGLBuffer;
   private ms: { fb: WebGLFramebuffer; c: WebGLRenderbuffer; n: WebGLRenderbuffer; d: WebGLRenderbuffer } | null = null;
@@ -119,7 +118,7 @@ export class Renderer {
     this.copy = new Prog(gl, SH.VS_COPY, SH.FS_COPY, 'copy');
     this.ssao = new Prog(gl, FSQ, SH.FS_SSAO, 'ssao'); this.shine = new Prog(gl, FSQ, SH.FS_SHINE, 'shine'); this.aoBlur = new Prog(gl, FSQ, SH.FS_AOBLUR, 'aoblur');
     this.down = new Prog(gl, FSQ, SH.FS_DOWN, 'down'); this.up = new Prog(gl, FSQ, SH.FS_UP, 'up');
-    this.expo = new Prog(gl, FSQ, SH.FS_EXPO, 'expo'); this.post = new Prog(gl, FSQ, SH.FS_POST, 'post'); this.pencil = new Prog(gl, FSQ, FS_PENCIL, 'pencil');
+    this.expo = new Prog(gl, FSQ, SH.FS_EXPO, 'expo'); this.post = new Prog(gl, FSQ, SH.FS_POST, 'post');
     this.diff = new Prog(gl, FSQ, SH.FS_DIFF, 'diff'); this.easel = new Prog(gl, FSQ, SH.FS_ART, 'art'); this.ground = new Prog(gl, FSQ, FS_GROUND, 'ground');
     this.blit = new Prog(gl, FSQ, 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void main(){ o = texture(uTex,vUv); }', 'blit');
     this.paint = materialPrograms(gl);
@@ -157,7 +156,7 @@ export class Renderer {
   private through(k: number): Prog { return (this.sights[k] ??= new Prog(this.gl, SH.VS_MAIN, SIGHTS[k][0], SIGHTS[k][1])); }
   /** the slow half of start-up. Never blocks for long, so the workers can start and the page stays alive */
   async init(): Promise<void> {
-    this.atlas = paintAtlas(this.gl); this.hand = paintWords(this.gl); this.lap('signs'); const all = [...this.paint, this.main, this.copy, this.ssao, this.shine, this.aoBlur, this.down, this.up, this.expo, this.post, this.pencil, this.diff, this.blit, this.easel, this.ground];
+    this.atlas = paintAtlas(this.gl); this.hand = paintWords(this.gl); this.lap('signs'); const all = [...this.paint, this.main, this.copy, this.ssao, this.shine, this.aoBlur, this.down, this.up, this.expo, this.post, this.diff, this.blit, this.easel, this.ground];
     while (!all.every((p) => p.done())) await new Promise((r) => setTimeout(r, 12)); this.lap('compiled'); this.mats = makeMaterials(this.gl, this.paint); this.paint = []; this.lap('materials');
   }
 
@@ -195,14 +194,14 @@ export class Renderer {
     gl.bindVertexArray(null);
     const lm = makeTex(gl, ATLAS_W, b.atlasH, gl.RGBA16F, gl.LINEAR);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS_W, b.atlasH, gl.RGBA, gl.HALF_FLOAT, b.lm);
-    const s = b.sheet; let raw: WebGLTexture | null = null; if (s.raw.some((v) => v > 0)) { raw = makeTex(gl, s.w, s.h, gl.RGBA8, gl.NEAREST); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(s.raw.buffer, s.raw.byteOffset, s.raw.byteLength)); }
+    const s = b.sheet;
     const mirrors: number[] = [], screens: number[] = [], pages: number[] = [], photos: number[] = [], arts: number[] = [], nest = b.propMeshes.findIndex((m) => b.sheet.props[m.prop].type === 'scalemodel');
     for (const m of b.propMeshes) if (m.wCount) this.through(sight(s, m));
     b.propMeshes.forEach((m, i) => { const t = b.sheet.props[m.prop].type; if (t.startsWith('photo')) photos.push(i); if (t === 'mural' || b.sheet.props[m.prop].p.art) arts.push(i); if (t.startsWith('mirror')) mirrors.push(i); else if (t.startsWith('crt') || t === 'photolive' || (t === 'filmscreen' && b.sheet.props[m.prop].p.live)) screens.push(i); else if (t === 'autocue' || (t === 'monitor' && b.sheet.props[m.prop].p.k === 3)) pages.push(i); });
     const bytes = b.vb.byteLength + b.ib.byteLength + b.lm.byteLength;
     // the GPU owns the bulk data now
     b.vb = new ArrayBuffer(0); b.ib = new Uint32Array(0); b.lm = new Uint16Array(0);
-    return { b, vao, vbo, ibo, lm, h: b.atlasH, raw, mirrors, screens, pages, photos, nest, arts, bytes };
+    return { b, vao, vbo, ibo, lm, h: b.atlasH, mirrors, screens, pages, photos, nest, arts, bytes };
   }
   /** what is written on the screens from now on */
   private words: WebGLTexture | null = null; /** what is written on drawings */ private hand: WebGLTexture | null = null;
@@ -212,7 +211,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.photos); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, (at % 4) * w, ((at / 4) | 0) * h, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); this.wall = [first, last];
   }
   type(c: HTMLCanvasElement): void { const gl = this.gl; if (!this.words) this.words = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.words); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
-  free(g: GpuSheet): void { const gl = this.gl; gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo); gl.deleteTexture(g.lm); if (g.raw) gl.deleteTexture(g.raw); }
+  free(g: GpuSheet): void { const gl = this.gl; gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo); gl.deleteTexture(g.lm); }
 
   /** how far round the door is that goes round, from where its wings were built (radians). There is only one. And what is behind its panes: the light in front of them (3) and behind them (3), then uWho and uLeft, see pane.ts */ spin = 0; behind: number[] = new Array(14).fill(0);
   /**
@@ -531,23 +530,10 @@ export class Renderer {
     for (let i = L - 2; i >= 0; i--) { pass(this.bloomUp[i]); this.up.use().tex('uTex', 0, acc.tex).tex('uBase', 1, this.bloom[i].tex).f2('uPx', 1 / acc.w, 1 / acc.h).f('uMix', 0.62); tri(); acc = this.bloomUp[i]; }
     const e0 = this.exp[this.expI], e1 = this.exp[1 - this.expI];
     pass(e1); this.expo.use().tex('uTex', 0, this.bloom[Math.min(3, L - 1)].tex).tex('uPrev', 1, e0.tex).f('uK', this.firstExpo ? 1 : 1 - Math.exp(-o.dt * 1.4)); tri(); this.expI = 1 - this.expI; this.firstExpo = false;
-    const drawn = this.bare(o.g, o.vis), W = this.canvas.width, H = this.canvas.height; if (drawn) { const p = this.sheet(W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb); gl.viewport(0, 0, W, H); } else pass(null, W, H);
-    this.post.use().tex('uTex', 0, this.hdr.tex).tex('uBloom', 1, acc.tex).tex('uAO', 2, this.ao1.tex).tex('uExpo', 3, e1.tex).tex('uShine', 4, this.glint.tex).f('uTime', o.time).f('uGrain', o.grain).f('uVig', 0.42).f('uCA', 0.0035 + 0.006 * o.cam).f('uDist', 0.035 + 0.05 * o.cam).f('uAOk', 0.85 * (o.fresh ?? 1)).f('uShineK', o.fresh ?? 1).f('uFlip', !drawn && o.flip ? 1 : 0).f('uBloomK', 0.075).f('uBright', o.bright).f('uCam', o.cam).f('uFade', o.fade).f4('uHole', ...((o.hole ?? [0, 0, 0, 1]).slice(0, 4) as [number, number, number, number])).f('uShut', 1 - (o.hole?.[4] ?? 1)).f2('uRes', this.canvas.width, this.canvas.height);
+    pass(null, this.canvas.width, this.canvas.height);
+    this.post.use().tex('uTex', 0, this.hdr.tex).tex('uBloom', 1, acc.tex).tex('uAO', 2, this.ao1.tex).tex('uExpo', 3, e1.tex).tex('uShine', 4, this.glint.tex).f('uTime', o.time).f('uGrain', o.grain).f('uVig', 0.42).f('uCA', 0.0035 + 0.006 * o.cam).f('uDist', 0.035 + 0.05 * o.cam).f('uAOk', 0.85 * (o.fresh ?? 1)).f('uShineK', o.fresh ?? 1).f('uFlip', o.flip ? 1 : 0).f('uBloomK', 0.075).f('uBright', o.bright).f('uCam', o.cam).f('uFade', o.fade).f4('uHole', ...((o.hole ?? [0, 0, 0, 1]).slice(0, 4) as [number, number, number, number])).f('uShut', 1 - (o.hole?.[4] ?? 1)).f2('uRes', this.canvas.width, this.canvas.height);
     tri();
-    if (drawn) {
-      const p = this.page!, F = o.free, near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL; gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.generateMipmap(gl.TEXTURE_2D); pass(null, W, H);
-      this.pencil.use().tex('uTex', 0, p.tex).tex('uDepth', 1, this.hdr.depth!).tex('uRaw', 2, o.g.raw!).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D).m4('uV', this.V).f4('uProj', o.tanV * asp, o.tanV, this.P[10], this.P[14]).f4('uFree', [1, 0, -1, 0][F.k], [0, 1, 0, -1][F.k], near(F.tx), near(F.tz)).f('uFreeY', near((F.ty ?? 0) / CELL / 100)).f3('uEye', q.x, q.y, q.z).f('uTime', o.time).f('uDist', 0.035 + 0.05 * o.cam).f('uFade', o.fade).f('uFar', o.g.b.sheet.far).f('uPond', o.waterY ?? -999).f('uFlip', o.flip ? 1 : 0).f2('uRes', W, H); tri();
-    }
     gl.bindVertexArray(null);
-  }
-
-  /** is there anything in view that is only a drawing? */
-  private bare(g: GpuSheet, vis: VisibleSet | null): boolean { if (!g.raw) return false; if (!vis) return true; const r = g.b.sheet.raw; for (let i = 0; i < vis.n; i++) if (r[vis.list[i]]) return true; return false; }
-  /** what is drawn over: the finished picture, and smaller and smaller ones of it */
-  private sheet(w: number, h: number): NonNullable<Renderer['page']> {
-    const gl = this.gl; if (this.page && this.page.w === w && this.page.h === h) return this.page; if (this.page) { gl.deleteFramebuffer(this.page.fb); gl.deleteTexture(this.page.tex); }
-    const tex = gl.createTexture()!, fb = gl.createFramebuffer()!; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 6, gl.RGBA8, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return (this.page = { fb, tex, w, h });
   }
 
   /**

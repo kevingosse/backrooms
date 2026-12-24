@@ -40,8 +40,10 @@ async function boot(): Promise<void> {
 
   const board = new Seams(document.getElementById('seams') as HTMLCanvasElement, G); ui.title(ctl.touch, away);
 
+  /** no sound card is no reason not to walk around */
+  function listen(anew = false): void { try { if (anew) { snd?.close(); snd = null; } if (!snd) { snd = new Sound(G); snd.volume = cfg.sound; G.P.onStep = (v) => snd?.step(v); G.P.onLand = (v) => { if (v > 1) snd?.step(Math.min(1.6, v * 0.5)); }; } snd.play(true); } catch { snd = null; } }
   function enter(): void {
-    try { if (!snd) { snd = new Sound(G); snd.volume = cfg.sound; G.P.onStep = (v) => snd!.step(v); G.P.onLand = (v) => { if (v > 1) snd!.step(Math.min(1.6, v * 0.5)); }; } snd.play(true); } catch { snd = null; } // no sound card is no reason not to walk around
+    listen();
     if (mode === 'title' || mode === 'opening') { mode = 'opening'; if (first.g && G.R.whole()) ui.hide(); else ui.busy(); ctl.start(); return; } if (mode === 'pause') { mode = 'play'; const sec = (performance.now() - stopped) / 1000; G.scribe.paused(sec); D.wake(sec); ui.hide(); ctl.start(); }
   }
   /** for the next time */
@@ -50,7 +52,7 @@ async function boot(): Promise<void> {
   function sides(): void { document.documentElement.classList.toggle('over', G.flip); document.title = G.flip ? [...name].reverse().join('') : name; }
   /** somebody has taken a picture of them */
   function portrait(): { canvas: HTMLCanvasElement; attempt: number } | null { if ((++pauses < 2 && G.time < 200) || cfg.cursor < 0.12) return null; const c = me ?? (me = document.createElement('canvas')); c.width = 320; c.height = 200; return G.portrait(() => crop(c)) ? { canvas: c, attempt: G.moves + 1 } : null; }
-  function again(): void { mode = 'opening'; inside = false; over = false; ui.hide(); ui.curtain(true); G.fade = 0; G.demo = true; seed = (Math.random() * 1e6) | 0; shots = []; G.W.clear(); begin(G); ctl.start(); }
+  function again(): void { mode = 'opening'; inside = false; over = false; ui.hide(); ui.curtain(true); G.fade = 0; G.demo = true; seed = (Math.random() * 1e6) | 0; shots = []; G.W.clear(); begin(G); listen(true); ctl.start(); }
   function stop(): void { if (mode !== 'play') return; mode = 'pause'; stopped = performance.now(); note(); ctl.stop(); snd?.play(false); ui.pause({ shots, seed, returns: D.pulls, minutes: G.time / 60, seams: board.on, touch: ctl.touch, me: portrait() }); D.rest(); }
   /** straight to the list, and straight back */
   function look(): void { stop(); if (mode === 'pause') ui.list(enter); }
