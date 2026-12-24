@@ -90,7 +90,7 @@ export interface Piece { g: GpuSheet; m: M4; eye: V3; k: number; free: Iso; /** 
 
 export class Renderer {
   gl: GL; mats!: MatTextures; matTex: WebGLTexture; atlas!: WebGLTexture; private paint: Prog[];
-  private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
+  /** for almost every place. */ private plain: Prog; /** the same for places by the sea, made when the first one of them is there */ private sea: Prog | null = null; /** the one of the two for the place that is being drawn */ private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
   private empty: WebGLVertexArrayObject; private black: WebGLTexture; /** footprints: made when there are any for the first time */ private sole: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array | null } | null = null;
   old: RT; private copyVao: WebGLVertexArrayObject; private copyBuf: WebGLBuffer;
   private ms: { fb: WebGLFramebuffer; c: WebGLRenderbuffer; n: WebGLRenderbuffer; d: WebGLRenderbuffer } | null = null;
@@ -109,7 +109,7 @@ export class Renderer {
     this.gl = gl; this.lap('gl');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This needs EXT_color_buffer_float.');
     gl.getExtension('OES_texture_float_linear');
-    this.main = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare');
+    this.main = this.plain = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare');
     this.copy = new Prog(gl, SH.VS_COPY, SH.FS_COPY, 'copy');
     this.ssao = new Prog(gl, FSQ, SH.FS_SSAO, 'ssao'); this.shine = new Prog(gl, FSQ, SH.FS_SHINE, 'shine'); this.aoBlur = new Prog(gl, FSQ, SH.FS_AOBLUR, 'aoblur');
     this.down = new Prog(gl, FSQ, SH.FS_DOWN, 'down'); this.up = new Prog(gl, FSQ, SH.FS_UP, 'up');
@@ -144,6 +144,9 @@ export class Renderer {
   /** is there nothing any more that cannot be drawn yet? */
   /** rings on the water, see game/wake.ts: x, z, how old, how high */ rings: number[] = [];
   private all = false; private lazy = false; whole(): boolean { if (!this.all && this.rare.done()) { this.all = true; this.lap('all of it'); } return this.all; }
+  private by(g: GpuSheet): Prog { return (this.main = g.b.sheet.tags.sea ? this.sea! : this.plain); }
+  /** is everything there that is needed to draw this place? If not, it is being made */
+  can(b: Built): boolean { return !b.sheet.tags.sea || (this.sea ??= new Prog(this.gl, SH.VS_MAIN, SH.FS_SEA, 'sea')).done(); }
   /** the slow half of start-up. Never blocks for long, so the workers can start and the page stays alive */
   async init(): Promise<void> {
     this.atlas = paintAtlas(this.gl); this.hand = paintWords(this.gl); this.lap('signs'); const all = [...this.paint, this.main, this.copy, this.ssao, this.shine, this.aoBlur, this.down, this.up, this.expo, this.post, this.pencil, this.diff, this.blit, this.easel, this.ground];
@@ -289,12 +292,12 @@ export class Renderer {
       .f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]).f2('uRes', o.w, o.h).f('uReflY', o.reflY ?? 0).f('uReflOn', o.reflY != null ? 1 : 0).f('uReflK', o.reflK ?? 1).f('uZoom', Math.hypot(vp[1], vp[5], vp[9]) / 2).f('uGain', o.gain ?? 1).f2('uDye', o.dye?.[0] ?? 0, o.dye?.[1] ?? 0).f4('uSuds', this.suds[0], this.suds[1], this.suds[2], this.suds[3])
       .f4('uWater', o.waterY ?? 0, Math.min(12, this.rings.length >> 2), 0, o.waterY != null ? 1 : 0).f('uTide', +(g.b.sheet.tags.tide ?? -99)).f4('uShore', ...surf(o.time)).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip ? 1 : 0).f4('uClip', ...((o.clip ?? [0, 0, 0, 1]) as [number, number, number, number]));
     rays(p); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
-    const p = tell(this.main); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
+    const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
     const prints: [number, number, PropMesh[]][] = [], rest: [number, number, PropMesh[]][] = [], views: [number, number, PropMesh[]][][] = [[], []], late = (x: number, z: number, l: PropMesh[]): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); for (const k of [0, 1]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w]); } if (a.length && able) rest.push([x, z, a]); if (c.length) prints.push([x, z, c]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
-    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } for (const k of [0, 1]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k ? this.tub : this.yard; for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l] of views[k]) { r.f2('uShift', x, z); for (const m of l) more(m.wStart, m.wCount); done(); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.main); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
+    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } for (const k of [0, 1]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k ? this.tub : this.yard; for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l] of views[k]) { r.f2('uShift', x, z); for (const m of l) more(m.wStart, m.wCount); done(); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
     if (t) { // the same block again and again, as far as one can see
       const px = eye.x / CELL, pz = eye.z / CELL;
       for (const [i, j, cells] of this.blocks(s, vis)) {
@@ -408,7 +411,7 @@ export class Renderer {
     const fine = o.hands.length || o.prints.length ? 500 : 230, w = Math.min(1100, Math.round(o.w * fine)), h = Math.round((w * o.h) / o.w); let k = this.frost; if (!k || k.out.w !== w || k.out.h !== h) { if (k) freeRT(gl, k.out); k = this.frost = { room: k?.room ?? this.makeRefl(256, 256), who: k?.who ?? this.makeRefl(320, 320), out: makeRT(gl, w, h, gl.RGBA16F, gl.LINEAR) }; }
     this.glazed = null; const eye = { ...q, yaw: o.yaw + Math.PI, pitch: 0, roll: 0 }, go = (rt: RT, draw: () => void): void => { gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fb); gl.viewport(0, 0, rt.w, rt.h); draw(); };
     go(k.room, () => { this.clear(com.fog); this.scene(o.g, vp(D + 0.21), eye, free, o.vis, { ...com, w: 256, h: 256 }); });
-    if (o.folk.length) go(k.who, () => { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.main.use().m4('uVP', vp(D + 0.1)); this.people(o.g, o.folk, 2); }); else go(k.who, () => { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
+    if (o.folk.length) go(k.who, () => { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.by(o.g).use().m4('uVP', vp(D + 0.1)); this.people(o.g, o.folk, 2); }); else go(k.who, () => { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
     for (const rt of [k.room, k.who]) { gl.bindTexture(gl.TEXTURE_2D, rt.tex); gl.generateMipmap(gl.TEXTURE_2D); }
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.bindFramebuffer(gl.FRAMEBUFFER, k.out.fb); gl.viewport(0, 0, w, h); const p = this.ground.use(), L = o.light;
     p.tex('uRoom', 0, k.room.tex).tex('uWho', 1, k.who.tex).f4('uPane', o.w, o.h, HALO, D).f2('uDeep', o.away[0], o.away[1]).f3('uLight', L[0] ?? 0, L[1] ?? 0, L[2] ?? 0).f3('uPalm', o.palm[0] ?? 0, o.palm[1] ?? 0, o.palm[2] ?? 0).f3('uSkin', 0.55, 0.335, 0.187).f3('uCloth', 0.024, 0.027, 0.041);
@@ -425,7 +428,7 @@ export class Renderer {
       const fb = gl.createFramebuffer()!, dp = makeTex(gl, W, 2 * H, gl.DEPTH_COMPONENT24, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dp, 0); this.shades = { fb, tex };
     }
     const P = m4(); P.fill(0); P[0] = 2 / (r - l); P[5] = 2 / (t - b); P[8] = (r + l) / (r - l); P[9] = (t + b) / (t - b); P[10] = (f + n) / (n - f); P[11] = -1; P[14] = (2 * f * n) / (n - f);
-    this.main.use().tex('uAlb', 2, this.mats.albedo, gl.TEXTURE_2D_ARRAY).tex('uNrm', 3, this.mats.normal, gl.TEXTURE_2D_ARRAY).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D).tex('uArt', 15, this.black).m4('uVP', m4mul(m4(), P, m4view(m4(), o.lens[0], o.lens[1], o.lens[2], o.yaw + Math.PI, 0, 0))).f('uClipOn', 0).f('uSeenOn', 0); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shades.fb); gl.viewport(0, 0, W, 2 * H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); // light has to get through both sides of somebody
+    (this.main = this.plain).use().tex('uAlb', 2, this.mats.albedo, gl.TEXTURE_2D_ARRAY).tex('uNrm', 3, this.mats.normal, gl.TEXTURE_2D_ARRAY).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D).tex('uArt', 15, this.black).m4('uVP', m4mul(m4(), P, m4view(m4(), o.lens[0], o.lens[1], o.lens[2], o.yaw + Math.PI, 0, 0))).f('uClipOn', 0).f('uSeenOn', 0); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shades.fb); gl.viewport(0, 0, W, 2 * H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); // light has to get through both sides of somebody
     o.folk.forEach((q, i) => { if (!q) return; gl.viewport(0, i * H, W, H); this.people(g, [{ ...q, on: 2, veil: 1 }], 2); }); gl.enable(gl.CULL_FACE); gl.bindTexture(gl.TEXTURE_2D, this.shades.tex); gl.generateMipmap(gl.TEXTURE_2D);
     this.thrown = { g, a: [o.at[0], o.at[2], o.w / 2 + 0.3, 1], b: [o.soft[0], o.soft[1], o.k[0], o.k[1]] };
   }
@@ -497,7 +500,7 @@ export class Renderer {
       if (!this.under) this.under = makeRT(gl, w, h, gl.RGBA16F, gl.LINEAR);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.hdr.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.under.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr.fb);
-      const p = this.main.use(); p.tex('uScreen', 7, this.under.tex).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(o.g.vao); gl.disable(gl.CULL_FACE);
+      const p = this.by(o.g).use(); p.tex('uScreen', 7, this.under.tex).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(o.g.vao); gl.disable(gl.CULL_FACE);
       this.pond(o.g, o.vis);
     }
 
@@ -548,7 +551,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.snapRT.fb); gl.viewport(0, 0, W, H); this.clear(com.fog);
     this.scene(q.g, VP, p, q.free, null, { ...com, reflY: ry, oldMix: q.oldMix, w: W, h: H, move: q.move });
     if (ry != null && com.waterY != null) { // the water sheet itself, over black: what it reflects is what matters here
-      const m = this.main.use(); m.tex('uScreen', 7, this.black).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(q.g.vao); gl.disable(gl.CULL_FACE); this.pond(q.g, null); gl.enable(gl.CULL_FACE);
+      const m = this.by(q.g).use(); m.tex('uScreen', 7, this.black).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(q.g.vao); gl.disable(gl.CULL_FACE); this.pond(q.g, null); gl.enable(gl.CULL_FACE);
     }
     const a = new Float32Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, a); gl.bindVertexArray(null); this.refl = keep; return a;
   }

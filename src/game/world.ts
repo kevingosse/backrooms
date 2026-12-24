@@ -84,7 +84,7 @@ export class World {
   }
   /** built sheets wait here so that at most one upload happens per frame */
   private ready: { p: Place; b: Built }[] = [];
-  tick(): void { if (!this.R) return; const q = this.ready.shift(); if (!q || !this.places.has(q.p.id)) return; q.p.s = q.b.sheet; q.p.g = this.R.upload(q.b); shut(q.p.s, true); this.onReady(q.p); }
+  tick(): void { if (!this.R) return; const i = this.ready.findIndex((q) => !this.places.has(q.p.id) || this.R.can(q.b)); if (i < 0) return; const [q] = this.ready.splice(i, 1); if (!this.places.has(q.p.id)) return; q.p.s = q.b.sheet; q.p.g = this.R.upload(q.b); shut(q.p.s, true); this.onReady(q.p); }
   get pending(): number { return this.jobs.length + this.busy.size + this.ready.length; }
 
   /** make sure something exists behind every hinge of p */
