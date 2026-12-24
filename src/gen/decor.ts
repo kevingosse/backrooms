@@ -66,7 +66,7 @@ export class Deco {
 
   /** put something on / against the wall of a run. t shifts along the wall, y is above the floor */
   on(q: Run, type: string, p: PropParams = {}, y = 0, t = 0, o: { seed?: number; ident?: boolean; out?: number; yaw?: number } = {}): PropInst {
-    const a = (q.yaw * Math.PI) / 180, c = q.cells[0], w = against(type, p, o.out); if (y < 0.5 && LOW.has(type)) for (const m of q.cells) if (!this.taken[m]) this.taken[m] = 1; // local +x at this yaw
+    const a = (q.yaw * Math.PI) / 180, c = q.cells[0], w = against(type, p, o.out); if (w.p.qd && !o.yaw) w.p = { ...w.p, qw: Math.round((w.out + 0.07) * 100) / 100 }; if (y < 0.5 && LOW.has(type)) for (const m of q.cells) if (!this.taken[m]) this.taken[m] = 1; // local +x at this yaw
     return addProp(this.g.s, type, q.x + Math.cos(a) * t - DX[q.d] * w.out, this.fy(c) + y, q.z + Math.sin(a) * t - DZ[q.d] * w.out, q.yaw + (o.yaw ?? 0), w.p, { seed: o.seed ?? this.r.int(1 << 20), ident: o.ident });
   }
   /** something free-standing at a cell (or between cells when half = 1) */

@@ -31,7 +31,7 @@ const vnoise = (seed: number) => { const g = (x: number, y: number, z: number) =
 /**
  * Drafts. Any object can be handed through these, and most of the wrongness in the world comes from here:
  *  qn lumps (m)   qx stretch along x   qz stretch along z   qy stretch in height   qm sag 0..1   qt twist deg/m
- *  qk made of material id   qg unfinished: bare clay   qd fused with a second attempt, offset (m)
+ *  qk made of material id   qg unfinished: bare clay   qd fused with a second attempt, offset (m)   qw how far behind it there is a wall (m)
  *  qu 1 = upside down   ql lean in degrees
  */
 export function buildProp(b: MB, type: string, p: PropParams, seed: number): void {
@@ -39,7 +39,11 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   const qd = num(p, 'qd', 0), ql = num(p, 'ql', 0), qu = num(p, 'qu', 0);
   b.lo = num(p, 'lo', 0); b.fresco = !!p.art; const dark = b.occ.length; if (ql || qu) b.push(0, 0, 0, 0, 0, qu ? 180 : ql);
   def(b, p, new RNG(seed));
-  if (qd) { b.push(qd, 0.004, qd * 0.35, num(p, 'qdy', 38)); def(b, p, new RNG(seed + 1)); b.pop(); }
+  if (qd) {
+    const v0 = b.verts, o0 = b.occ.length, c0 = b.col.length, l0 = b.lights.length, w = num(p, 'qw', 0); b.push(qd, 0.004, qd * 0.35, num(p, 'qdy', 38)); def(b, p, new RNG(seed + 1)); b.pop();
+    // whatever stands against a wall stays on this side of it: the people next door would see it come out of theirs
+    if (w) { let far = -1e9; for (let i = v0; i < b.verts; i++) far = Math.max(far, b.p[i * 3 + 2]); const d = far - w; if (d > 0) { for (let i = v0; i < b.verts; i++) b.p[i * 3 + 2] -= d; for (const o of [...b.occ.slice(o0), ...b.col.slice(c0), ...b.lights.slice(l0)]) o.z -= d; } }
+  }
   if (ql || qu) b.pop(); if (b.fresco) { b.occ.length = dark; b.fresco = false; } // the shadow would be in the picture
   const n = b.verts, P = b.p, N = b.n, sx = num(p, 'qx', 1), sy = num(p, 'qy', 1), sz = num(p, 'qz', 1), lump = num(p, 'qn', 0), melt = num(p, 'qm', 0), tw = num(p, 'qt', 0), skin = num(p, 'qk', 0), clay = num(p, 'qg', 0);
   if (sx !== 1 || sy !== 1 || sz !== 1) {
