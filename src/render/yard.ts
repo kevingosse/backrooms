@@ -13,14 +13,11 @@ const v3 = (a: number[], k = 1): string => `vec3(${a.map((v) => (v * k).toFixed(
 /** where the small windows begin, from the middle of the wall, and how far it is from one to the next there and on the walls to the sides */
 const ROW = YARD.w + 0.42, STEP = 2.62, SIDE = 2.64;
 
-export const FS_YARD = `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
+/** what all windows need: somebody out there, and boxes */
+const HEAD = `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
 in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2DArray uAlb; uniform sampler3D uNoise; uniform vec3 uEye; uniform vec4 uFog; uniform float uTime, uGain, uClipOn;
-/* see game/yard.ts. 0: who is over there (0 nobody, 1 in the room opposite, 2 in all of them), how many floors have gone dark, from far away to here, how many of the small windows have, and whether somebody sits in the chair behind them.
-   1: the one who does what they do: to the right, from the glass, sine and cosine of which way. 2: how far they have walked, how long their steps are, whether they are there. 3 and 4: the same for the one behind that one.
-   5: where the chair is. 6: which one of the small windows somebody stands at: column, floor, whether there is anybody, and whether the light is on */
-uniform vec4 uYard[7];
 float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v>>16u; v.x += v.y*1664525u; return float((v.x>>8u)&65535u)/65535.; }
 vec3 enc(vec3 c){ c = max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
 float smin(float a, float b, float k){ float h = clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
@@ -45,8 +42,13 @@ float meet(vec3 q, vec3 e, vec4 at, vec3 w, out vec3 n, out float y){
   vec3 p = p0+d0*t; vec2 h = vec2(.012,-.012); n = normalize(h.xyy*person(p+h.xyy,w)+h.yyx*person(p+h.yyx,w)+h.yxy*person(p+h.yxy,w)+h.xxx*person(p+h.xxx,w)); y = p.y+.36*w.z; y += (p.z<-.02&&y>1.5)||y>1.70?10.:abs(p.x)>.19&&(y<.90&&w.z<.5||w.z>.5&&p.z>.20)?20.:0.; n = n*R; return t; }
 /* a box in the way. m: its middle, h: half of it */
 void crate(vec3 q, vec3 e, vec3 m, vec3 h, inout float best, inout vec3 n){ vec3 k = 1./e, a = (m-q)*k, b = abs(k)*h, lo = a-b, hi = a+b; float t = max(lo.x,max(lo.y,lo.z)), u = min(hi.x,min(hi.y,hi.z)); if(t>u||t<0.||t>=best) return; best = t; n = -sign(e)*step(vec3(t),lo); }
-vec3 cloth(vec2 p, float layer, float w){ w /= 1.2; return textureGrad(uAlb,vec3(p/1.2,layer),vec2(w,0.),vec2(0.,w)).rgb; }
+vec3 cloth(vec2 p, float layer, float w){ w /= 1.2; return textureGrad(uAlb,vec3(p/1.2,layer),vec2(w,0.),vec2(0.,w)).rgb; }`;
 
+export const FS_YARD = `${HEAD}
+/* see game/yard.ts. 0: who is over there (0 nobody, 1 in the room opposite, 2 in all of them), how many floors have gone dark, from far away to here, how many of the small windows have, and whether somebody sits in the chair behind them.
+   1: the one who does what they do: to the right, from the glass, sine and cosine of which way. 2: how far they have walked, how long their steps are, whether they are there. 3 and 4: the same for the one behind that one.
+   5: where the chair is. 6: which one of the small windows somebody stands at: column, floor, whether there is anybody, and whether the light is on */
+uniform vec4 uYard[7];
 /* The room with the chair in it, from its window. q: where the ray goes in (to the right for whoever looks out, up), e: which way it goes on, z into the room. who: 1 they are in there as well, 2 only somebody who sits in the chair, w: size of a spot */
 vec3 room(vec3 q, vec3 e, int who, float w){
   const vec3 R = vec3(${f(YARD.w)},${f(YARD.h)},${f(YARD.l)}), LP = vec3(${f(YARD.lamp[0])},1.45,${f(YARD.lamp[1])}), WARM = vec3(1.,.68,.38), DIM = vec3(.105,.036,.016);
@@ -119,3 +121,48 @@ void main(){
   /* what the glass shows of the room in front of it */
   float fres = mix(.065,.19,gone*gone)+.55*pow(1.-clamp(e.z,0.,1.),5.); if(own>.5) cl = cl*(1.-fres)+room(vec3(vUV,.02),e,uYard[0].w>.5?2:0,dist*pa*2.)*fres; else cl = cl*(1.-fres)+irr*fres*.35;
   cl += irr*.0022*(1.-.6*gone); float fog = 1.-exp(-dist*uFog.a); cl = mix(cl,uFog.rgb,fog); o0 = vec4(enc(cl*uGain),1.); }`;
+
+/** The windows of a room that is being washed (game/laundry.ts): behind them is the drum it is in, as far as it has turned, with the water in it. Now and then one of them comes past the door.
+ * Behind that is the room the machine is in, which is this one, and somebody stands in it. All of it in metres, as the machine has them, in which the room is as large as a loaf */
+export const FS_TUB = `${HEAD}
+/* 0 to 2: where a point of this room is in the drum. Its axis is z, the door is at -z, and up is up. 3: how far it has turned, how high the water is, how it leans, how thick the foam is.
+   4: whoever stands in front of the machine: where, as seen from the machine, and which way they look. 5: how far they have walked, how long their steps are, and how far what is on the glass has slid */
+uniform vec4 uTub[6];
+vec2 froth(vec2 p, float t){ ivec2 c = ivec2(floor(p)); vec2 f = fract(p), o = vec2(9.,0.); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 g = (c+ivec2(i,j))*3; float s = hash(g+1), l = length(vec2(float(i),float(j))+vec2(hash(g),hash(g+2))*.8+.1+.07*sin(t+s*20.)-f)/(.30+.42*s); if(l<o.x) o = vec2(l,s); } return o; }
+float bubbles(vec2 p, float w){ vec2 a = froth(p*62.,uTime*.9), b = froth(p*150.+3.,uTime*1.3); return mix(.62,smoothstep(.45,1.,a.x)*(1.-smoothstep(1.,1.25,a.x))*.6+smoothstep(.5,1.,b.x)*.35+.12,clamp(.0045/max(w,1e-5),0.,1.)); }
+/* three ribs that carry up what is in there */
+float rib(vec3 p){ float d = abs(fract((3.14159265+uTub[3].x-atan(p.y,p.x))/6.2831853*3.+.5)-.5)/3.*3.14159265; return d<.085?.085*(.5+.5*cos(d/.085*3.14159265))*clamp((.47-abs(p.z))*9.6,0.,1.):0.; }
+/* how far it is to the steel, and which part of it that is: 0 the side, 1 the back, 2 the front, 3 the door */
+float steel(vec3 p, vec3 e, out int what, out vec3 n){
+  float a = dot(e.xy,e.xy)+1e-9, b = dot(p.xy,e.xy), c = dot(p.xy,p.xy), k = b*b-a*(c-.1714), t0 = k>0.?max((-b+sqrt(k))/a,0.):0., t1 = max((-b+sqrt(max(b*b-a*(c-.25),0.)))/a,t0), end = max(((e.z>0.?.47:-.47)-p.z)/e.z,0.), t = t0, h = (min(t1,end)-t0)/14.; bool hit = false;
+  if(h>0.){ for(int i=0;i<14;i++){ vec3 q = p+e*(t+h); if(length(q.xy)>.5-rib(q)){ hit = true; break; } t += h; } if(hit) for(int i=0;i<6;i++){ h *= .5; vec3 q = p+e*(t+h); if(length(q.xy)<.5-rib(q)) t += h; } }
+  what = 0; if(!hit&&end<=t1){ vec3 q = p+e*end; what = e.z>0.?1:length(q.xy)<.41?3:2; n = vec3(0.,0.,-sign(e.z)); return end; } if(!hit) t = t1;
+  vec3 q = p+e*t; vec2 r = normalize(q.xy), u = vec2(-r.y,r.x); float g = (rib(q+vec3(u*.004,0.))-rib(q-vec3(u*.004,0.)))/.008; n = vec3(-normalize(r+u*g),0.); return t; }
+/* the room the machine is in. Its front looks to -z, and that is where the light comes from */
+vec3 hall(vec3 q, vec3 e, float w){
+  const vec3 lo = vec3(-7.2,0.,-8.4), hi = vec3(7.2,3.,0.); vec3 s = (mix(lo,hi,step(vec3(0.),e))-q)/e, n, al, em = vec3(0.); float t = min(s.x,min(s.y,s.z)); vec3 p = q+e*t;
+  if(t==s.y){ n = vec3(0.,-sign(e.y),0.); al = e.y>0.?${v3(matAvg(M.ceilW))}:${v3(matAvg(M.washFloor))}; if(e.y>0.) em = vec3(7.,6.9,6.4)*rect(mod(p.xz,3.6)-1.8,vec2(0.),vec2(.6,.3),vec2(w)); }
+  else { n = t==s.x?vec3(-sign(e.x),0.,0.):vec3(0.,0.,-sign(e.z)); al = p.y>1.25?vec3(.64,.62,.49):vec3(.055,.135,.135); if(t==s.z&&e.z<0.){ al = mix(al,vec3(.72),rect(p.xy,vec2(2.4,1.12),vec2(1.12,1.13),vec2(w))); for(int i=0;i<2;i++){ vec2 c = vec2(-1.2-2.4*float(i),1.745); al = mix(mix(al,vec3(.60),rect(p.xy,c,vec2(1.03,.70),vec2(w))),vec3(.33,.37,.38),rect(p.xy,c,vec2(.95,.625),vec2(w))); } } al *= 1.-.8*step(p.y,.12); }
+  float best = t; vec3 m; crate(q,e,vec3(0.,.88,-3.96),vec3(1.2,.025,.45),best,m); if(best<t){ t = best; n = m; al = vec3(.62,.60,.53); em = vec3(0.); } crate(q,e,vec3(-1.05,.42,-3.96),vec3(.04,.43,.4),best,m); crate(q,e,vec3(1.05,.42,-3.96),vec3(.04,.43,.4),best,m); if(best<t){ t = best; n = m; al = vec3(.30); em = vec3(0.); }
+  crate(q,e,vec3(-1.6,.43,-8.1),vec3(1.1,.03,.24),best,m); if(best<t){ t = best; n = m; al = vec3(.55,.15,.05); em = vec3(0.); } crate(q,e,vec3(-5.3,.95,-8.),vec3(.48,.95,.4),best,m); if(best<t){ t = best; n = m; p = q+e*t; al = vec3(.35,.05,.05); em = n.z>.5?vec3(1.3,1.35,1.5)*rect(p.xy,vec2(-5.2,1.1),vec2(.3,.6),vec2(w)):vec3(0.); }
+  vec3 E = vec3(.95,.94,.88)*(.62+.42*n.y+.1*abs(n.x)); vec3 nn; float y, u = meet(q,e,uTub[4],vec3(uTub[5].xy,0.),nn,y); if(u<t){ t = u; em = vec3(0.); al = y>19.?vec3(.40,.25,.17):y>9.?vec3(.022,.015,.011):y>1.50?vec3(.40,.25,.17):vec3(.026,.030,.044); E = vec3(.95,.94,.88)*(.50+.55*nn.y); }
+  return al*max(E,0.05)+em; }
+vec3 within(vec3 a){ return vec3(dot(uTub[0].xyz,a),dot(uTub[1].xyz,a),dot(uTub[2].xyz,a)); }
+vec3 tub(){
+  vec3 d = normalize(vP-uEye), e = within(d), f = within(-normalize(vN)), p0 = within(vP)+vec3(uTub[0].w,uTub[1].w,uTub[2].w), n; float k = length(e), pa = max(length(dFdx(d)),length(dFdy(d))), dist = length(uEye-vP)*k; if(k<1e-5) return vec3(.01); e /= k; f /= k;
+  int what; float t = steel(p0,e,what,n), w = (dist+t)*pa; vec3 p = p0+e*t, col, l = vec3(0.,0.,-.52)-p, C = p0-f*.21-p; float d2 = dot(l,l); l /= sqrt(d2);
+  /* light comes in through the door, unless this room is in its way, and a little of it out of this window */
+  float b = dot(C,l), sh = b>0.?mix(.30,1.,smoothstep(.12,.36,length(C-l*b))):1.; vec3 own = vL.rgb*.0045*max(-dot(n,e),0.)*max(dot(e,f),0.)/(t*t+.0035), E = vec3(.95,.96,.90)*(.020+sh*.34*max(dot(n,l)+.06,0.)*max(-l.z,0.)/(d2+.16))+own;
+  if(what==3) col = hall(p+vec3(0.,1.16,-.65),e,w)*.92; else {
+    float g = what==0?(3.14159265+uTub[3].x-atan(p.y,p.x))/6.2831853:length(p.xy)/.5, h = what==0?(p.z+.47)/.94:atan(p.y,p.x)-uTub[3].x, st = textureLod(uNoise,vec3(what==0?vec2(h*9.,g*1.5):vec2(g*9.,h*.4),.31),0.).r, ww = clamp(w/max(-dot(n,e),.12)/.025,0.,2.), kk = 1.-smoothstep(.25,.9,ww);
+    vec2 z = what==0?vec2(g*126.,h*36.):vec2(h/6.2831853*floor(6.+g*110.),g*20.); if(what==0) z.x += .5*mod(floor(z.y),2.); float r = length(fract(z)-.5), o = what==2?0.:1.-smoothstep(.19-ww*.6,.19+ww*.6,r); col = vec3(.56,.58,.59)*(.72+.5*st); vec3 rr = reflect(e,n);
+    float sp = pow(max(dot(rr,l),0.),14.)*.8+pow(max(dot(rr,l),0.),90.)*2.2; col = col*E*(1.-.86*mix(.12,o,kk))+vec3(.95,.97,.94)*sp*sh*(1.-o)*(.35+.9*st)/(1.+3.*d2); col += E*.35*kk*smoothstep(.26,.21,r)*smoothstep(.17,.21,r)*max(0.,(fract(z.y)-.5)*(what==2?0.:3.)); if(what==2) col *= .5; }
+  /* and the water. Some of the time all of the window is in it */
+  float s = p0.y-uTub[3].y-uTub[3].z*p0.x-.0035*sin(p0.x*70.+uTime*5.)-.0022*sin(p0.x*151.-uTime*7.3), q = e.y-uTub[3].z*e.x, tw = abs(q)>1e-4?-s/q:-1.; bool top = tw>0.&&tw<t; vec3 L = vec3(.92,.96,.93)*(.10+.16*smoothstep(.45,-.45,p0.z)), foam = vec3(.90,.92,.91);
+  if(s>0.){ if(top){ vec3 a = p0+e*tw; vec3 u = vec3(0.,0.,-.52)-a; float r2 = dot(u,u); col = foam*vec3(.95,.96,.90)*(.07+.26*max(-u.z,0.)/(sqrt(r2)*(r2+.25))+.25*pow(max(1.-tw*7.,0.),2.))*(.50+.75*bubbles(a.xz,(dist+tw)*pa/max(abs(q),.15))); } }
+  else { float a = top?tw:t; vec3 far = top?foam*L*1.15*(.7+.5*bubbles((p0+e*tw).xz,(dist+tw)*pa/max(abs(q),.15))):col; float m = textureLod(uNoise,vec3(p0.xy*7.+vec2(0.,-uTime*.09),uTime*.05),0.).r; col = mix(vec3(.44,.60,.62)*L*(.40+.95*m)*(1.+1.4*smoothstep(-.14,0.,s)),far,exp(-a*9.)); for(int i=0;i<2;i++){ float h = i==0?260.:430.; vec2 b2 = vec2(p0.x*h+.35*sin(p0.y*90.+uTime*3.),p0.y*h-uTime*(i==0?19.:23.)), z = froth(b2,uTime); float on = step(.86,z.y)*smoothstep(.45,.62,textureLod(uNoise,vec3(p0.x*5.,p0.y*2.-uTime*.12,.2+.3*float(i)),0.).r); col += L*on*(.9*smoothstep(.12,.26,z.x)*(1.-smoothstep(.26,.38,z.x))+.25*(1.-smoothstep(.0,.3,z.x))); } }
+  float up = uTub[3].w*(.012+.075*smoothstep(.36,.66,textureLod(uNoise,vec3(p0.x*2.6,p0.z*2.6,uTime*.02),0.).r)); col = mix(col,foam*L*(.62+.75*bubbles(p0.xy+vec2(p0.z,0.),dist*pa)),smoothstep(up+.004,up-.004,s)*smoothstep(-.012,-.002,s));
+  /* what is left of it on the glass */
+  float id = dot(vP,cross(-normalize(vN),vec3(0.,1.,0.)))-vUV.x; for(int i=0;i<2;i++){ float h = i==0?7.5:15.; vec2 z = (vUV-uTub[5].zw*(i==0?1.:.55))*h+float(i)*5.+floor(id*4.+.5); vec2 c = froth(z,0.); float a = step(i==0?.89:.85,c.y)*smoothstep(1.,.35,c.x+.55*textureLod(uNoise,vec3(z*.7,.6),0.).r-.1)*smoothstep(0.,.006,s); vec2 g = froth(z*(i==0?11.:6.5),uTime*.4); float r = clamp(.05/max(length(uEye-vP)*pa*h*(i==0?11.:6.5),1e-4),0.,1.); col = mix(col,foam*(L*1.1+vL.rgb*.16)*mix(1.,.45+.8*smoothstep(.45,1.,g.x),r),a*(i==0?.66:.5)); }
+  float fr = .05+.55*pow(1.-clamp(dot(e,f),0.,1.),5.); return col*(1.-fr)+vL.rgb*fr*.35+vL.rgb*.0022; }
+void main(){ o1 = vec4(0.); if(uClipOn>.5&&vClip.x<0.) discard; vec3 c = tub(); o0 = vec4(enc(mix(c,uFog.rgb,1.-exp(-length(uEye-vP)*uFog.a))*uGain),1.); }`;

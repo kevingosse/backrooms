@@ -17,7 +17,7 @@ import { paintWords } from './words.ts';
 import * as SH from './shaders.ts';
 import { MatTextures, makeMaterials, materialPrograms } from './texgen.ts';
 import { paintAtlas } from './atlas.ts';
-import { FS_YARD } from './yard.ts';
+import { FS_TUB, FS_YARD } from './yard.ts';
 
 const OLD_H = 2048;
 /** nearer than this (m) nothing is drawn, and nothing ever is. The larger it is, the better far away things can be told apart */
@@ -36,7 +36,9 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 
 /** things that are not where they have been put, by their number: how much further (x, z). null: not there at all */
 /** a lift that is somewhere else */
-const OFF = [-1, 0, -1, 0, 0, 0, 0, 1], DRY = [-1, 0, 0, 0], /** nobody at any of the windows out there, and all is lit that is usually lit */ NOBODY = [...new Array<number>(20).fill(0), ...YARD.chair, 0, 0, 0, 0, 0, 0];
+/** which one of the shaders in yard.ts draws what is behind this window */
+const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].p.st === 5 ? 1 : 0);
+const OFF = [-1, 0, -1, 0, 0, 0, 0, 1], DRY = [-1, 0, 0, 0], /** nobody at any of the windows out there, and all is lit that is usually lit */ NOBODY = [...new Array<number>(20).fill(0), ...YARD.chair, 0, 0, 0, 0, 0, 0], /** no room is being washed */ STILL = new Array<number>(24).fill(0);
 export type Moves = Map<number, [number, number] | null>;
 
 /** somebody who is not part of the place, see game/others.ts */
@@ -71,7 +73,7 @@ export interface FrameOpts {
   /** they are looking through the eye in a door: how large it is, how far round one sees, how soft its edge is, and the tangent of half the height of the picture. And which one of them is darker than it should be, see game/peep.ts */ hole?: number[] | null; eye?: number[] | null;
   /** a wall of pictures, see game/watch.ts. set: those that get a new one now, i: which one. mons: time, how it runs, camera and disturbance of all of them. led: what time it is, and two numbers */
   wall?: { set: { i: number; g: GpuSheet; pose: Pose; free: Iso; vis: VisibleSet; lamp: number[]; fog: number[]; soak: number[]; gain: number; tan: number; folk: Body[] }[]; mons: number[][]; led: number[] } | null;
-  /** who is on the other side of the yard, see FS_YARD */ yard?: number[] | null;
+  /** who is on the other side of the yard, see FS_YARD */ yard?: number[] | null; /** what goes past the windows while this room is in the machine, see TUB in yard.ts */ tub?: number[] | null;
   /** what is in the drum of the large washing machine, and what is on its glass, see game/laundry.ts */ drum?: { parts: Piece[]; suds: number[] } | null;
   grain: number; cam: number; bright: number; fade: number; nest?: Nest | null; folk?: Body[]; /** hours, minutes, seconds, as parts of a whole turn */ clock?: number[];
   /** nobody is there yet. What cannot be drawn so early is left out */ lazy?: boolean;
@@ -85,7 +87,7 @@ export interface Piece { g: GpuSheet; m: M4; eye: V3; k: number; free: Iso; /** 
 
 export class Renderer {
   gl: GL; mats!: MatTextures; matTex: WebGLTexture; atlas!: WebGLTexture; private paint: Prog[];
-  private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts */ private outside: Prog; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
+  private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
   private empty: WebGLVertexArrayObject; private black: WebGLTexture;
   old: RT; private copyVao: WebGLVertexArrayObject; private copyBuf: WebGLBuffer;
   private ms: { fb: WebGLFramebuffer; c: WebGLRenderbuffer; n: WebGLRenderbuffer; d: WebGLRenderbuffer } | null = null;
@@ -104,7 +106,7 @@ export class Renderer {
     this.gl = gl; this.lap('gl');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This needs EXT_color_buffer_float.');
     gl.getExtension('OES_texture_float_linear');
-    this.main = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare'); this.outside = new Prog(gl, SH.VS_MAIN, FS_YARD, 'outside');
+    this.main = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare');
     this.copy = new Prog(gl, SH.VS_COPY, SH.FS_COPY, 'copy');
     this.ssao = new Prog(gl, FSQ, SH.FS_SSAO, 'ssao'); this.shine = new Prog(gl, FSQ, SH.FS_SHINE, 'shine'); this.aoBlur = new Prog(gl, FSQ, SH.FS_AOBLUR, 'aoblur');
     this.down = new Prog(gl, FSQ, SH.FS_DOWN, 'down'); this.up = new Prog(gl, FSQ, SH.FS_UP, 'up');
@@ -180,6 +182,7 @@ export class Renderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS_W, b.atlasH, gl.RGBA, gl.HALF_FLOAT, b.lm);
     const s = b.sheet; let raw: WebGLTexture | null = null; if (s.raw.some((v) => v > 0)) { raw = makeTex(gl, s.w, s.h, gl.RGBA8, gl.NEAREST); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(s.raw.buffer, s.raw.byteOffset, s.raw.byteLength)); }
     const mirrors: number[] = [], screens: number[] = [], pages: number[] = [], photos: number[] = [], arts: number[] = [], nest = b.propMeshes.findIndex((m) => b.sheet.props[m.prop].type === 'scalemodel');
+    for (const m of b.propMeshes) if (m.wCount) { const k = sight(s, m); this.sights[k] ??= new Prog(gl, SH.VS_MAIN, k ? FS_TUB : FS_YARD, k ? 'tub' : 'yard'); }
     b.propMeshes.forEach((m, i) => { const t = b.sheet.props[m.prop].type; if (t.startsWith('photo')) photos.push(i); if (t === 'mural' || b.sheet.props[m.prop].p.art) arts.push(i); if (t.startsWith('mirror')) mirrors.push(i); else if (t.startsWith('crt') || t === 'photolive' || (t === 'filmscreen' && b.sheet.props[m.prop].p.live)) screens.push(i); else if (t === 'autocue' || (t === 'monitor' && b.sheet.props[m.prop].p.k === 3)) pages.push(i); });
     const bytes = b.vb.byteLength + b.ib.byteLength + b.lm.byteLength;
     // the GPU owns the bulk data now
@@ -271,7 +274,7 @@ export class Renderer {
     for (let i = 0; i < 8; i++) { const e = q[i]; if (!e) { p.f4(`uRay[${i * 3}]`, 0, 0, 0, 0); break; } const [d, o, X, Z] = e; p.f4(`uRay[${i * 3}]`, o.x + X, o.y, o.z + Z, t ? 1 - smooth(24, 34, d) : 1).f4(`uRay[${i * 3 + 1}]`, o.sn, o.cs, o.D, 0).f4(`uRay[${i * 3 + 2}]`, o.r, o.lo, o.hi, 0); } };
   }
   /** opaque geometry of one sheet into the bound framebuffer */
-  /** what the lamps of the lift show */ private lit: number[] = OFF; /** what is on the glass of the washing machine */ private suds: number[] = DRY; /** who is at the windows over there */ private yard: number[] = NOBODY;
+  /** what the lamps of the lift show */ private lit: number[] = OFF; /** what is on the glass of the washing machine */ private suds: number[] = DRY; /** who is at the windows over there */ private yard: number[] = NOBODY; private tub: number[] = STILL;
   private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; /** only the things, not the room they are in */ bare?: boolean; /** see uDye */ dye?: [number, number]; /** what else is drawn before everything that one can see through */ inner?: () => void; folk?: Body[]; /** see Body.on */ pass?: number }): void {
     const q = o.soak, gl = this.gl, b = g.b, s = b.sheet, t = s.tile, rays = this.shafts(g, vis, eye, o.time, !!o.clip);
     const hung = this.hung?.g === g ? this.hung : null, clear = !hung && this.glazed?.g === g ? this.glazed : null, cast = !hung && !clear && this.thrown?.g === g ? this.thrown : null, cs = [1, 0, -1, 0][free.k], sn = [0, 1, 0, -1][free.k], near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL;
@@ -284,10 +287,10 @@ export class Renderer {
     rays(p); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     const p = tell(this.main); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
-    const prints: [number, number, PropMesh[]][] = [], rest: [number, number, PropMesh[]][] = [], views: [number, number, PropMesh[]][] = [], late = (x: number, z: number, l: PropMesh[]): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length && (!this.lazy || this.outside.done())) views.push([x, z, v]); if (a.length && able) rest.push([x, z, a]); if (c.length) prints.push([x, z, c]); };
+    const prints: [number, number, PropMesh[]][] = [], rest: [number, number, PropMesh[]][] = [], views: [number, number, PropMesh[]][][] = [[], []], late = (x: number, z: number, l: PropMesh[]): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); for (const k of [0, 1]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w]); } if (a.length && able) rest.push([x, z, a]); if (c.length) prints.push([x, z, c]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
-    const finish = (): void => { this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } if (views.length) { const r = tell(this.outside); for (let i = 0; i < 7; i++) r.f4(`uYard[${i}]`, this.yard[i * 4], this.yard[i * 4 + 1], this.yard[i * 4 + 2], this.yard[i * 4 + 3]); for (const [x, z, l] of views) { r.f2('uShift', x, z); for (const m of l) more(m.wStart, m.wCount); done(); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.main); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
+    const finish = (): void => { this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } for (const k of [0, 1]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k ? this.tub : this.yard; for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l] of views[k]) { r.f2('uShift', x, z); for (const m of l) more(m.wStart, m.wCount); done(); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.main); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
     if (t) { // the same block again and again, as far as one can see
       const px = eye.x / CELL, pz = eye.z / CELL;
       for (const [i, j, cells] of this.blocks(s, vis)) {
@@ -304,7 +307,7 @@ export class Renderer {
       const l = [...on].sort((q, r) => Math.hypot((q % b.chunksW) + 0.5 - px, ((q / b.chunksW) | 0) + 0.5 - pz) - Math.hypot((r % b.chunksW) + 0.5 - px, ((r / b.chunksW) | 0) + 0.5 - pz));
       for (const c of l) if (b.chunks[c * 2 + 1]) draw(b.chunks[c * 2], b.chunks[c * 2 + 1]);
     } else for (let c = 0; c < b.chunks.length; c += 2) if (b.chunks[c + 1]) draw(b.chunks[c], b.chunks[c + 1]);
-    const there: PropMesh[] = []; for (let i = 0; i < b.propMeshes.length; i++) { const m = b.propMeshes[i]; if (o.move?.has(i)) continue; if (vis) { let v = false; for (const c of m.cells) if (vis.has(c)) { v = true; break; } if (!v) continue; } if (m.iCount) more(m.iStart, m.iCount); there.push(m); } done(); if (o.move) { for (const [i, at] of o.move) if (at && (!vis || moved(b.propMeshes[i], at, vis, s.w))) { const m = b.propMeshes[i]; p.f2('uShift', at[0], at[1]); if (m.iCount) draw(m.iStart, m.iCount); if (m.rCount && able) rest.push([at[0], at[1], [m]]); if (m.wCount) views.push([at[0], at[1], [m]]); } p.f2('uShift', 0, 0); } late(0, 0, there); finish();
+    const there: PropMesh[] = []; for (let i = 0; i < b.propMeshes.length; i++) { const m = b.propMeshes[i]; if (o.move?.has(i)) continue; if (vis) { let v = false; for (const c of m.cells) if (vis.has(c)) { v = true; break; } if (!v) continue; } if (m.iCount) more(m.iStart, m.iCount); there.push(m); } done(); if (o.move) { for (const [i, at] of o.move) if (at && (!vis || moved(b.propMeshes[i], at, vis, s.w))) { const m = b.propMeshes[i]; p.f2('uShift', at[0], at[1]); if (m.iCount) draw(m.iStart, m.iCount); if (m.rCount && able) rest.push([at[0], at[1], [m]]); if (m.wCount && this.sights[sight(s, m)]?.done()) views[sight(s, m)].push([at[0], at[1], [m]]); } p.f2('uShift', 0, 0); } late(0, 0, there); finish();
   }
   private people(g: GpuSheet, l: Body[] | undefined, pass: number): void {
     const gl = this.gl, p = this.main, q = this.man; if (!q || !l || !l.some((b) => b.on & pass)) return; const m = q.b.propMeshes[0], o = q.b.sheet.props[0]; gl.bindVertexArray(q.vao); p.f2('uShift', -o.x, -o.z);
@@ -446,7 +449,7 @@ export class Renderer {
     this.stats.draws = 0; this.stats.tris = 0; this.lazy = !!o.lazy; if (o.clock) this.now = o.clock;
     m4persp(this.P, o.tanV, asp, o.near ?? NEAR, 140); m4view(this.V, q.x, q.y, q.z, q.yaw, q.pitch, q.roll); m4mul(this.VP, this.P, this.V);
     const com = { oldMix: o.oldMix, flick: o.flick, lamp: o.lamp, time: o.time, fog: o.fog, soak: o.soak };
-    this.state3d(); this.hung = this.glazed = this.thrown = null; this.feet = o.feet ?? [0, 0, 0, 0]; this.dim = o.eye ?? [0, -99, 0, 1]; this.lit = o.lift ?? OFF; this.suds = o.drum?.suds ?? DRY; this.yard = o.yard ?? NOBODY; const drum = o.drum; if (o.pane) this.pane(o.pane, q, o.free, com); if (o.beam) this.cast(o.g, o.beam);
+    this.state3d(); this.hung = this.glazed = this.thrown = null; this.feet = o.feet ?? [0, 0, 0, 0]; this.dim = o.eye ?? [0, -99, 0, 1]; this.lit = o.lift ?? OFF; this.suds = o.drum?.suds ?? DRY; this.yard = o.yard ?? NOBODY; this.tub = o.tub ?? STILL; const drum = o.drum; if (o.pane) this.pane(o.pane, q, o.free, com); if (o.beam) this.cast(o.g, o.beam);
 
     // --- things that show other views
     if (o.screen) {

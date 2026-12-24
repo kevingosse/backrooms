@@ -560,7 +560,7 @@ const L: AttractorDef[] = [
       if (v > 0) { S.at('hungwall', 2.3, 3.0, 180, { k: 0, l: 2.3, w: 1.6, dye: v === 1 ? 1 : 2, ...(g.hung ? { m: g.hung } : {}) }); for (const e of [-1, 1]) S.at('linepost', 2.3 + (e * 1.16) / CELL, 3.0, 0, { h: 2.1 }); }
       S.at('laundrycart', [8.6, 8.9, 7.7, 9.6][v], [3.1, 3.6, 2.6, 2.6][v], [20, 74, 130, 90][v], { f: [1, 0.6, 0, 0][v] }); S.at('laundrycart', [9.7, 9.8, 10.2, 10.5][v], [2.6, 2.6, 3.0, 2.7][v], [95, 88, 60, 92][v], { f: [0, 1, 0.3, 0][v] });
       S.wall(11, 1, 1, 'soapbox', {}, 1.42, 0.35); S.wall(11, 2, 1, 'sockboard', { red: v ? 1 : 0 }, 1.55, 0.42); S.mark(11, 1, 1, 2);
-      S.wall(7, 6, 2, 'shells', { n: 4, c: 0xc8693a }, 0, -0.3, o); S.wall(10, 6, 2, 'vending', {}, 0, 0.1, o); S.wall(5, 6, 2, 'bin', {}, 0, -0.1, o); for (const a of [6, 8]) S.wall(a, 6, 2, 'window', { w: 1.9, h: 1.25, st: 1 }, 1.12, -0.6, o); S.wall(0, 2, 3, 'clock', { i: 0, live: 1 }, 2.05, 0, o); S.wall(0, 6, 3, 'plant', { h: 1.2 }, 0, 0, o);
+      S.wall(7, 6, 2, 'shells', { n: 4, c: 0xc8693a }, 0, -0.3, o); S.wall(10, 6, 2, 'vending', {}, 0, 0.1, o); S.wall(5, 6, 2, 'bin', {}, 0, -0.1, o); for (const a of [6, 8]) S.wall(a, 6, 2, 'window', { w: 1.9, h: 1.25, ...(v === 2 ? { st: 5 } : { st: 4, ox: a === 6 ? 8.95 : 6.55, ys: 1.12 }) }, 1.12, -0.6); /* a yard. Unless it is this room that is in the machine */ S.wall(0, 2, 3, 'clock', { i: 0, live: 1 }, 2.05, 0, o); S.wall(0, 6, 3, 'plant', { h: 1.2 }, 0, 0, o);
       S.note(1, 6, 2, 21); S.note(11, 5, 1, 2, 1); S.note(0, 3, 3, 16, 1);
     },
   },

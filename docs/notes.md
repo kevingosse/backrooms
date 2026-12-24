@@ -49,6 +49,7 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 
 - Everything stays real. What is wrong are things, rooms and people, never the picture: no filters, no drawing styles. The one area that looks drawn was the one that didn't work out.
 - People are rare and far away, or on a screen, in a mirror, behind glass. They are gone when you look for them, and nobody ever does anything to you.
+- A thing can move without its place being built again: `Moves` in the renderer moves its triangles, and `shove()` in `src/game/yard.ts` what stands in the way there. Its baked shadow would stay behind, so it has to be made without one (`roam` on the sofa), with a soft spot that comes along.
 - If something changes the player's body or camera, they must be able to see why, and to undo it.
 - New things are found by walking into them. No signs, no arrows, no bait.
 - Nothing in the readme, the commit messages or the list says what there is to find.
@@ -59,7 +60,8 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 - There are two versions of the main shader, made from the same text by `surfaces()`. The small one knows what is everywhere, and nobody gets in before it is ready. The large one also knows what is rarely seen, and draws only that. It is compiled in the background and takes seconds longer. So the branch of a rare surface goes into `RARE`, its helpers into `HELP`, and its id must not be in `PLAIN` (`src/world/mats.ts`).
 - The loop over the eight beams in `shafts()` costs about 2 s of compiling. Measure before adding more loops.
 - All 16 texture units are taken. A pass must bind every sampler its program knows, or WebGL reports two types in one unit.
-- Special surfaces have ids from 200 (`X_…` in `src/world/mats.ts`), the next free one is 235. Those that are blended over the rest are listed in `isInk`. The last branch in the main shader is water, so a new one needs its own `else if` before it.
+- Special surfaces have ids from 200 (`X_…` in `src/world/mats.ts`), the next free one is 236. Those that are blended over the rest are listed in `isInk`. The last branch in the main shader is water, so a new one needs its own `else if` before it.
+- What is behind some windows (`X_VIEW`) has two programs of its own in `src/render/yard.ts`, the yard and the drum. Each is compiled when the first place with such a window is uploaded. Nobody waits for it, and until it is ready the pane is left out. The whole view is worked out in the pane, from its uv (metres to the right of the middle of the wall outside, and up from the floor) and from where the eye is. So two places with the same pane show the same thing, and a swap in front of it is as good as anywhere else.
 - `scene()` can draw a second place, or part of one, into the picture of the first: `FrameOpts.drum`. A `Piece` has its own matrix, eye, light and fog, and may have pieces in it.
 - `cast` is a reserved word. `uEye` is the camera. `hash()` returns exactly 1 for one pixel in 65,536. In loops use `textureLod`.
 

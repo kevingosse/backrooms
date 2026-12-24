@@ -118,9 +118,15 @@ And then it got stranger:
 - **The launderette.** Another place that keeps happening, somewhere in the mall. Between the small machines there is one that goes up to the ceiling, and what goes round in it is a room. It is one of those you know. Everything that stands in it stays where it is, as the room comes down on its corner, four times, and rests, and starts again.
 - **Something red was in with it.** The next time you find that room, it is pink, all of it, the ceiling too. They are sorry, and for the next one they will use bleach. That one has no colour left. It stays that way, on every way back into it.
 - **You are being washed.** The third time the room in the drum is the launderette. You are in it, standing in front of the machine. Whenever it comes down, you notice.
+- **It is wet outside.** The windows of the launderette look out at a yard. While it is this room that is being washed they look out at the drum: steel with holes in it, water that comes up over the glass, and now and then the door. Behind that is the launderette, as large as a station, and somebody stands at its window with their back to you.
 - **Yours is done.** It has not shrunk. You have. The door is open, the drum is empty, and only the shoes are still in the dryer. What you had on lies on the table, folded.
 - **What else they have washed.** Rooms can be folded, too, with their carpets inwards. A piece of a wall hangs on the line. One of each pair of socks is on the board.
 - **How it should have been washed.** There is a label for that, sewn into the corner, where two walls meet. Some rooms that nobody has washed yet have one, too.
+- **The rooms opposite.** Somewhere in the hotel there is a room with a window from wall to wall, and for once there is something behind it. A yard at night, with the same windows again and again, up and down, until the haze has them. Opposite, on every floor, is the room you are in.
+- **Somebody is in it.** The next time there is somebody in the room opposite. They do what you do, a moment later. If you go to your left, they go to theirs, so it is no mirror. The time after that there is one of them on every floor.
+- **The chair.** Then somebody else comes in over there, takes the chair and pushes it up behind the one who does what you do. Nobody has come into your room. But you can hear it, and when you turn round the chair is right behind you.
+- **Lights out.** In the end the lights go off, floor by floor, from far away to here. The room opposite is the last one. What is left on the glass is the room you are in, and somebody sits in the chair. Turn round, and nobody does.
+- **Small windows** to the same yard are in other places. Look out of one for a while, and a light goes off over there. When it comes on again somebody stands at the window. Go closer, and it is dark.
 - **Ceiling fans** of the ordinary kind turn in hotels, homes and schools. They are there so that you stop looking up.
 
 No monsters, no jump scares.
