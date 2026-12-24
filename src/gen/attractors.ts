@@ -13,7 +13,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { RNG } from '../core/rng.ts';
 import { M, isDay, isSky } from '../world/mats.ts';
 import { CELL, EYE, E_DOOR, E_OPEN, E_WALL, E_WIDE, HALF, PropInst, addProp, setEdge, snap } from '../world/sheet.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import { DIM, Gen, Room, SKY } from './gen.ts';
 import { PropParams, against } from './registry.ts';
 import { putUp, upFrom } from './wind.ts';
@@ -574,6 +574,19 @@ const L: AttractorDef[] = [
       at('sofa', YARD.chair, 0.43, { n: 1, c: 0x6f7d43, ...(v === 3 ? { roam: 1 } : {}) }); at('floorlamp', YARD.lamp, 0, { on: 1, i: 95, up: 1, r: 9 }); S.wall(2, 4, 2, 'picture', { i: 6, s: 1.08, c: 0x3f2a1b, f: 0.06 }, 1.55, -0.05);
       const say = ['TO OUR GUESTS|ALL ROOMS HAVE|A VIEW|OF A ROOM.', 'TO OUR GUESTS|PLEASE DO NOT WAVE.|THEY WOULD HAVE TO|WAVE BACK.', 'TO OUR GUESTS|THE HOUSE IS FULL.|WE HAVE GIVEN|ALL ROOMS TO YOU.', 'TO OUR GUESTS|DO NOT POINT AT|WHAT IS BEHIND THEM.|THEY MIGHT TURN.', 'TO OUR GUESTS|PLEASE TURN OFF|THE LIGHT.|WE CAN SEE YOU.'][v]; S.wall(7, 1, 1, 'slip', { t: say }, 1.52, 0.1);
       S.note(0, 1, 3, 3); S.note(4, 4, 2, 13, 1);
+    },
+  },
+  {
+    // it is a real one, see game/cloud.ts. The rope is there so that everybody looks at it from the same side
+    id: 'cloud', name: 'CLOUD', biome: WEATHER, w: 10, h: 8, note: 32, revs: 5, thing: ['cloud', 'stanchion', 'standcard'],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.coldWallB, M.coldFloor, M.coldCeil, 330).rect(0, 0, 10, 8), v = Math.min(4, rev), X = 5, Z = 3.9, o = { ident: false };
+      S.port(4, 7, 2, E_WIDE, 2).port(0, 2, 3, E_DOOR).port(9, 5, 1, E_WIDE, 2);
+      S.lights('square', 3, 3, 0, 1, 9.4); S.at('cloud', X, Z, 180, { v }); S.at('stanchion', X, Z, 180, { n: v > 2 ? 3 : 4, w: 2.9, l: 2.6, c: 0x23324d }); S.mark(3, 2, 4, 4);
+      const here = ['MADE ON THE PREMISES|PLEASE DO NOT TOUCH', 'FROM HERE IT LOOKS|LIKE A CHAIR', 'FROM HERE IT LOOKS|LIKE A DOG', 'FROM HERE IT LOOKS|LIKE YOU', 'IT KNOWS YOU BY NOW|YOU MAY WAVE BACK'][v], there = ['THE SAME ONE|FROM BEHIND', 'FROM HERE IT LOOKS|LIKE NOTHING', 'FROM HERE IT LOOKS|AWAY', 'FROM HERE|AS WELL', 'IT CAN SEE YOU|FROM HERE AS WELL'][v];
+      S.at('standcard', X + 0.72, Z + 1.46, 172, { t: 'CLOUD|' + here }); S.at('standcard', X - 0.72, Z - 1.46, 352, { t: 'CLOUD|' + there });
+      S.at('gallerybench', 2.1, 6.1, 45, { w: 1.6 }, o); S.wall(9, 1, 1, 'chair', { c: 0x2b2c30 }, 0, 0, { ident: false, out: 0.27 }); S.at('brollystand', 9.45, 0.5, 0, { n: 4, c: 0x9c1f1c }, o); S.wall(0, 5, 3, 'barometer', { c: 0x5a3a22 }, 1.55, 0, o); S.wall(7, 0, 0, 'window', { w: 0.9, h: 0.7, st: 0, bl: 0 }, 1.75, 0, o); S.wall(1, 0, 0, 'extinguisher', {}, 0.9, 0, o);
+      S.note(2, 7, 2, 32); S.note(8, 7, 2, 21, 1); S.note(3, 0, 0, 13, 1);
     },
   },
 ];

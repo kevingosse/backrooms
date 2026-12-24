@@ -8,6 +8,7 @@ import { wrapPi } from '../core/math.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
 import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from '../gen/biomes.ts';
 import { NOW, VISITOR } from '../gen/museum.ts';
+import { TRIED } from '../gen/decor_weather.ts';
 import { MODELS, callHall, isSoaked } from '../gen/halls.ts';
 import { isRight } from '../gen/registry.ts';
 import { NOTES } from '../world/atlas.ts';
@@ -32,7 +33,7 @@ const AREAS: Record<number, string> = { [LOBBY]: 'Lobby', [OFFICE]: 'Offices', [
 /** landmarks, as they are called on the list */
 const PLACES: Record<string, string> = {
   dog: 'the dog', house: 'the house', stairs: 'the stairs', garden: 'the grass', desk: 'the desk', pool: 'the swimming pool', bed: 'the bed', doors: 'the doors', mirror: 'the mirror', car: 'the car', lamp: 'the street lamp', tv: 'the televisions', waiting: 'the waiting room',
-  spiral: 'the round stairs', dinner: 'the dinner', birthday: 'the birthday', swings: 'the playground', window: 'the shop window', booth: 'the barrier', school: 'the classroom', stop: 'the bus stop', moon: 'the moon', plane: 'the aeroplane', train: 'the train', film: 'the audience', plan: 'the home, as they remember it', model: 'this room, on a table', habitat: 'an evening at home', elephant: ELEPHANT, parts: 'the living room', paint: 'the picture', control: 'where all of this is watched from', below: 'the people downstairs', laundry: 'the launderette', yard: 'the rooms opposite',
+  spiral: 'the round stairs', dinner: 'the dinner', birthday: 'the birthday', swings: 'the playground', window: 'the shop window', booth: 'the barrier', school: 'the classroom', stop: 'the bus stop', moon: 'the moon', plane: 'the aeroplane', train: 'the train', film: 'the audience', plan: 'the home, as they remember it', model: 'this room, on a table', habitat: 'an evening at home', cloud: 'a cloud', elephant: ELEPHANT, parts: 'the living room', paint: 'the picture', control: 'where all of this is watched from', below: 'the people downstairs', laundry: 'the launderette', yard: 'the rooms opposite',
 };
 /** halls by what they are filled with, and how that is called */
 const HALLS: Record<number, [string, string][]> = {
@@ -64,6 +65,8 @@ const num = (p: PropInst, k: string, d = 0): number => (typeof p.p[k] === 'numbe
 /** things that count wherever they stand */
 /** how close they have to be to see what is wrong with it (m) */
 const REACH: Record<string, number> = { seahorse: 8, mermaid: 7, lighthouse: 9, bottle: 6.5, sword: 5.5, shell: 3.6, faced: 5.5, bike: 5, piano: 3.4, chess: 2.8, die: 4.2, laid: 4, signal: 9, days: 3.4, fire: 8, eyes: 4.2, ears: 3.6, xmas: 8, snow: 7, policeman: 5, zebra: 6.5, manhole: 4.5, fork: 8, palm: 5, coat: 5, books: 2.8, computer: 3, people: 3.6, winter: 4.4, fan: 4.5, rain: 5.5, taps: 3.2, flowers: 4.2, cat: 3.4, grand: 5.5, claus: 5, socks: 4, gift: 3 };
+/** what is standing in the rain */
+const LEFT_OUT = ['brolly', 'chair', 'bed', 'washing', 'plant', 'busstop', 'sofa'];
 const THINGS: Rule[] = [
   { id: 'in-water', name: 'something that should not be in the water', group: 'a' + POOLS, type: '*', near: 11, sec: 0.8, when: (p, s, b) => b === POOLS && ['chair', 'guardchair', 'floorlamp', 'door', 'bed', 'crt', 'wardrobe', 'lamppost', 'parasol', 'stopsign', 'plant'].includes(p.type) && s.wet[at(s, p.x, p.z)] > 0 },
   { id: 'holiday', name: 'everybody has caught the sun', group: 'a' + POOLS, type: 'sunbather', near: 6.5, sec: 1.2, when: (p) => p.p.v !== 9 }, { id: 'gonein', name: 'one of them has gone in', group: 'a' + POOLS, type: 'sunbather', near: 5, sec: 1, when: (p) => p.p.v === 9 },
@@ -122,6 +125,15 @@ const THINGS: Rule[] = [
   { id: 'cards', name: 'greetings from here', group: 'a' + MUSEUM, type: 'photocards', near: 3.4 },
   { id: 'wallpiece', name: 'a piece of wall, behind a rope', group: 'a' + MUSEUM, type: 'emptyframe', near: 6, when: (p) => num(p, 'f') > 0.08 },
   { id: 'coats', name: 'everybody has left their coat', group: 'a' + MUSEUM, type: 'suitrack', near: 6, when: area(MUSEUM) },
+  { id: 'cloud-like', name: 'from here it looks like something', group: 'a' + WEATHER, type: '', near: 0 }, { id: 'cloud-who', name: 'it looks like you, from everywhere', group: 'a' + WEATHER, type: '', near: 0 }, { id: 'cloud-in', name: 'you have had your head in it', group: 'a' + WEATHER, type: '', near: 0 },
+  { id: 'rain-stop', name: 'it waits for you to go on', group: 'a' + WEATHER, type: '', near: 0 }, { id: 'rain-up', name: 'it goes back up again', group: 'a' + WEATHER, type: '', near: 0 }, { id: 'rain-step', name: 'all of it at the same time', group: 'a' + WEATHER, type: '', near: 0 },
+  { id: 'rain-other', name: 'somebody else who does not get wet', group: 'a' + WEATHER, type: '', near: 0 }, { id: 'rain-red', name: 'the red one has come to have a look', group: 'a' + WEATHER, type: '', near: 0 },
+  { id: 'rain-one', name: 'it only rains on this', group: 'a' + WEATHER, type: '*', near: 6, sec: 1, of: TRIED.length, bit: (p) => TRIED.findIndex((q) => q[0] === p.type), when: (p, s) => TRIED.some((q) => q[0] === p.type) && s.fMat[at(s, p.x, p.z)] === M.rainFloor && !s.rooms.some((r) => r.id === s.room[at(s, p.x, p.z)] && r.hall) },
+  { id: 'rain-out', name: 'nobody has brought it in', group: 'a' + WEATHER, type: '*', near: 8, sec: 1, of: LEFT_OUT.length, bit: (p) => LEFT_OUT.indexOf(p.type), when: (p, s) => LEFT_OUT.includes(p.type) && s.rooms.some((r) => r.id === s.room[at(s, p.x, p.z)] && r.hall?.kind === 'rain') },
+  { id: 'jars', name: 'rain, one jar for every day', group: 'a' + WEATHER, type: 'rainshelf', near: 3.4, sec: 0.8 }, { id: 'strings', name: 'clouds, on strings', group: 'a' + WEATHER, type: 'woolcloud', near: 5, sec: 0.8 },
+  { id: 'thunder', name: 'somebody has to do it', group: 'a' + WEATHER, type: 'thundersheet', near: 5, sec: 0.8 }, { id: 'thunder-self', name: 'and nobody has done it', group: 'a' + WEATHER, type: '', near: 0 },
+  { id: 'bow', name: 'seven colours, in no particular order', group: 'a' + WEATHER, type: 'tubebow', near: 7, sec: 0.8 }, { id: 'sunny', name: 'the sun is taken', group: 'a' + WEATHER, type: 'deckchair', near: 5, sec: 0.8, when: area(WEATHER) }, { id: 'windy', name: 'the wind, when it is not there', group: 'a' + WEATHER, type: 'windsock', near: 6, sec: 0.8, when: area(WEATHER) },
+  { id: 'baro', name: 'it only knows two kinds of weather', group: 'a' + WEATHER, type: 'barometer', near: 2.8, sec: 0.8 }, { id: 'baro-change', name: 'it has noticed before you did', group: 'a' + WEATHER, type: '', near: 0 },
   { id: 'gnome', name: 'somebody small', group: 'a' + STREET, type: 'gnome', near: 7 },
   { id: 'recent', name: '', group: '', type: 'photo', near: 5, sec: 0.8, when: (_p, _s, b) => b !== MUSEUM, yet: (p, G) => G.under(num(p, 'i')) !== '' },
   { id: 'raw-word', name: '', group: '', type: 'word', near: 4, sec: 0.8, when: (p) => p.p.t !== 'WISH YOU WERE HERE' },
@@ -248,6 +260,7 @@ export class Finds {
     { const f = G.soles.met; if (f.two > 1) this.note('tracks'); if (f.one > 1) this.note('track'); if (f.by > 0.8) this.note('atsea'); if (f.fresh > 1.2) this.note('wetfeet'); if (f.gone > 1.4) this.note('gonein'); if (G.hut.met.feet > 1.2) this.note('occupied'); }
     { const y = G.yard.met; if (y.self > 2.4) this.note('yard-self'); if (y.all > 3) this.note('yard-all'); if (y.chair > 0.9) this.note('yard-chair'); if (y.dark > 1.8) this.note('yard-glass'); if (y.window > 1.4) this.note('yard-window'); }
     { const h = G.shade.met; if (h.own > 1.8) this.note('inpicture'); if (h.beside > 1.6) this.note('besideyou'); if (h.hand > 1.2) this.note('shoulder'); if (h.late > 1.2) this.note('slower'); if (h.left > 1.6) this.note('walksout'); if (h.front > 1.6) this.note('infront'); }
+    { const m = G.rain.met, q = G.pressure.met, k = G.cloud.met; if (m.hung > 1.6) this.note('rain-stop'); if (m.up > 1.6) this.note('rain-up'); if (m.step > 3.5) this.note('rain-step'); if (m.other > 1.6) this.note('rain-other'); if (m.red > 1.8) this.note('rain-red'); if (q.change > 0.8) this.note('baro-change'); if (q.thunder) this.note('thunder-self'); if (k.like > 1.6) this.note('cloud-like'); if (k.who > 2) this.note('cloud-who'); if (k.in > 0.8) this.note('cloud-in'); }
     { const m = G.left.met, w = G.swing.met, q = G.seats.met; if (m.chair > 0.8) this.note('left-chair'); if (m.door > 0.7) this.note('left-door'); if (m.disc > 1) this.note('left-disc'); if (m.ball > 0.8) this.note('left-ball'); if (m.swing > 1) this.note('left-swing'); if (m.row > 2) this.note('left-row'); if (m.all > 4) this.note('left-many'); if (m.sat > 3) this.note('left-sat'); if (w.held > 0.6) this.note('left-held'); if (w.through > 1) this.note('left-through'); if (q.pass > 2) this.note('seats-pass'); if (q.all > 14) this.note('seats-all'); }
     { const m = G.rotor.met; if (m.through) this.note('round'); if (Math.max(m.row, G.rotor.row) > 2) this.note('round-row'); if (m.itself > 0.8) this.note('round-self'); if (m.round > 2) this.note('round-long'); if (m.ahead > 0.6) this.note('round-ahead'); if (m.hands > 0.7) this.note('round-hands'); }
     { const l = G.lift.met; if (l.ride) this.note('lift-goes'); if (l.itself > 1.2) this.note('uncalled'); if (l.brick > 1.6) this.note('bricked'); if (l.back > 1.7) this.note('turned'); if (l.out > 0.9) this.note('theirs'); if (l.you > 0.9) this.note('floor-you'); if (l.row > 3) this.note('stayed'); }

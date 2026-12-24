@@ -7,7 +7,7 @@ import { OTHERWISE } from '../world/words.ts';
 import { CELL, E_CRAWL, E_DOOR, E_HALF, E_OPEN, E_WALL, E_WIDE, HALF, PropInst, WATER, addProp, getEdge, isOpen, ledge, propHash, sideKind } from '../world/sheet.ts';
 import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
 import { museum, snapshot, unfinished } from './decor_museum.ts';
-import { weather } from './decor_weather.ts';
+import { measured, weather } from './decor_weather.ts';
 import { backstage, dress, studio } from './decor_studio.ts';
 import { beyond, fronts } from './decor_beyond.ts';
 import { described, fans, labels } from './decor_told.ts';
@@ -115,7 +115,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;
   // the larger mistakes
   const big = plain.filter((R) => R.cells.length > 11); let k = Math.round(spec.weird * 5 + r.next() * 1.5); for (let i = 0; i < 40 && k > 0 && big.length; i++) { const R = big[(i * 7) % big.length], n = s.props.length; D.hole = -1; if (!mistake(D, R)) continue; k--; const l = s.props.slice(n); if (D.hole >= 0) s.odd.push({ id: D.did, x: (g.X(D.hole) + 0.5) * CELL, z: (g.Z(D.hole) + 0.5) * CELL }); else if (l.length) s.odd.push({ id: D.did, x: l.reduce((a, p) => a + p.x, 0) / l.length, z: l.reduce((a, p) => a + p.z, 0) / l.length }); }
-  aim(g); if (!g.torus) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); sea(D, plain, spec); dropped(D, plain, spec); swinging(D, plain, spec); }
+  aim(g); if (!g.torus) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); sea(D, plain, spec); dropped(D, plain, spec); swinging(D, plain, spec); measured(D, plain, spec); }
 }
 /** Behind some of the windows at night there is more than the night, see render/yard.ts. All those in one wall look out at the same yard, each of them from where it is */
 function outlook(D: Deco, spec: SheetSpec): void {
@@ -211,7 +211,7 @@ function vast(D: Deco, R: Room, h: Hall): void {
   /** false if there is no room for it, or if it would be in the way */
   const set = (q: Item, U: number, V: number, n: number): boolean => {
     const u = U * h.px + q.u, v = V * h.pz + q.v, x = isoPX(h.L, u, v), z = isoPZ(h.L, u, v), e = q.r ?? 0, f = q.ru ?? e; if (g.torus && (x < 0 || z < 0 || x >= g.W || z >= g.H)) return true; const on: number[] = [at(u, v)]; const thru: number[] = []; for (const a of steps(f)) for (const b of steps(e)) (q.gap && Math.max(Math.abs(a), Math.abs(b)) < q.gap ? thru : on).push(at(u + a, v + b)); if (q.gap) thru.push(on.shift()!); if (!(q.hang ? over(on) : on.every((c) => ok(c, q.wet))) || !thru.every((c) => c >= 0 && own.has(c) && !s.frozen[c])) return false; const c = q.gap ? thru[0] : on[0];
-    if (q.wall !== undefined && ![-0.5, 0.5].every((t) => walled(u + (q.wall! & 1 ? 0 : t), v + (q.wall! & 1 ? t : 0), q.wall!))) return false; const mine = q.wall === undefined ? [] : steps(Math.max(0.5, q.wall & 1 ? e : f)).map((t) => at(u + (q.wall! & 1 ? 0 : t), v + (q.wall! & 1 ? t : 0)) * 4 + ((q.wall! + h.L.k) & 3)); if (mine.some((k) => D.wall[k] === 1)) return false; // there is a window already if (q.off && on.some((c) => D.doorway(c))) return false;
+    if (q.wall !== undefined && ![-0.5, 0.5].every((t) => walled(u + (q.wall! & 1 ? 0 : t), v + (q.wall! & 1 ? t : 0), q.wall!))) return false; const mine = q.wall === undefined ? [] : steps(Math.max(0.5, q.wall & 1 ? e : f)).map((t) => at(u + (q.wall! & 1 ? 0 : t), v + (q.wall! & 1 ? t : 0)) * 4 + ((q.wall! + h.L.k) & 3)); if (mine.some((k) => D.wall[k] === 1)) return false; /* there is a window already */ if (q.off && on.some((c) => D.doorway(c))) return false;
     if (q.by) { const m = s.wMat[at(U * h.px + q.by[0] + 0.5, V * h.pz + q.by[1] + 0.5)]; if (m !== M.flatLow && m !== M.flatMid) return false; } if (q.under !== undefined && [...on, ...thru].some((c) => s.ceilH[c] - s.floorH[c] !== q.under)) return false; if (q.lev !== undefined && on.some((c) => s.floorH[c] !== R.floor + q.lev! || s.tilt[c])) return false; if (q.rim !== undefined) { const d = (q.rim + h.L.k) & 3, drop = (c: number): boolean => { const n = g.c(Math.floor(wrap(g.X(c) + DX[d], g.W)), Math.floor(wrap(g.Z(c) + DZ[d], g.H))); return own.has(n) && s.floorH[c] === R.floor && s.floorH[n] === R.floor - PIT && !s.tilt[n] && getEdge(s, g.X(c), g.Z(c), d) === E_OPEN; }; if (!on.every(drop)) return false; }
     const p = q.abs ? { ...q.p, h: R.ceil / 100 } : q.full ? { ...q.p, h: Math.round(D.cy(c) * 100 - D.fy(c) * 100) / 100 } : q.p ?? {}; addProp(s, q.t, x * CELL, (q.abs ? R.floor / 100 : q.top ? D.cy(c) : D.fy(c)) + (q.y ?? 0), z * CELL, (q.yaw + h.L.k * 90) % 360, p, { seed: hashInts(h.seed, U, V, n) >>> 8 });
     for (const k of mine) if (k >= 0) D.wall[k] = 2; // and nobody else puts anything here

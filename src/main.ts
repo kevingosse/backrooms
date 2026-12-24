@@ -36,7 +36,7 @@ async function boot(): Promise<void> {
   // ---------------------------------------------------------------- picture size. Soft pictures are fine here, slow ones are not
   let budget = 2.4e6; const size = (): void => { const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } const s = Math.min(1, Math.sqrt(budget / (w * h))); G.R.resize(w * s, h * s); };
   window.addEventListener('resize', size); size();
-  function change(): void { save(cfg); if (snd) snd.volume = cfg.sound; D.cursor = G.others.dial = G.size.dial = G.across.dial = G.peep.dial = G.coat.dial = G.shade.dial = G.yard.dial = G.wake.dial = G.soles.dial = G.hut.dial = G.rotor.dial = G.left.dial = G.swing.dial = G.rain.dial = cfg.cursor; G.set.fov = cfg.fov; G.set.cam = cfg.film; G.set.grain = 0.012 + cfg.film * 0.055; G.set.bright = cfg.bright; } change();
+  function change(): void { save(cfg); if (snd) snd.volume = cfg.sound; D.cursor = G.others.dial = G.size.dial = G.across.dial = G.peep.dial = G.coat.dial = G.shade.dial = G.yard.dial = G.wake.dial = G.soles.dial = G.hut.dial = G.rotor.dial = G.left.dial = G.swing.dial = G.rain.dial = G.pressure.dial = cfg.cursor; G.set.fov = cfg.fov; G.set.cam = cfg.film; G.set.grain = 0.012 + cfg.film * 0.055; G.set.bright = cfg.bright; } change();
 
   const board = new Seams(document.getElementById('seams') as HTMLCanvasElement, G); ui.title(ctl.touch, away);
 

@@ -100,7 +100,7 @@ export class Rain {
     const G = this.G, P = G.P, d = Math.hypot(o.w.x - P.x, o.w.z - P.z), was = Math.floor(o.w.phase / Math.PI); o.t += dt; const here = this.sees(o.w.x, o.w.z, 0.6); if (here) { o.seen += dt; if (o.red) this.met.red += dt; else this.met.other += dt; }
     /* it leans the way they go, and back when they look at somebody */ const lean = o.at === 1 ? (o.t > 1 && o.t < 6 ? -0.24 : 0) : 0.07 * clamp(o.w.v, 0, 1); o.lean = damp(o.lean, lean, 3, dt); o.to = o.at === 1 ? Math.atan2(P.x - o.w.x, -(P.z - o.w.z)) : o.w.yaw;
     if (o.at === 3) { o.k = Math.max(0, o.k - dt / 0.9); if (o.k <= 0) this.gone(); return; } o.k = Math.min(1, o.k + dt / 1.1);
-    if (o.at === 1 && o.red) { o.w.step *= Math.exp(-dt * 6); o.w.v = 0; if (o.t > 7.5 || d < 0.9) { const l = this.home(o, o.red); if (l) { o.w = { ...start(l, o.w.yaw, o.w.phase), step: o.w.step }; o.at = 2; o.t = 0; } else if (!here && o.t > 14) this.gone(); } return; }
+    if (o.at === 1 && o.red) { o.w.step *= Math.exp(-dt * 6); o.w.v = 0; if (o.t > 7.5 || d < 0.9) { const l = this.home(o, o.red); if (l) { o.w = { ...start(l, o.w.yaw, o.w.phase), step: o.w.step }; o.at = 2; o.t = 0; } else if (o.t > 14 && !this.sees(o.w.x, o.w.z, 1.1) && !this.sees(o.red.x, o.red.z, 1.1)) this.gone(); } return; }
     if (o.at === 1) { o.w.step *= Math.exp(-dt * 6); o.w.v = 0; if (d < 1.15 || (this.bound ? this.still < 0.1 && o.t > 1.2 : (o.t > 5 && o.seen > 2) || o.t > 12)) { const l = !this.bound && d > 1.15 ? this.on2(o) : null; if (l) { o.w = { ...start(l, o.w.yaw, o.w.phase), step: o.w.step }; o.at = 2; o.t = 0; } else o.at = 3; } return; }
     // whoever is bound to it stops when they do
     if (this.bound && !o.red && P.speed > 0.6 && o.at === 0) { o.at = 1; o.t = 0; return; }

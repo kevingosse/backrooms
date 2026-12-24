@@ -22,5 +22,7 @@ export interface Built {
   way: Uint8Array;
   /** what falls from the ceiling, and on what */
   rain?: Rain;
+  /** what the cloud looks like, if there is one: see world/cloud.ts */
+  cloud?: Uint8Array;
   ms: { gen: number; mesh: number; bake: number };
 }

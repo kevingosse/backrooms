@@ -48,8 +48,9 @@ export class Synth {
   step(d: AudioNode, t: number, kind: string, v: number): void {
     const p = this.r.range(0.9, 1.12), N = (o: Noise) => this.noise(d, t, o);
     if (kind === 'water') { N({ f: 500 * p, f2: 1500 * p, q: 0.7, g: 0.32 * v, a: 0.02, d: 0.24 }); this.noise(d, t + 0.05, { f: 2300, q: 0.8, g: 0.07 * v, a: 0.02, d: 0.2 }); this.tone(d, t + 0.09, { f: 420 * p, f2: 760 * p, g: 0.05 * v, d: 0.07 }); return; }
+    if (kind === 'wet') { N({ f: 1700 * p, q: 1.3, g: 0.1 * v, d: 0.024 }); this.noise(d, t + 0.006, { f: 760 * p, f2: 1900 * p, q: 0.7, g: 0.13 * v, a: 0.01, d: 0.1 }); this.noise(d, t + 0.05, { type: 'highpass', f: 3300 * p, g: 0.03 * v, a: 0.012, d: 0.11 }); for (let i = 0; i < 3; i++) this.noise(d, t + 0.06 + this.r.next() * 0.13, { f: this.r.range(2400, 5200), q: 4, g: 0.035 * v, a: 0.0008, d: 0.01 }); }
     N({ type: 'lowpass', f: (kind === 'soft' ? 210 : 260) * p, g: (kind === 'soft' ? 0.55 : kind === 'sand' ? 0.3 : 0.42) * v, d: kind === 'soft' ? 0.085 : 0.06, q: 1.1 });
-    if (kind === 'sand') { N({ f: 1250 * p, f2: 760 * p, q: 0.45, g: 0.085 * v, a: 0.035, d: 0.15 }); this.noise(d, t + 0.07, { type: 'highpass', f: 3400 * p, g: 0.022 * v, a: 0.03, d: 0.13 }); return; }
+    if (kind === 'wet') return; if (kind === 'sand') { N({ f: 1250 * p, f2: 760 * p, q: 0.45, g: 0.085 * v, a: 0.035, d: 0.15 }); this.noise(d, t + 0.07, { type: 'highpass', f: 3400 * p, g: 0.022 * v, a: 0.03, d: 0.13 }); return; }
     if (kind === 'soft') { N({ f: 1900 * p, q: 0.5, g: 0.026 * v, a: 0.012, d: 0.07 }); return; }
     if (kind === 'grass') { N({ type: 'highpass', f: 2600 * p, g: 0.05 * v, a: 0.02, d: 0.11 }); return; }
     if (kind === 'tile') { N({ f: 2100 * p, q: 1.6, g: 0.17 * v, d: 0.022 }); this.tone(d, t, { f: 830 * p, f2: 610 * p, g: 0.05 * v, d: 0.03 }); this.noise(d, t + 0.05, { f: 1500 * p, q: 1, g: 0.05 * v, d: 0.03 }); return; }

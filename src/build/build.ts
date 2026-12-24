@@ -8,6 +8,7 @@ import { MATS } from '../world/mats.ts';
 import { bake } from './bake.ts';
 import { Built } from './built.ts';
 import { drops, wetted } from './drops.ts';
+import { fields } from '../world/cloud.ts';
 import { LOOSE, type Col } from './mb.ts';
 import { ATLAS_W, K_FLOOR, MeshResult, VSTRIDE, buildMesh } from './mesher.ts';
 
@@ -43,12 +44,12 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     if (w.length) for (let j = 0; j < w[0].vCount; j++) for (let k = 0; k < 4; k++) { let v = 0; for (let q = 0; q < w.length; q++) v += b.data[at(q, j) + k] / w.length; for (let q = 0; q < w.length; q++) b.data[at(q, j) + k] = v; }
   }
   lower(s, m, b.data);
-  const lm = new Uint16Array(b.data.length);
+  const lm = new Uint16Array(b.data.length), nimbus = s.props.find((p) => p.type === 'cloud');
   for (let i = 0; i < lm.length; i++) { const v = b.data[i]; lm[i] = v === 0 ? 0 : toHalf(v); }
   return {
     sheet: s, vb: m.vb, ib: m.ib, chunks: m.chunks, chunksW: m.chunksW, chunksH: m.chunksH, propMeshes: m.propMeshes, water: m.water,
     faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
-    col, colStart, colList, way, rain, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
+    col, colStart, colList, way, rain, cloud: nimbus && fields(Number(nimbus.p.v ?? 0)), ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
   };
 }
 /** Somebody may sit down on a seat that is up (game/seats.ts), and then what is turned to the backrest now is turned to the ceiling. It gets as much light there as whatever else is on top in this row */
@@ -61,4 +62,4 @@ function lower(s: Sheet, m: MeshResult, data: Float32Array): void {
   }
 }
 /** buffers to hand over rather than copy when posting a Built between threads */
-export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer, ...(b.rain ? [b.rain.at.buffer as ArrayBuffer, b.rain.y.buffer as ArrayBuffer] : [])];
+export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer, ...(b.rain ? [b.rain.at.buffer as ArrayBuffer, b.rain.y.buffer as ArrayBuffer] : []), ...(b.cloud ? [b.cloud.buffer as ArrayBuffer] : [])];
