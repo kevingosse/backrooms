@@ -6,7 +6,7 @@
 
 ![Twelve of the places: flooded rooms with round openings, basins and lanes without an end, a mall, cubicles, an exam hall, a departure lounge, a metro station, a row of cinema screens, a foyer, and a street by day and by night](places.jpg)
 
-There are seventeen areas. Two of them only turn up further down. The other fifteen: the yellow rooms, offices, pools, a hotel, a basement, a clinic, somebody's home, a shopping mall, a car park, a school, an airport, a metro station, a cinema, and a street by day and by night. The street is indoors, and so is the runway.
+There are eighteen areas. Three of them only turn up further down. The other fifteen: the yellow rooms, offices, pools, a hotel, a basement, a clinic, somebody's home, a shopping mall, a car park, a school, an airport, a metro station, a cinema, and a street by day and by night. The street is indoors, and so is the runway.
 
 Every area has small rooms and large halls. Every area also has a hall without an end, in which you can walk in one direction for as long as you like. It still has ways out.
 
@@ -144,8 +144,6 @@ And then it got stranger:
 - **Somebody helps you push.** You were alone when you got in. Then somebody comes in behind you, puts both hands against the glass and pushes, and it goes a little faster than you wanted. They stay for a turn or two. When you get out and look round the door is empty and still turning. On the glass there are two hands, and they fade.
 - **Somebody goes ahead of you.** You see the back of them through the pane in front of you, and never get any closer. They have got out before you.
 - **It is still turning,** when you come into a hall and see it from far away. Somebody has just gone through it.
-
-No monsters, no jump scares.
 - **Somebody was here a second ago.** You come round a corner, and an office chair is still turning. A door is just falling shut, and there are steps behind it. The lid of a pan is still going round on the kitchen floor, faster and faster, until it lies still. You never see who it was. (It waits for you: none of this begins to run down before you can see it.)
 - **There is always one just ahead of you.** After a few times it is not one thing but several, one after the other, always in the next room.
 - **All of them.** Every chair in the open-plan office, wherever you look.
@@ -154,3 +152,15 @@ No monsters, no jump scares.
 - **Doors that swing both ways,** with a round window in them. They swing for a while behind everybody who goes through. Not only behind you: sometimes there are steps, one of them opens, and nobody comes through.
 - **Somebody holds it open for you.** It stays open until you are through. There is nobody behind it.
 - **There is an audience.** The seats in the cinema that are down are taken. They come while the numbers are on, one after the other, and stay for the whole film. When it says who made it they get up, all of them, and the seats fold up behind them. Go along a row while it is on: they stand up to let you through, one seat after the other, and sit down again behind you.
+- **Where the weather is made.** Walls like those of a cold store, grey floors, and in every room one kind of weather. A sun with a deck chair in front of it. A sheet of metal that is the thunder. Clouds of cotton wool on strings, rain in jars, one for every day of the week, and a rainbow whose seven colours are all there. (Nobody had mentioned the order.) In some of them it only rains on one thing in the middle: a chair, a bed, a cake with the candles still burning. There is a note next to it that says how it went.
+- **The hall where it rains.** From the ceiling, out of small holes, on whatever was standing there when it began: forty beds, the washing, a bus stop, somebody's living room with the television on, or rows of open umbrellas with nobody under them.
+- **It waits for you.** After a while the rain falls as fast as you walk, and no faster. Stand still and every drop hangs in the air where it was, and there is not a sound. Walk backwards and it goes back up into the ceiling.
+- **Stand there a little longer.** It begins to fall again, slowly, and you have not moved. It is not your walking it goes by now. Look round.
+- **All of it at once.** The drops fall into step. In the end the whole hall is hit by one single drop, everywhere, every second or so.
+- **There is a dry spot where you stand.** There is another one, and it is coming closer.
+- **The red umbrella.** All of them are black, only one is not. It is never quite where you saw it last. At some point it comes over, stops in front of you and is tilted back a little, the way somebody does it who wants to have a look at you. There is nobody under it. Then it goes back to its place.
+- **The barometer.** It only knows two kinds of weather, SAME and CHANGE, and it tells the truth: whenever you have been put somewhere else without noticing it, it notices. The hand goes over to CHANGE and takes half a minute to calm down. Some hang in other areas as well.
+- **Thunder.** Somebody has to do it, it says there, it does not do it by itself.
+- **The cloud.** It hangs in a room behind a rope, and it is a real one. From where you come in it looks like something. FROM HERE IT LOOKS LIKE A CHAIR, it says on a stand. Walk round it and it is only a cloud. The more often you come, the more it looks like somebody, and from then on it does that from everywhere. You can put your head into it.
+
+No monsters, no jump scares.
