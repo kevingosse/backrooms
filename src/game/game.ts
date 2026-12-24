@@ -122,7 +122,7 @@ export class Game {
   swap(b: Place, T: Iso, kind: string, note = ''): void {
     const a = this.cur, P = this.P, before = this.pose(), up = (T.ty ?? 0) / 100, com = { flick: this.flick, lamp: this.lamp, time: this.time, fog: this.fog, soak: this.soak, waterY: this.visWater(), reflY: this.reflY(), reflK: this.reflK }; let A: Float32Array | null = null;
     const snap = (g: GpuSheet, pose: Pose, free: Iso, art: FrameOpts['art'] = null): Float32Array => { const q = { g, pose, free, oldMix: this.oldMix, vis: this.vis, art, move: this.lift.moves(g), beam: this.shade.beam() }; return kind === 'paint' ? third(this.R.snap(q, this.tanV, this.aspect, com, 1440), 1440) : this.R.snap(q, this.tanV, this.aspect, com); };
-    if (this.proof) A = snap(a.g!, before, a.free, kind === 'paint' ? this.easel() : null);
+    if (this.proof) { this.R.rings = this.wake.data(); A = snap(a.g!, before, a.free, kind === 'paint' ? this.easel() : null); }
     const seam = kind === 'seam'; if (!seam) { const on = +(a.s!.tags.film ?? 0), next = +(b.s!.tags.film ?? 0), k = (f: number): number[] => this.lamps(f, f); this.R.captureLight(a.g!, b.g!, T, this.vis, this.oldMix, kind === 'turn', [this.before !== on ? k(this.before) : null, next !== on ? k(next) : null]); this.oldMix = 1; this.fadeT = 0; this.before = on; com.lamp = this.lamp = this.lamps(next, on); } // the copies share their light
     b.free = isoMul(a.free, isoInv(T));
     const x = isoPX(T, P.x / CELL, P.z / CELL) * CELL, z = isoPZ(T, P.x / CELL, P.z / CELL) * CELL, vx = rotVX(T.k, P.vx, P.vz), vz = rotVZ(T.k, P.vx, P.vz), cx = rotVX(T.k, P.cx, P.cz), cz = rotVZ(T.k, P.cx, P.cz);

@@ -1,15 +1,15 @@
 // Halls without walls: somebody walks across the seams of each area's, and every time they are put back into the block in the
 // middle the picture before is compared with the picture after. Can they get out again?
-// node test/endless.mjs [areas] [out.jpg]      e.g. 1,2 or, with seeds of their own, 7:8,8:12
+// node test/endless.mjs [areas] [out.jpg]      e.g. 1,2 or, with seeds of their own, 7:8,8:12. WANT=beach: a certain kind of hall
 import { open } from './browser.mjs';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const areas = (process.argv[2] ?? '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14').split(',').map((q) => q.split(':').map(Number)), out = process.argv[3], { browser, page, errors } = await open({ w: 960, h: 540, query: '?manual&nostart', quiet: true });
 try {
-  const r = await page.evaluate(async (areas, shots, evidence) => {
+  const r = await page.evaluate(async (areas, shots, evidence, want) => {
     const B = window.__bk, G = B.G, nap = window.nap, say = [], t0 = performance.now(), W = 480, H = 270; B.size(960, 540); const cv = document.createElement('canvas'); cv.width = W * 3; cv.height = H * areas.length; const x = cv.getContext('2d');
-    G.W.expand = () => {}; const ps = areas.map(([b, s]) => G.W.request({ seed: s ?? 40 + b, biome: b, exits: 3, weird: 0.5, field: true }, 9)); for (const p of ps) p.keep = true;
+    G.W.expand = () => {}; const ps = areas.map(([b, s]) => G.W.request({ seed: s ?? 40 + b, biome: b, exits: 3, weird: 0.5, field: true, ...(want ? { want: [want] } : {}) }, 9)); for (const p of ps) p.keep = true;
     for (const [i, p] of ps.entries()) {
       while (!p.g) { G.W.tick(); await nap(); if (p.failed || performance.now() - t0 > 40000) throw new Error('no hall for area ' + areas[i].join(':')); } G.proof = true; G.evidenceAt = +evidence; const before = G.onSwap, seams = []; const bot = new B.Bot(G, i + 1); bot.wander = 1; bot.nosy = 0.2; bot.run = true; G.onSwap = (r, a, b) => { bot.swapped(r.T, a.s, b.s); seams.push(r); }; G.enter(p);
       const s = p.s, t = s.tile, T0 = G.time; let far = 0, d = 0, ox = G.P.x, oz = G.P.z, stuck = 0, sx = G.P.x, sz = G.P.z, wx = 0, wz = 0, up = null, lost = 0; // walk straight on across the seams, turning at whatever is in the way. Out of a pit by the stairs, and where there are walls with holes in them by whatever way leads into the next block
@@ -24,7 +24,7 @@ try {
     }
     let torn = ''; if (G.evidence) { const E = G.evidence, w = 480, h = E.A.length / 4 / w, c = document.createElement('canvas'); c.width = w * 3; c.height = h; const q = c.getContext('2d'), D = new Uint8ClampedArray(E.A.length); for (let i = 0; i < D.length; i += 4) { for (let j = 0; j < 3; j++) D[i + j] = Math.abs(E.A[i + j] - E.Z[i + j]) * 6; D[i + 3] = 255; } [E.A, E.Z, D].forEach((a, i) => q.putImageData(new ImageData(new Uint8ClampedArray(a), w, h), i * w, 0)); torn = c.toDataURL('image/png'); say.push({ torn: E.rec.diff, pose: E.rec.pose, T: E.rec.T }); }
     return { say, torn, url: shots ? cv.toDataURL('image/jpeg', 0.9) : '' };
-  }, areas, !!out, process.env.EVIDENCE ?? 5e-3); // EVIDENCE=1e-4 shows what even the smallest differences are
+  }, areas, !!out, process.env.EVIDENCE ?? 5e-3, process.env.WANT ?? ''); // EVIDENCE=1e-4 shows what even the smallest differences are
   if (out) writeFileSync(out, Buffer.from(r.url.split(',')[1], 'base64')); if (r.torn) { const f = join(tmpdir(), 'torn-seam.png'); writeFileSync(f, Buffer.from(r.torn.split(',')[1], 'base64')); console.log('worst seam: before, after, difference x6:', f, JSON.stringify(r.say.pop())); } for (const q of r.say) console.log(JSON.stringify(q)); const ok = !errors.length && r.say.length === areas.length && r.say.every((q) => q.seams > 0 && !q.bad && q.inside && q.ways.split('/')[0] === q.ways.split('/')[1]);
   console.log('errors', errors.length, errors[0] ?? ''); console.log('endless:', ok ? 'ok' : 'FAIL'); process.exitCode = ok ? 0 : 1;
 } finally { await browser.close(); }
