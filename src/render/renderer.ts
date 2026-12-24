@@ -17,6 +17,7 @@ import { paintWords } from './words.ts';
 import * as SH from './shaders.ts';
 import { MatTextures, makeMaterials, materialPrograms } from './texgen.ts';
 import { paintAtlas } from './atlas.ts';
+import { FS_PANE } from './pane.ts';
 import { FS_TUB, FS_YARD } from './yard.ts';
 import { surf } from '../world/surf.ts';
 import { FS_SOLE, VS_SOLE, solesVao } from './soles.ts';
@@ -40,7 +41,7 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 /** things that are not where they have been put, by their number: how much further (x, z). null: not there at all */
 /** a lift that is somewhere else */
 /** which one of the shaders in yard.ts draws what is behind this window */
-const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].p.st === 5 ? 1 : 0);
+const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].type === 'rotorwing' ? 2 : s.props[m.prop].p.st === 5 ? 1 : 0), SIGHTS: [string, string][] = [[FS_YARD, 'yard'], [FS_TUB, 'tub'], [FS_PANE, 'pane']];
 const OFF = [-1, 0, -1, 0, 0, 0, 0, 1], DRY = [-1, 0, 0, 0], /** nobody at any of the windows out there, and all is lit that is usually lit */ NOBODY = [...new Array<number>(20).fill(0), ...YARD.chair, 0, 0, 0, 0, 0, 0], /** no room is being washed */ STILL = new Array<number>(24).fill(0);
 export type Moves = Map<number, [number, number] | null>;
 
@@ -146,7 +147,9 @@ export class Renderer {
   private all = false; private lazy = false; whole(): boolean { if (!this.all && this.rare.done()) { this.all = true; this.lap('all of it'); } return this.all; }
   private by(g: GpuSheet): Prog { return (this.main = g.b.sheet.tags.sea ? this.sea! : this.plain); }
   /** is everything there that is needed to draw this place? If not, it is being made */
-  can(b: Built): boolean { return !b.sheet.tags.sea || (this.sea ??= new Prog(this.gl, SH.VS_MAIN, SH.FS_SEA, 'sea')).done(); }
+  can(b: Built): boolean { const sea = !b.sheet.tags.sea || (this.sea ??= new Prog(this.gl, SH.VS_MAIN, SH.FS_SEA, 'sea')).done(); return (!b.sheet.rotor || this.through(2).done()) && sea; }
+  /** the program for windows of that kind, see sight() */
+  private through(k: number): Prog { return (this.sights[k] ??= new Prog(this.gl, SH.VS_MAIN, SIGHTS[k][0], SIGHTS[k][1])); }
   /** the slow half of start-up. Never blocks for long, so the workers can start and the page stays alive */
   async init(): Promise<void> {
     this.atlas = paintAtlas(this.gl); this.hand = paintWords(this.gl); this.lap('signs'); const all = [...this.paint, this.main, this.copy, this.ssao, this.shine, this.aoBlur, this.down, this.up, this.expo, this.post, this.pencil, this.diff, this.blit, this.easel, this.ground];
@@ -189,7 +192,7 @@ export class Renderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS_W, b.atlasH, gl.RGBA, gl.HALF_FLOAT, b.lm);
     const s = b.sheet; let raw: WebGLTexture | null = null; if (s.raw.some((v) => v > 0)) { raw = makeTex(gl, s.w, s.h, gl.RGBA8, gl.NEAREST); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(s.raw.buffer, s.raw.byteOffset, s.raw.byteLength)); }
     const mirrors: number[] = [], screens: number[] = [], pages: number[] = [], photos: number[] = [], arts: number[] = [], nest = b.propMeshes.findIndex((m) => b.sheet.props[m.prop].type === 'scalemodel');
-    for (const m of b.propMeshes) if (m.wCount) { const k = sight(s, m); this.sights[k] ??= new Prog(gl, SH.VS_MAIN, k ? FS_TUB : FS_YARD, k ? 'tub' : 'yard'); }
+    for (const m of b.propMeshes) if (m.wCount) this.through(sight(s, m));
     b.propMeshes.forEach((m, i) => { const t = b.sheet.props[m.prop].type; if (t.startsWith('photo')) photos.push(i); if (t === 'mural' || b.sheet.props[m.prop].p.art) arts.push(i); if (t.startsWith('mirror')) mirrors.push(i); else if (t.startsWith('crt') || t === 'photolive' || (t === 'filmscreen' && b.sheet.props[m.prop].p.live)) screens.push(i); else if (t === 'autocue' || (t === 'monitor' && b.sheet.props[m.prop].p.k === 3)) pages.push(i); });
     const bytes = b.vb.byteLength + b.ib.byteLength + b.lm.byteLength;
     // the GPU owns the bulk data now
@@ -206,7 +209,7 @@ export class Renderer {
   type(c: HTMLCanvasElement): void { const gl = this.gl; if (!this.words) this.words = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.words); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
   free(g: GpuSheet): void { const gl = this.gl; gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo); gl.deleteTexture(g.lm); if (g.raw) gl.deleteTexture(g.raw); }
 
-  /** how far round the door is that goes round, from where its wings were built (radians). There is only one. And what is behind its panes: the light in front of them (3) and behind them (3), then uWho and uLeft, see shaders.ts */ spin = 0; behind: number[] = new Array(14).fill(0);
+  /** how far round the door is that goes round, from where its wings were built (radians). There is only one. And what is behind its panes: the light in front of them (3) and behind them (3), then uWho and uLeft, see pane.ts */ spin = 0; behind: number[] = new Array(14).fill(0);
   /**
    * The moment of a swap. Lighting depends on things the player cannot see, so even a perfect twin of the
    * current view is lit slightly differently. Copy the light currently on screen into the layout of the new
@@ -292,13 +295,13 @@ export class Renderer {
       .f2('uLMSize', ATLAS_W, g.h).f4('uFree', cs, sn, near(free.tx), near(free.tz)).f('uFreeY', near((free.ty ?? 0) / CELL / 100)).f3('uEye', eye.x, eye.y, eye.z).f2('uYaw', Math.cos(eye.yaw), Math.sin(eye.yaw)).f4('uTurn', s.rotor?.x ?? 0, s.rotor?.z ?? 0, s.rotor ? Math.sin(this.spin) : 0, s.rotor ? Math.cos(this.spin) : 0).f('uOldMix', o.oldMix).f('uFlick', o.flick).f3('uLamp', o.lamp[0], o.lamp[1], o.lamp[2]).f3('uLampOld', o.lamp[3], o.lamp[4], o.lamp[5]).f('uTime', o.time)
       .f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]).f2('uRes', o.w, o.h).f('uReflY', o.reflY ?? 0).f('uReflOn', o.reflY != null ? 1 : 0).f('uReflK', o.reflK ?? 1).f('uZoom', Math.hypot(vp[1], vp[5], vp[9]) / 2).f('uGain', o.gain ?? 1).f2('uDye', o.dye?.[0] ?? 0, o.dye?.[1] ?? 0).f4('uSuds', this.suds[0], this.suds[1], this.suds[2], this.suds[3])
       .f4('uWater', o.waterY ?? 0, Math.min(12, this.rings.length >> 2), 0, o.waterY != null ? 1 : 0).f('uTide', +(g.b.sheet.tags.tide ?? -99)).f4('uShore', ...surf(o.time)).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip ? 1 : 0).f4('uClip', ...((o.clip ?? [0, 0, 0, 1]) as [number, number, number, number]));
-    rays(p); if (s.rotor && p === this.rare) { const q = this.behind; p.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); } if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
+    rays(p); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
-    const prints: [number, number, PropMesh[]][] = [], rest: [number, number, PropMesh[]][] = [], views: [number, number, PropMesh[]][][] = [[], []], late = (x: number, z: number, l: PropMesh[]): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); for (const k of [0, 1]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w]); } if (a.length && able) rest.push([x, z, a]); if (c.length) prints.push([x, z, c]); };
+    const prints: [number, number, PropMesh[]][] = [], rest: [number, number, PropMesh[]][] = [], views: [number, number, PropMesh[]][][] = [[], [], []], late = (x: number, z: number, l: PropMesh[]): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length) for (const k of [0, 1, 2]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w]); } if (a.length && able) rest.push([x, z, a]); if (c.length) prints.push([x, z, c]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
-    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } for (const k of [0, 1]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k ? this.tub : this.yard; for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l] of views[k]) { r.f2('uShift', x, z); for (const m of l) more(m.wStart, m.wCount); done(); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
+    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } for (const k of [0, 1, 2]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k === 2 ? [] : k ? this.tub : this.yard, q = this.behind; if (k === 2) r.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l] of views[k]) { r.f2('uShift', x, z); for (const m of l) more(m.wStart, m.wCount); done(); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
     if (t) { // the same block again and again, as far as one can see
       const px = eye.x / CELL, pz = eye.z / CELL;
       for (const [i, j, cells] of this.blocks(s, vis)) {

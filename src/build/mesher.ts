@@ -14,7 +14,7 @@ import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, fl
 import { HOLE, RING, SEAM, inShaft } from '../world/spiral.ts';
 import { Col, F_ART, F_DYE, F_STATIC, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
 import { buildProp } from '../gen/props.ts';
-import { MATS, X_VIEW, X_WATER, X_WORD, isInk, isRare, noseOf } from '../world/mats.ts';
+import { MATS, X_WATER, X_WORD, isInk, isRare, isSight, noseOf } from '../world/mats.ts';
 
 export const ATLAS_W = 1024;
 export const VSTRIDE = 36;
@@ -293,7 +293,7 @@ export function buildMesh(s: Sheet): MeshResult {
   const pv = new Float32Array(pvTotal * 3), pn = new Float32Array(pvTotal * 3);
   let q = 0, mi = 0; const wetAt = (x: number, z: number): number => { const a = Math.floor(x / CELL), b = Math.floor(z / CELL); return a >= 0 && b >= 0 && a < s.w && b < s.h && s.wet[b * s.w + a] ? 1 : 0; };
   /** who draws it: 0 the shader for nearly everything, 1 the one that knows everything, 2 and 3 the same for what is printed on something, 4 the one for what is outside */
-  const kind = (mb: MB, i: number): number => { const v = mb.idx[i] * 4, m = mb.m[v]; return m === X_VIEW ? 4 : (isInk(m) ? 2 : 0) + (isRare(m) || (mb.m[v + 2] & F_ART) !== 0 ? 1 : 0); };
+  const kind = (mb: MB, i: number): number => { const v = mb.idx[i] * 4, m = mb.m[v]; return isSight(m) ? 4 : (isInk(m) ? 2 : 0) + (isRare(m) || (mb.m[v + 2] & F_ART) !== 0 ? 1 : 0); };
   for (const mb of mbs) {
     const nv = mb.verts; if (!nv) continue;
     const pm = propMeshes[mi++], base = nvS + pm.vStart;

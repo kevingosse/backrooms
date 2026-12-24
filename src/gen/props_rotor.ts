@@ -70,6 +70,8 @@ defProp('rotorwing', (b, _p, r) => {
   for (const s of [-1, 1]) scrawl(b, r, 'KEEP GOING', [s * 0.0078, (a0 + a1) / 2 + 0.41, c], s > 0 ? [0, 0, -1] : [0, 0, 1], [0, 1, 0], 0.05, 0x2c2e2a, s < 0);
   // brushes: they are what one hears
   b.mat(M.pFabric, 0x1c1a18); b.box(0, (y0 + H) / 2 - 0.01, -(o + 0.006), 0.016, y1 - y0 + 0.02, 0.014, { b: 0.003 }).box(0, 0.017, -(i + o) / 2, 0.014, 0.014, o - i, { b: 0.002 }).box(0, H - 0.012, -(i + o) / 2, 0.014, 0.02, o - i, { b: 0.002 });
+  // wherever it has been turned to, it is there for whoever sees any of the four cells they go round in
+  for (const [x, z] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) b.haze(x * 0.8485, z * 0.8485);
 });
 
 /** what one sees of it from outside */
