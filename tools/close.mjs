@@ -1,0 +1,18 @@
+// a thing where it stands: node tools/close.mjs out.jpg "area:seed:type[#n][:dist[:pitch[:dy]]],…" [width]. A seed with f at the end: an endless place.
+// type pose: over the shoulder of whoever comes in. PHOTOS=1 takes pictures in a dozen places first, for what hangs in the museum
+import { open } from '../test/browser.mjs';
+import { writeFileSync } from 'node:fs';
+const [out, list, cw = '620'] = process.argv.slice(2), photos = !!process.env.PHOTOS; const { browser, page, errors } = await open({ w: 1600, h: 900, query: '?manual&nostart' });
+try {
+  const r = await page.evaluate(async ({ list, CW, photos }) => {
+    const B = window.__bk, G = B.G, CH = Math.round(CW * 9 / 16); B.size(1600, 900); const log = [], ask = async (l) => { const t0 = performance.now(); while (l.some((p) => !p.g && !p.failed)) { G.W.tick(); await new Promise((r) => setTimeout(r, 4)); if (performance.now() - t0 > 160000) throw new Error('timeout'); } };
+    const P = new B.Prints(G, G.R.canvas, 7), guests = ['22:14 YOU', 'STAYED FOR 11 MINUTES', '23:02 YOU', 'STAYED FOR 4 MINUTES', '17:20 YOU', 'DID NOT SIGN', 'TOMORROW 20:31 YOU']; G.W.guests = guests; const ps = (photos ? [0, 2, 3, 6, 7, 9, 10, 12, 13, 14, 15, 1] : []).map((b, i) => G.W.request({ seed: 30 + i, biome: b, exits: 3, weird: 0.6 }, 1)); await ask(ps); G.fade = 1; let n = 0; for (const p of ps) { if (!p.g) continue; const q = B.poses(p, 6, 3, false)[0]; if (!q) continue; B.look(p, q); for (let i = 0; i < 4; i++) G.render(0.5); if (!n) { for (let i = 0; i < 20; i++) P.update(0.1); G.render(0.5); } if (P.take(['NOBODY ELSE WENT THIS WAY', 'YOU DID NOT NOTICE', 'NOT LOST YET'][n % 3])) n++; } if (photos) log.push('taken ' + n);
+    const R = Math.PI / 180, items = list.split(',').map((q) => q.split(':')), places = new Map(), c = document.createElement('canvas'), cols = 3; c.width = CW * cols; c.height = CH * Math.ceil(items.length / cols); const x = c.getContext('2d'); x.font = '13px monospace'; let k = 0;
+    for (const [b, sd, type, dist = '1.2', pitch = '0', dy = '0'] of items) {
+      const key = b + ':' + sd; if (!places.has(key)) { const m = G.W.request({ seed: parseInt(sd), biome: +b, exits: 3, weird: 0.6, ...(sd.endsWith('f') ? { field: true } : {}), guests }, 9); await ask([m]); places.set(key, m); log.push(key + ' ' + (m.g ? 'ok ' + m.s.props.length + ' props, hall ' + m.s.rooms.map((r) => r.hall && r.hall.kind).filter(Boolean).join() : 'failed')); }
+      const m = places.get(key); if (!m.g) continue; const [ty, no = '0'] = type.split('#'); let q; if (ty === 'pose') { const l = B.poses(m, 8, 5, false); q = l[+no % (l.length || 1)]; if (!q) { log.push('no view of ' + key); continue; } } else { const o = m.s.props.filter((o) => o.type === ty)[+no]; if (!o) { log.push('no ' + type + ' in ' + key); continue; } const a = o.yaw * R, d = +dist; q = { x: o.x + Math.sin(a) * d, z: o.z - Math.cos(a) * d, yaw: a + Math.PI, pitch: +pitch }; }
+      B.look(m, q); if (ty === 'pose') for (let i = 0; i < 90; i++) G.step(1 / 30, { fwd: 0, side: 0, dyaw: 0, dpitch: 0, run: false }); for (let i = 0; i < 6; i++) { G.playback.update(1 / 30); G.render(0.3); } x.drawImage(G.R.canvas, (k % cols) * CW, ((k / cols) | 0) * CH, CW, CH); x.fillStyle = '#f33'; x.fillText(key + ' ' + type, (k % cols) * CW + 6, ((k / cols) | 0) * CH + 16); k++;
+    } return { url: c.toDataURL('image/jpeg', 0.92), log };
+  }, { list, CW: +cw, photos });
+  writeFileSync(out, Buffer.from(r.url.split(',')[1], 'base64')); console.log(r.log.join('\n')); console.log('errors', errors.length, errors.slice(0, 2).join('\n'));
+} finally { await browser.close(); }

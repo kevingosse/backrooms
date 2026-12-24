@@ -1,0 +1,10 @@
+// what differs outside the room between two of its versions? Nothing should. node tools/run.mjs tools/revdiff.ts id versionA versionB [seed]
+import { makeSheet } from '../src/gen/make.ts';
+import { ATTRACTORS, ATTRACTOR_IDS } from '../src/gen/attractors.ts';
+import { finishSheet } from '../src/build/build.ts';
+(globalThis as any).NOBAKE = true;
+const id = process.argv[2], ra = +process.argv[3], rb = +process.argv[4], i = ATTRACTOR_IDS.indexOf(id), seed = process.argv[5] ? +process.argv[5] : 300 + i, make = (rev: number, own?: any): any => { const s = makeSheet({ seed, biome: ATTRACTORS[id].biome, exits: 3, weird: 0.6, twins: 2, own, attractor: { id, rev } } as any); finishSheet(s, 0); return s; };
+const Z = make(0), A = ra ? make(ra, Z.twins) : Z, B = make(rb, Z.twins); console.log('size', A.w, A.h, B.w, B.h, 'seed0', A.tags.seed0, B.tags.seed0, 'try', A.tags.try0, B.tags.try0, 'rooms', A.rooms.length, B.rooms.length, 'props', A.props.length, B.props.length);
+for (const k of ['open', 'room', 'floorH', 'ceilH', 'fMat', 'cMat', 'wMat', 'tilt', 'wet', 'eN', 'eW', 'raw']) { let n = 0, ex = ''; for (let c = 0; c < A[k].length; c++) if (A[k][c] !== B[k][c]) { n++; ex ||= `${c % (k === 'eW' ? A.w + 1 : A.w)},${(c / (k === 'eW' ? A.w + 1 : A.w)) | 0}: ${A[k][c]} -> ${B[k][c]}`; } if (n) console.log(k, n, ex); }
+const key = (p: any): string => [p.type, p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), p.yaw, JSON.stringify(p.p), p.seed].join(' '), a = new Set(A.props.map(key)), b = new Set(B.props.map(key)); const out = (l: any[], o: Set<string>, t: string): void => { const m = l.filter((p) => !o.has(key(p)) && !p.ident); console.log(t, m.length); for (const p of m.slice(0, 12)) console.log('   ', key(p).slice(0, 200)); }; out(A.props, b, 'only in ' + ra); out(B.props, a, 'only in ' + rb);
+let n = 0, m = 0; for (let c = 0; c < A.open.length; c++) if (A.desc[0][c] !== B.desc[0][c]) { if (A.ident[c] || B.ident[c]) m++; else n++; } console.log('desc differ: marked', m, 'others', n, 'landmark at', A.tags.ax, A.tags.az, 'maxCeil', A.maxCeil, B.maxCeil);

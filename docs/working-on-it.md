@@ -2,6 +2,8 @@
 
 This page is for people who want to change something. The names of the files and tests give away a lot of what is in the game. [Back to the front page](../README.md)
 
+Before you change something, have a look at the [notes](notes.md): conventions, limits and traps.
+
 It needs Node 22 or newer. `npm ci` once, then:
 
 ```
@@ -30,7 +32,7 @@ Whatever is pushed to `master` is built and [put online](https://kevingosse.gith
 | `src/game/` | the walk itself, the list of finds, and everybody who isn't there when you look |
 | `src/audio/`, `src/ui/` | generated sound, the paperwork |
 | `test/` | `*.test.ts` run in Node, `*.mjs` in a browser |
-| `tools/` | small programs that answer one question about the generator each: `node tools/run.mjs tools/plan.ts out.png 1 4 3` draws floor plans |
+| `tools/` | small programs that answer one question each, see [below](#tools) |
 
 To add a room of your own, add an entry to `src/gen/attractors.ts`. `node test/run-unit.mjs kin` tells you whether you can be pulled into it without a seam.
 
@@ -68,5 +70,27 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/scene.mjs out.jpg dog:2 1` | photos of one room with an identity, at one attempt |
 | `node test/list.mjs out.jpg` | the list of what has been found: empty at first, filled by a walk, still there on the next visit |
 | `BROWSER=firefox node test/first.mjs out.jpg` | the first seconds as a visitor gets them, in another browser |
+
+## Tools
+
+Those that end in `.ts` ask the generator and need no browser: `node tools/run.mjs tools/plan.ts …`. Those that end in `.mjs` take pictures or measure in one. The first line of each file says what it wants to know. Areas are numbers from 0 to 16, in the order of `src/gen/biomes.ts`.
+
+| | |
+|---|---|
+| `plan.ts out.png 1 4 3` | floor plans |
+| `find.ts piano 0,3,6 1 20` | the places that have one of these |
+| `whois.ts 0,3,20.4,17.5` | what stands near that point |
+| `views.ts dog 5 0,1`, `revdiff.ts dog 0 1` | a room with an identity: from how many views can one be moved into it, and do its versions differ where they must not? |
+| `overlap.ts 0 1 20`, `poke.ts 1`, `inside.ts` | things that stand inside each other, stick through walls or are inside out |
+| `toldwhere.ts 1 10`, `toldone.ts 1 20 0:coat` | where the described things end up, and how often one of them finds a place |
+| `layout.ts 1`, `ends.ts`, `greet.ts 1` | why layouts fail |
+| `vcount.ts "chair;bed:w=1.4"` | how many corners a thing has |
+| `things.mjs out.jpg 3 640 "chair@25,2.2,1.62,.5"` | a thing from chosen sides |
+| `close.mjs out.jpg 0:3:chair:2:-.4` | a thing where it stands in a place |
+| `land.mjs out.jpg dog 0,1,2`, `stand.mjs` | a room with an identity, all versions, or from chosen places |
+| `rooms.mjs out.jpg 0:3`, `tour.mjs out.jpg 0,3,7`, `wide.mjs out 0:7` | every room of a place, random views of an area, large views without writing |
+| `rows.mjs out 1 60` | moves, before and after, as large pictures |
+| `speed.mjs 0:7`, `loud.mjs tv` | how long a picture takes, how loud a sound is |
+| `online.mjs https://… out.jpg` | the game at its real address, as a visitor gets it |
 
 Things to add to the address: `#123` starts with seed 123, `#found=…` brings a list of finds along, `?new` starts from the beginning even if you have been here before, and `?manual` does nothing at all until a test tells it to.

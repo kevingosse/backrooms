@@ -1,0 +1,5 @@
+// how often does a described thing find a place if it is wanted? node tools/run.mjs tools/toldone.ts 1 20 area:id,area:id
+import { makeSheet } from '../src/gen/make.ts';
+import { TOLD } from '../src/gen/told.ts';
+const [from, to, list] = process.argv.slice(2);
+for (const q of list.split(',')) { const [b, id] = q.split(':'), type = TOLD.find((t) => t.id === id)?.type; if (!type) { console.log(`nothing is called ${id}. There are: ${TOLD.map((t) => t.id).join(' ')}`); continue; } const hit: string[] = [], kinds: Record<string, [number, number]> = {}; let n = 0; for (let seed = +from; seed <= +to; seed++) { let s; try { s = makeSheet({ seed, biome: +b, exits: 3, weird: 0.5, told: [id] }); } catch (e) { console.log(b, seed, String(e).slice(0, 80)); continue; } n++; const p = s.props.find((o) => o.type === type), hall = s.rooms.map((r) => r.hall?.kind).filter(Boolean).join('+') || '-'; kinds[hall] ??= [0, 0]; kinds[hall][1]++; if (p) { kinds[hall][0]++; hit.push(`${seed}${p.p.k ? '(' + p.p.k + ')' : ''}`); } } console.log(q, hit.length + '/' + n, JSON.stringify(kinds), hit.join(' ')); }

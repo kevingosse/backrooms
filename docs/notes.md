@@ -1,0 +1,75 @@
+# Notes for changing things
+
+Conventions, limits and traps, most of them found out the hard way. It gives away a lot of what is in the game. [Working on it](working-on-it.md) has the commands and says where things are, [How it works](how-it-works.md) explains the idea.
+
+## The rules a move depends on
+
+- **What is on screen may only depend on the cells in view**, and on where the viewer stands relative to them. Everything else follows from this. If something depends on a cell that is out of view, on the room as a whole or on the axes of the room, it shows as a seam sooner or later.
+- Every move goes through `Game.swap(b, T, kind, note)`, and every caller asks `Game.same(b, T)` first. That compares the fingerprint and the floor height of all cells in view, and of all cells a body could touch where it stands, and makes sure that there is a way out over there. If they don't match, the move just doesn't happen. That is never an error.
+- Fingerprints (`computeDescriptors` in `src/world/sheet.ts`) are made when a place is built. A thing counts in every cell its triangles touch. If you change its type or parameters afterwards, recompute its `id` with `propHash`. `VisibleSet` and `Player.passable` read the walls live, so `setEdge` at run time changes the view and the way at once, and nothing else.
+- Mirrors, live screens and everything else that shows a different picture depending on the world forbid moves while they are in view: `showsElsewhere()`.
+- Light from cells out of view comes along and fades (`captureLight`, 4.5 s). Fog, brightness and water colour belong to a hall or an area and change slowly (`Game.air`).
+- Whatever moves on its own may only depend on `G.time`, which is the same on both sides of a move.
+- Wall ends stick out 8 cm into the picture while their wall is out of view. They are compared separately (`post`).
+- Floors with `rough` up to 0.65 reflect, in one plane at one height. A room with a picture painted across it needs a floor that doesn't.
+
+## Numbers and directions
+
+- A cell is 1.2 m (`CELL`), walls are 16 cm thick. Heights are whole centimetres in the sheet and metres in the mesh. The body has a radius of 0.25, is 1.7 high, sees from 1.62 and climbs up to 0.34 (all in m).
+- Directions: 0 north (−z), 1 east (+x), 2 south, 3 west. Yaw 0 looks north, a quarter turn more looks east. Things count in degrees, the player in radians.
+- Walls: `eN[z * w + x]`, but `eW[z * (w + 1) + x]`. Use `getEdge` and `setEdge`. An edge towards solid rock is stored as open, so ask `sideKind()` or `isFull()`.
+- An opening takes the whole side of a cell and is 1.04 m wide inside. In a niche one cell wide, only 40 cm are left to stand in.
+- `Room.ceil` is measured from `Room.floor`. Water needs a room with floor 0 and lies at −6 cm.
+- Places that repeat have blocks of 36 cells, so the bays of a hall must divide 36. Patterns repeat after 160 cells.
+
+## Things
+
+- A thing faces −z and has its back at z = 0, against the wall. Free-standing ones (chair, table, rug, gurney) are centred and need `out` to stand at a wall. Against the wall on side d the yaw is `(d * 90 + 180) % 360`, for something that looks towards d it is `d * 90`.
+- Register it with `defProp(name, (b, p, r) => …)` and import the new file in `src/gen/props.ts`. Before you invent a parameter, check that nothing else gives it another meaning: `fl` is a bad tube on lamps and "lies on the floor" on written words.
+- `b.surf(nu, nv, f)` has its normal along du × dv. An upright tube with v going up needs `a = -u * 2π`, a disc on the floor with v going outwards `a = +u * 2π`. `tools/inside.ts` finds the ones that are inside out.
+- Keep 3 to 4 mm between surfaces that would lie in one plane, 5 mm from walls. Otherwise they flicker or show patches with hard edges.
+- `occBox` and `occCyl` stop people and throw a shadow, on the thing itself too. `{ light: false }` only stops people, `{ solid: false }` only throws the shadow. What is lower than 0.34 m gets climbed. Things without either belong into `FLAT` in `src/gen/solid.ts`.
+- `b.sdf(…)` needs a cell of air on every side, and `.tri()` with cloth or fur, or the pattern shows contour rings.
+- `emit()` is for what gives light itself. Pictures that are lit by the room use `b.mat(…).quad(…)`.
+- `b.turning(from, x, z, w)` makes everything built since `from` go round an upright axis. It must stay inside its cell and cannot throw a shadow.
+- Lamps that look right (parameter `i`): panel 6.5 to 10, slot 7 to 11, batten 17 to 34, downlight 32 to 92, dome 42 to 170, spotlight 1300 to 1700. A lamp that is lit has `on: 1`. High halls multiply by `(ceiling / 270) ** 1.1`.
+- Things made from hearsay need a bright place, or nobody sees what is wrong with them: `bright(D, R)` in `src/gen/decor_told.ts`.
+
+## Rooms and halls
+
+- A room with an identity (`src/gen/attractors.ts`) must be the same in all its versions except in cells with something of its own (`ident`). `tools/revdiff.ts` shows what differs. It also needs enough views that don't show any of these things, or nobody can be moved into it: `tools/views.ts`. Around 14 is good.
+- Builders of such rooms must not use the shared random numbers `g.r`. New random decisions in the decoration come last or get a generator of their own, `new RNG(hashInts(seed, number, area))`. One more call in the middle changes every place after it.
+- Things in halls have to stand where the pattern allows it: `items()` in `src/gen/halls.ts`. They are only placed there if they leave a way (`settle`).
+- The mesher leaves out things that are not `fixed` and touch cells copied from another place.
+- A new area needs an entry in each of these: `world/mats.ts`, `gen/biomes.ts`, `gen/gen.ts`, `gen/make.ts`, `gen/halls.ts`, `gen/decor.ts`, `gen/drift.ts`, `gen/decor_told.ts`, `gen/decor_beyond.ts`, `audio/sound.ts`, `game/scribe.ts`, `game/finds.ts`. Without an entry in `PLANS` (`halls.ts`) its endless places cannot be built. And run `npm run check` early: esbuild says nothing about a missing import, and then every place fails.
+- New materials go to the end of `M`. The ids must stay below 200.
+
+## What it should feel like
+
+- Everything stays real. What is wrong are things, rooms and people, never the picture: no filters, no drawing styles. The one area that looks drawn was the one that didn't work out.
+- People are rare and far away, or on a screen, in a mirror, behind glass. They are gone when you look for them, and nobody ever does anything to you.
+- If something changes the player's body or camera, they must be able to see why, and to undo it.
+- New things are found by walking into them. No signs, no arrows, no bait.
+- Nothing in the readme, the commit messages or the list says what there is to find.
+
+## Shaders
+
+- GLSL is compiled in the browser, so `npm run check` says nothing about it. After a change look at one picture, or run `node test/boot.mjs`.
+- The main shader takes 5 to 7 s to compile on a cold start. The loop over the eight beams in `shafts()` costs about 2 s of that. Measure before adding more loops.
+- All 16 texture units are taken. A pass must bind every sampler its program knows, or WebGL reports two types in one unit.
+- Special surfaces have ids from 200 (`X_…` in `src/world/mats.ts`), the next free one is 233. Those that are blended over the rest are listed in `isInk`. The last branch in the main shader is water, so a new one needs its own `else if` before it.
+- `cast` is a reserved word. `uEye` is the camera. `hash()` returns exactly 1 for one pixel in 65,536. In loops use `textureLod`.
+
+## Sound
+
+- Everything is made in `src/audio/synth.ts`. New sounds are always too loud or too quiet at first: measure them with `tools/loud.mjs`. The background has a mean of −35 to −31 dB, single things −49 to −38 with peaks from −20 to −12.
+- Whatever makes a sound once must be placed in the room at once (`spot()`), or it comes from everywhere.
+
+## Tests
+
+- Never start a browser with puppeteer directly. `test/browser.mjs` makes sure that it cannot take hold of the real mouse, runs at the lowest priority and is the only one. The others wait.
+- Places are only finished while `G.W.tick()` runs and the page gets time to breathe: `await nap()`. A loop of `G.step()` alone is so fast that nothing is ever ready.
+- Puppeteer gives up on a call after a few minutes. Start long loops in the page without waiting for them and ask now and then, as in `tools/rows.mjs`.
+- A test that runs out of time on a busy computer says nothing about the game. Run it again before you look for the fault.
+- A move that is not clean always has a cause. Three rare ones were only found after hours of walking: `test/where.mjs` names the wall. An explanation counts once it reproduces the fault in the old build.
+- A long run is worth as much as the places it saw. Look at `saw` in the output of `test/soak.mjs` before you trust it.
