@@ -9,7 +9,7 @@ import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoMul, isoPX, isoPZ } from '../core
 import { RNG, hashInts } from '../core/rng.ts';
 import { BILLS, EXITS, PICTURES } from '../world/atlas.ts';
 import { M, isDay } from '../world/mats.ts';
-import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, WATER, addProp, deeper, getEdge, isOpen, ledge, onFoot, setEdge, slope } from '../world/sheet.ts';
+import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, WATER, addProp, deeper, getEdge, isOpen, ledge, onFoot, propHash, setEdge, slope } from '../world/sheet.ts';
 import { below } from '../world/sun.ts';
 import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
 import { EARLIER, EXHIBITS, LATEST, VISITOR } from './museum.ts';
@@ -23,6 +23,8 @@ export interface Hall {
   L: Iso;
   /** the size of one bay. Columns stand on its corners. m: what they are made of, 0 like the walls */
   px: number; pz: number; col: '' | 'roundcol' | 'pillar'; w: number; m: number;
+  /** a beach that has walls: how many cells it is wide, and its first and last row */
+  shore?: [number, number, number];
   /** where the water is: '' nowhere, 'sea' everywhere but along the walls, 'flood' right up to them, 'tanks' one basin per bay, 'lanes' long ones, 'wade' ankle-deep everywhere, 'canal' where the tracks would be */
   water: string; deep: number; rim: number; bed: number;
   /** how the daylight gets in: '' not at all, 'strip' along the middle of every bay, 'wells' one opening in each, 'vault' at the top of a barrel. up: how far above the ceiling the panes are (cm), sag: how far the barrel comes down (cm) */
@@ -308,12 +310,37 @@ export function wallAt(h: Hall, x: number, z: number, d: number): number {
 export interface Item { t: string; u: number; v: number; yaw: number; p?: PropParams; /** what to try if there is no room for it */ or?: Item; y?: number; /** cells around it that have to belong to the hall as well: across, and along u if that is another number */ r?: number; ru?: number; /** it takes up the floor */ solid?: boolean; /** it hangs on the wall in this direction of the pattern, or not at all */ wall?: number; /** y is measured from the ceiling */ top?: boolean; /** it stands on the level of the hall, whatever is below, and p.h is how far up it is from there to the ceiling */ abs?: boolean; /** one can walk through the middle of it, or over all of it: half as wide as this, in cells */ gap?: number; /** its p.h is how high the hall is */ full?: boolean; /** does not mind water */ wet?: boolean; /** not in front of a door */ off?: boolean; /** all of it lies so much lower than the hall (cm), and is level there */ lev?: number; /** in this direction of the pattern the floor ends */ rim?: number; /** it is overhead: it does not matter what is under it */ hang?: boolean; /** only where the ceiling is as high as that (cm) */ under?: number; /** only if there is a set in this cell of the pattern, or right next to it */ by?: [number, number] }
 /** somebody has packed it, and it has a name on it. It is always the same name */
 export const bag = (r: RNG): PropParams => ({ k: r.chance(0.35) ? 1 : 0, c: r.pick([0x2f4a63, 0x1b1d20, 0x7a3b34, 0x4b5a48, 0xb8963e, 0x8d9296, 0x2c5a50]), h: r.pick([0.52, 0.64, 0.64, 0.72]), up: r.chance(0.7) ? 1 : 0 });
+/** what they have made of sand: a thing, how wide it is and how long */
+const MODELS: readonly (readonly [string, PropParams, number, number])[] = [['dog', { v: 0 }, 0.6, 1], ['sofa', { n: 2 }, 1.7, 0.9], ['crt', { k: 2, s: 0.8 }, 0.9, 0.7], ['tub', {}, 0.8, 1.7], ['car', { on: 0 }, 1.72, 4.3], ['bed', { w: 1.1 }, 1.1, 2], ['desk', {}, 1.4, 0.7], ['toilet', {}, 0.5, 0.7], ['piano', {}, 1.5, 0.7]];
 /** what stands in one bay. Always the same number of draws in the same order would be asking too much: each bay has its own q */
 export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
   const o: Item[] = [], lo = 1, w = HALF / CELL, few = (p: number): boolean => q.chance(p), all = new RNG(h.seed), odd = (U + V) & 1; // all: the same for every bay
   if (h.kind === 'rings') { // now and then the hole has turned out too small
     const wall = (u: number, v: number, yaw: number): void => { const small = few(0.035); o.push({ t: 'ringwall', u, v, yaw, p: { m: h.m, r: small ? 0.7 : h.w, y: small ? 1.35 : h.w > 2.5 ? 1.9 : 1.75 }, abs: true, r: yaw ? 2.9 : 0.2, ru: yaw ? 0.2 : 2.9, wet: true, gap: small ? 0 : 1.1 }); };
     wall(3, 0, 0); if (!(h.seed & 1) || mod(V, 3) === 1) wall(0, 3, 90); else if (few(0.4)) o.push({ t: 'poolsteps', u: w, v: 3, yaw: 90, p: { w: 1.9, n: q.pick([3, 3, 3, 5]), m: h.m }, abs: true, r: 0.7, ru: 0.02, wall: 3, wet: true, solid: true, off: true });
+  }
+  if (h.kind === 'beach') { // what people do at the sea, as far as anybody has heard
+    const [W, v0, v1] = h.shore ?? [36, -1, -1], n0 = mod(U, 3), at = n0 * 12, what = all.weighted([['row', 2.4], ['chairs', 1.6], ['sand', 1.8], ['huts', 2.2], ['one', 1.4]] as const), hue = all.pick([0x2f6f8f, 0xb5433a, 0xd8a53a, 0x3f7f62]), spots: number[][] = [];
+    /** r, ru: half as long and half as wide as it is (cells) */
+    const it = (t: string, u: number, v: number, yaw: number, p: PropParams, r: number, ru = r, e: Partial<Item> = {}): boolean => { if (at + u + Math.min(ru, 0.5) > W || spots.some(([x, z, a, b]) => Math.abs(u - x) < ru + a + 0.12 && Math.abs(v - z) < r + b + 0.12)) return false; spots.push([u, v, ru, r]); o.push({ t, u, v, yaw, p, r, ru, lev: 0, solid: true, off: true, ...e }); return true; };
+    const somewhere = (v: number, dv: number, f: (u: number, v: number) => boolean): void => { for (let i = 0; i < 5; i++) if (f(q.range(1.4, 10.6), v + q.range(-dv, dv))) return; }, bits = (u: number, v: number): boolean => it('bucket', u, v, q.irange(0, 359), { c: q.pick([0xb5433a, 0x2f6f8f, 0x3f7f62]), c2: q.pick([0xd8b13e, 0xe9e4d4]) }, 0.2, 0.25);
+    if (what === 'row') for (let i = 0; i < 8; i++) { // whoever has been here the longest is the reddest, and the last one has gone
+      const u = 0.8 + i * 1.5 + q.range(-0.12, 0.12), t = (at + u) / (W - 1.2), v = q.weighted([[0, 3], [1, 3], [2, 3], [3, 2], [4, 1.4]] as const); if (few(0.1) && t < 0.9) continue;
+      it('sunbather', u, 8.3 + q.range(-0.25, 0.25), 180 + q.irange(-5, 5), t > 0.965 ? { v: 9, t: q.int(7) } : { v, t: q.int(7), pose: v === 1 ? 0 : q.int(4), c: q.int(4), red: Math.round(Math.pow(t, 1.3) * 110) / 100 }, 0.8, 0.45);
+    }
+    if (what === 'chairs') { const back = all.chance(0.5), odd = all.int(18); for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { if (few(0.05)) continue; const one = !j && n0 * 6 + i === odd; it('deckchair', 1.1 + i * 2 + j * 0.6, 9 - j * 2.4, (back !== one ? 0 : 180) + q.irange(-4, 4), { c: hue, s: one ? 0 : 1 }, 0.5, 0.35); if (!j && i % 3 === 1 && few(0.6)) it('parasol', 2.1 + i * 2, 9.3, 0, { h: 2.25, c2: hue }, 0.25); } }
+    if (what === 'sand') { // they have been good at it for a while
+      const [t, p, w, l] = all.shuffle([...MODELS])[n0], big = l > 3, v = big ? 7.4 : 8.2, a = (big ? w : l) / 2 / CELL + 0.3, b = (big ? l : w) / 2 / CELL + 0.3; if (it('mound', 6, v, big ? 90 : 180, { w: w + 0.7, l: l + 0.7, h: 0.08 }, a, b, { solid: false })) o.push({ t, u: 6, v, yaw: big ? 90 : 180 + all.irange(-20, 20), p: { ...p, qk: M.sand }, r: a, ru: b, lev: 0, solid: true, off: true, y: -0.012 }); bits(6 + b + 0.5, 9);
+    }
+    if (what === 'huts') { // and somewhere to change. into what, nobody has said
+      const step = 1.9, who = all.int(5) + 1; for (let k = Math.max(0, Math.ceil((at - 1.3) / step)); 1.3 + k * step < at + 12; k++) { const u = 1.3 + k * step - at, p = { n: k + 1 === who + 2 ? who : k + 1, c: [hue, 0xb5433a, 0x3f7f62, 0xd8a53a][k & 3] }; if (v0 >= 0) it('beachhut', u, v0 + 0.95, 180, p, 0.7, 0.8, { wall: 0 }); else it('beachhut', u, 4.6, 180, p, 0.7, 0.8); }
+      if (few(0.7)) somewhere(8.8, 0.4, (u, v) => it('windbreak', u, v, q.irange(-12, 12), { n: q.irange(3, 5), c: hue }, 0.5, 2.1)); if (few(0.6)) somewhere(10, 0.3, (u, v) => it('deckchair', u, v, 180 + q.irange(-14, 14), { c: q.pick([0x2f6f8f, 0xb5433a, 0x3f7f62]), s: few(0.7) ? 1 : 0 }, 0.5, 0.35));
+    }
+    if (what === 'one' && n0 === (W > 20 ? 1 : 0)) { if (all.chance(0.5)) it('sunbather', 6, 8.6, 180, { v: all.int(5), t: all.int(7), red: 1.05, pose: 0 }, 0.8, 0.45); else it('deckchair', 6, 10.2, 180, { c: hue, s: 1 }, 0.5, 0.35); }
+    if (n0 === all.int(3) && all.chance(0.6)) { const k = all.weighted([['castle', 2], ['office', 2], ['plan', 3]] as const); somewhere(what === 'huts' ? 9.6 : what === 'chairs' ? 4.4 : 5, 0.4, (u, v) => (k === 'plan' ? it('sandplan', u, v, 0, { n: 32 }, 0.95) : it('sandcastle', u, v, 180, { v: k === 'office' ? 1 : 0 }, 0.45)) && (bits(u + 1.4, v) || true)); }
+    if (n0 === 1 && all.chance(0.2)) it('word', 3, 11.2, 0, { fl: 1, t: 'WISH YOU WERE HERE', h: 0.44, c: 0x6e5a40 }, 0.3, 2.7, { solid: false });
+    if (few(0.16)) somewhere(10.6, 0.2, (u, v) => it('guardchair', u, v, few(0.3) ? 0 : 180, { h: 1.7 }, 0.45)); if (few(0.2)) somewhere(10.5, 0.4, (u, v) => it('adrift', u, v, q.irange(0, 359), { k: 2, dry: 1, n: 0 }, 0.3, 0.3, { solid: false })); if (few(0.2)) somewhere(10.3, 0.3, bits);
+    if (v1 > 0 && U === (W > 20 ? 1 : 0) && all.chance(0.45)) o.push({ t: 'halfsun', u: W > 30 ? 6 : 3, v: v1 - w, yaw: 0, y: 1.62, abs: true, wall: 2, r: 0.02, ru: 0.6, wet: true, off: true, p: { r: 0.72 } });
   }
   if (h.kind === 'walk') { // the way is three cells wide and starts at v = 0
     for (const v of [4, 11]) o.push({ t: 'glowcol', u: 0, v, yaw: 0, p: { w: h.w, m: h.m, ...(few(0.02) ? { i: 0.6, l: 0.4 } : { i: 14, l: 36 }) }, abs: true, r: 0.35, wet: true, solid: true, off: true });
@@ -546,7 +573,7 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
   const found = (x: number, z: number, w: number, h: number, f: boolean, L: Iso): Room => {
     const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}) }); if (fm) R.fm = fm; if (wm) R.wm = wm; R.style = 'hall'; R.hall = { ...suit(idea, R.wm), seed, L }; soak(R, seed, want);
     const l = plan.lamp, tall = Math.max(1, R.ceil / 270), px = f ? l.pz : l.px, pz = f ? l.px : l.pz, /* SKY is not known yet when the table is made */ glow = l.type === 'skyglow' && !(l.int[1] < 0.2); R.light = { px, pz, ox: x + (px >> 1), oz: z + (pz >> 1), type: idea.roof ? 'none' : l.type, rot: f ? 90 : 0, int: glow ? SKY : r.range(...l.int) * Math.pow(tall, 1.1), col: glow ? 8 : BIOMES[biome].light.col } as LightPattern;
-    g.fillRect(R, [x, z, x + w - 1, z + h - 1]); if (idea.kind === 'platform') { const inv = isoInv(L); for (const c of R.cells) if (bed(idea, isoCX(inv, g.X(c), g.Z(c)))) g.s.floorH[c] = R.floor - PIT; } if (idea.kind === 'beach') { const inv = isoInv(L); for (const c of R.cells) if (mod(isoCZ(inv, g.X(c), g.Z(c)), 36) > 11) g.s.floorH[c] = R.floor - 60; } return R; // nobody puts a door where there is no floor
+    if (idea.kind === 'beach') { const a = f ? L.tx - x - w : z - L.tz; R.hall!.shore = [f ? h : w, a, a + (f ? w : h)]; } g.fillRect(R, [x, z, x + w - 1, z + h - 1]); if (idea.kind === 'platform') { const inv = isoInv(L); for (const c of R.cells) if (bed(idea, isoCX(inv, g.X(c), g.Z(c)))) g.s.floorH[c] = R.floor - PIT; } if (idea.kind === 'beach') { const inv = isoInv(L); for (const c of R.cells) if (mod(isoCZ(inv, g.X(c), g.Z(c)), 36) > 11) g.s.floorH[c] = R.floor - 60; } return R; // nobody puts a door where there is no floor
   };
   if (plan.cut) {
     for (const [u0, v0, u1, v1] of plan.cut.slice(r.int(3))) for (const f of [flip, !flip]) {
@@ -569,7 +596,19 @@ export const endless = (biome: number): boolean => !!PLANS[biome];
 const SAND = [0, -5, -10, -18, -28, -40, -54, -70, -90];
 /** how high it is on both sides of a row, first on the one towards the rows before it */
 const dune = (v: number): [number, number] => { const q = mod(v, 36), a = (i: number): number => SAND[Math.max(0, Math.min(8, i <= 24 ? i - 12 : 36 - i))]; return [a(q), a(q + 1)]; };
+/** whoever has built this has been in all the rooms around here, see 'sandplan' */
+function relief(g: Gen): void {
+  const s = g.s, at = (x: number, z: number): number => (g.torus ? g.c(mod(x, g.W), mod(z, g.H)) : x < 0 || z < 0 || x >= g.W || z >= g.H ? -1 : g.c(x, z)), shut = (x: number, z: number, d: number): number => { const c = at(x, z), e = at(x + DX[d], z + DZ[d]), a = c >= 0 && s.open[c], b = e >= 0 && s.open[e]; return a && b ? (onFoot(getEdge(s, g.X(c), g.Z(c), d)) ? 0 : 1) : a || b ? 1 : 0; };
+  for (const p of s.props) if (p.type === 'sandplan' && !p.p.m) {
+    const n = p.p.n as number, X = Math.floor(p.x / CELL), Z = Math.floor(p.z / CELL), most = Math.floor(n * 0.36), all = new Map<number, number>(), bit = (x: number, z: number, d: number): number => { const k = ((z + 400) * 1000 + x + 400) * 2 + (d ? 1 : 0); let v = all.get(k); if (v === undefined) all.set(k, (v = shut(x, z, d))); return v; };
+    let x0 = X - (n >> 1), z0 = Z - (n >> 1), best = -1; // the piece of it with the most rooms, as long as they are on it themselves
+    for (let v = -most; v <= most; v += 3) for (let u = -most; u <= most; u += 3) { let k = -0.02 * (u * u + v * v); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) k += bit(X + u - (n >> 1) + i, Z + v - (n >> 1) + j, 0) + bit(X + u - (n >> 1) + i, Z + v - (n >> 1) + j, 3); if (k > best) { best = k; x0 = X + u - (n >> 1); z0 = Z + v - (n >> 1); } }
+    const bits: number[] = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) bits.push(bit(x0 + i, z0 + j, 0), bit(x0 + i, z0 + j, 3));
+    let m = ''; for (let q = 0; q < bits.length; q += 4) m += (bits[q] | (bits[q + 1] << 1) | (bits[q + 2] << 2) | (bits[q + 3] << 3)).toString(16); p.yaw = 0; p.p = { ...p.p, m, x: Math.round((p.x / CELL - x0) * 10) / 10, z: Math.round((p.z / CELL - z0) * 10) / 10 }; p.id = propHash(p.type, p.seed, p.p);
+  }
+}
 function beach(g: Gen, R: Room, h: Hall, V: (c: number) => number): void {
+  g.after.push(() => relief(g));
   const s = g.s, up = h.L.k & 3, out = (up + 2) & 3, own = new Set(R.cells), low = (c: number): number => Math.min(...dune(V(c))), pier = new Set<number>();
   // a door out there needs something one can step out onto, and a way from there to where it is dry
   const by = (c: number, d: number): number => { let x = g.X(c) + DX[d], z = g.Z(c) + DZ[d]; if (g.torus) { x = mod(x, g.W); z = mod(z, g.H); } else if (x < 0 || z < 0 || x >= g.W || z >= g.H) return -1; const n = g.c(x, z); return own.has(n) && !s.frozen[n] ? n : -1; };

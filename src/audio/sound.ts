@@ -236,7 +236,8 @@ export class Sound {
   private wave = -1;
   /** one wave after the other, exactly when they can be seen. From the next room it is only a rumbling, and it could be anything */
   private shore(t: number): void {
-    const G = this.G, S = this.S, s = G.cur.s!; for (const e of G.soles.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + 0.05), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2; sp.in.gain.value = clamp(1.5 / (1 + d * 0.3), 0.15, 0.9); sp.lp.frequency.value = 3800; sp.send.gain.value = 0.2; S.step(sp.in, t + 0.01, 'sand', e.k * 1.3); }
+    const G = this.G, S = this.S, s = G.cur.s!; for (const e of G.hut.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 3; sp.in.gain.value = clamp(1.4 / (1 + d * 0.28), 0.12, 0.8); sp.lp.frequency.value = 1900; sp.send.gain.value = 0.25; if (e.k === 'step') S.step(sp.in, t + 0.01, 'wood', 0.7); else for (let i = 0; i < 3; i++) S.knock(sp.in, t + 0.02 + i * 0.36, 0.2); }
+    for (const e of G.soles.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + 0.05), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2; sp.in.gain.value = clamp(1.5 / (1 + d * 0.3), 0.15, 0.9); sp.lp.frequency.value = 3800; sp.send.gain.value = 0.2; S.step(sp.in, t + 0.01, 'sand', e.k * 1.3); }
     const n = Math.floor(G.time / WAVE + 0.2); if (n === this.wave) return; this.wave = n; if (this.blank > 0.4) return; const R = s.rooms.find((q) => q.hall?.kind === 'beach'); if (!R) return; // the crest breaks a little before the water comes up
     const x = clamp(G.P.x, (R.x0 + 0.5) * CELL, (R.x1 + 0.5) * CELL), z = clamp(G.P.z, (R.z0 + 0.5) * CELL, (R.z1 + 0.5) * CELL), out = s.tile ? 0 : Math.hypot(x - G.P.x, z - G.P.z), inside = s.room[G.cell] === R.id; if (out > 22) return; const e = G.soles.sea(x, z); if (!e) return; const k = 0.6 + 0.5 * reach(n);
     for (const i of [-1, 0, 1]) {

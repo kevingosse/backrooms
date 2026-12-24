@@ -33,10 +33,10 @@ const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const HARDLY = new Set<number>([L.turf, L.ballast, L.foliage, L.net]);
 
 export class Soles {
-  /** for how long somebody has looked at it (s): two tracks where there should be one, only one, somebody who stands next to them, wet feet that have come out of a pool */ met = { two: 0, one: 0, by: 0, fresh: 0 }; dial = 0.5;
+  /** for how long somebody has looked at it (s): two tracks where there should be one, only one, somebody who stands next to them, wet feet that have come out of a pool, and whoever has got up and gone in */ met = { two: 0, one: 0, by: 0, fresh: 0, gone: 0 }; dial = 0.5;
   /** steps that are not the player's */ heard: { x: number; y: number; z: number; k: number }[] = [];
   who: Other | null = null; /** when somebody comes, after how many steps on the sand */ due: number;
-  private by = new Map<number, Sole[]>(); private foot = 0; private n = 0; private wet = 0; private sandy = 0; private way: [number, number][] = []; private still = 0; private stood: [number, number] | null = null; private r: RNG; private pool = { place: -1, t: 0, done: false, l: [] as Sole[] };
+  private by = new Map<number, Sole[]>(); private foot = 0; private n = 0; private wet = 0; private sandy = 0; private way: [number, number][] = []; private still = 0; private stood: [number, number] | null = null; private r: RNG; private pool = { place: -1, t: 0, done: false, l: [] as Sole[] }; private left = { place: -1, t: 0, done: false };
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.due = this.r.int(6) + 13; }
 
   private cell(x: number, z: number): number { const s = this.G.cur.s!, X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X < 0 || Z < 0 || X >= s.w || Z >= s.h ? -1 : Z * s.w + X; }
@@ -65,7 +65,7 @@ export class Soles {
     const G = this.G, P = G.P, s = G.cur.s!, side = n & 1 ? 1 : -1, k = P.size, c = this.cell(P.x, P.z); if (c < 0 || Math.abs(P.y - floorAt(s, c, P.x, P.z) / 100) > 0.03 && P.wade <= 0.02) return;
     if (P.wade > 0.035) { this.wet = 1; this.sandy = 0; } const f = 0.2 * k, a = side * 0.095 * k, x = P.x + Math.cos(P.yaw) * a + Math.sin(P.yaw) * f, z = P.z + Math.sin(P.yaw) * a - Math.cos(P.yaw) * f, on = this.ground(x, z), yaw = P.yaw + side * 0.09 + this.r.range(-0.05, 0.05);
     if (on === SAND) { this.put(x, z, yaw, side, SAND, { size: k, deep: P.speed > 3 ? 1.25 : 1 }); this.sandy = 1; this.wet *= 0.8; this.way.push([P.x, P.z]); if (this.way.length > 220) { this.way.shift(); if (this.who) this.who.join = Math.max(0, this.who.join - 1); } return; }
-    if (on === WET) { if (this.wet > 0.06) this.put(x, z, yaw, side, WET, { size: k, deep: this.wet }); else if (this.sandy > 0.06) this.put(x, z, yaw, side, CRUMBS, { size: k, deep: this.sandy }); this.wet *= 0.9; this.sandy *= 0.83; }
+    if (on === WET) { if (this.wet > 0.06) this.put(x, z, yaw, side, WET, { size: k, deep: this.wet }); else if (this.sandy > 0.06) this.put(x, z, yaw, side, CRUMBS, { size: k, deep: this.sandy }); this.wet *= 0.9; this.sandy *= 0.87; }
   }
 
   /** what one sees of it comes along, and stays where it was as well. Whatever has been left over there is not there, as far as one can see */
@@ -131,12 +131,20 @@ export class Soles {
     }
   }
 
+  /** the last one in the row has got up and gone in. Nothing leads back out */
+  private gone(): void {
+    const G = this.G, p = G.cur, s = p.s!, o = this.left; if (o.place !== p.id) this.left = { place: p.id, t: 0, done: !!s.tile || !s.props.some((q) => q.type === 'sunbather' && q.p.v === 9) || this.list().some((q) => q.who === 4) }; if (this.left.done || G.time < this.left.t) return; this.left.t = G.time + 0.7;
+    const w = s.props.find((q) => q.type === 'sunbather' && q.p.v === 9)!; let yaw = (w.yaw * Math.PI) / 180, x = w.x + Math.sin(yaw) * 1.14, z = w.z - Math.cos(yaw) * 1.14, side = 1; const at: { x: number; z: number; yaw: number; side: number }[] = [];
+    for (let i = 0; i < 16; i++) { const e = this.sea(x, z); if (!e || e[0] > 0.5 || this.ground(x, z) !== SAND) break; yaw += wrapPi(Math.atan2(e[1], -e[2]) - yaw) * 0.3; at.push({ x: x + Math.cos(yaw) * 0.085 * side, z: z + Math.sin(yaw) * 0.085 * side, yaw: yaw + 0.07 * side, side }); x += Math.sin(yaw) * 0.63; z -= Math.cos(yaw) * 0.63; side = -side; }
+    if (at.length && at.some((q) => this.seen(q.x, q.z, 0, 1.2))) return; for (const q of at) this.put(q.x, q.z, q.yaw, q.side, SAND, { bare: 1, who: 4, size: 0.98, deep: 1.25 }); this.left.done = true;
+  }
+
   update(dt: number): void {
     const G = this.G, P = G.P, l = this.list(), [edge] = surf(G.time); const n = Math.floor(P.gait / Math.PI); if (n !== this.foot) { this.foot = n; if (P.speed > 0.25) this.step(n); } this.still = P.speed < 0.15 ? this.still + dt : 0; if (this.stood && Math.hypot(P.x - this.stood[0], P.z - this.stood[1]) > 6) this.stood = null;
     for (let i = l.length - 1; i >= 0; i--) { const q = l[i]; if (q.on === SAND) { if (q.d > -3) { q.top = Math.max(q.top, edge); if (q.top + q.d > 1.1) l.splice(i, 1); } } else if (q.on === WET && G.time - q.t > this.dries(q) * 1.2) l.splice(i, 1); }
     // who has been seen, and for how long
-    let two = 0, by = 0, wet = 0; for (const q of l) { if (!q.who || Math.hypot(q.x - P.x, q.z - P.z) > 11) continue; if (!this.seen(q.x, q.z, q.y[0], 0.92)) continue; if (q.who === 1) two++; else if (q.who === 2) by++; else { wet++; if (q.t > 1e8) for (const e of this.pool.l) e.t = G.time - this.r.range(0, 5); } }
-    if (by > 1) this.met.by += dt; if (wet > 3) this.met.fresh += dt; const o = this.who, beach = G.room()?.hall?.kind === 'beach';
+    let two = 0, by = 0, wet = 0, in_ = 0; for (const q of l) { if (!q.who || Math.hypot(q.x - P.x, q.z - P.z) > 11) continue; if (!this.seen(q.x, q.z, q.y[0], 0.92)) continue; if (q.who === 1) two++; else if (q.who === 2) by++; else if (q.who === 4) in_++; else { wet++; if (q.t > 1e8) for (const e of this.pool.l) e.t = G.time - this.r.range(0, 5); } }
+    if (by > 1) this.met.by += dt; if (in_ > 3) this.met.gone += dt; this.gone(); if (wet > 3) this.met.fresh += dt; const o = this.who, beach = G.room()?.hall?.kind === 'beach';
     if (!beach) { this.who = null; this.way = []; this.fresh(); return; }
     if (!o) { this.begin(); this.beside(); return; } if (two > 3) { o.seen += dt; if (o.stage === 0) { this.met.two += dt; o.mark = this.n; } else this.met.one += dt; }
     if (o.stage === 0) { this.along(o, dt); if (o.seen > 0.8 && this.n - o.mark > 7 && two < 1) { o.stage = 1; o.seen = 0; } return; }
