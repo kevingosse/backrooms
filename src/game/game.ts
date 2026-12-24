@@ -10,7 +10,7 @@ import { Diff, FrameOpts, GpuSheet, Moves, NEAR, Pose, Renderer, compare, develo
 import { film, fire } from '../world/film.ts';
 import { reached } from '../world/flood.ts';
 import { matches } from '../world/match.ts';
-import { CELL, HingeInfo, PropInst, Sheet, WATER, addProp, floorAt, newSheet, surface } from '../world/sheet.ts';
+import { CELL, EYE, HingeInfo, PropInst, Sheet, WATER, addProp, floorAt, newSheet, surface } from '../world/sheet.ts';
 import { VisibleSet } from '../world/visible.ts';
 import { Glass, front, glasses } from '../world/glass.ts';
 import { BOARD, SMALLER } from '../gen/props_model.ts';
@@ -92,12 +92,15 @@ export class Game {
     const s = p.s!; this.cur = p; p.visited = true; p.used = performance.now(); const c = Math.floor(s.spawn.z / CELL) * s.w + Math.floor(s.spawn.x / CELL);
     this.P.place(s.spawn.x, s.spawn.z, s.spawn.yaw, floorAt(s, c, s.spawn.x, s.spawn.z) / 100, s.spawn.pitch); this.air(); this.R.firstExpo = true; this.oldMix = 0; this.before = +(s.tags.film ?? 0); this.lamp = this.lamps(this.before, this.before); if (!this.demo) this.W.expand(p); this.see();
   }
+  /** they are in, but not everything can be drawn yet, see Renderer.settle. For as long as that is so it is missing everywhere, and nobody can tell one place from another by it. But once it could be drawn, something is missing here that would be there in the other one */ early = false; private ahead = new VisibleSet();
+  /** can they go in there already? Only if nothing is missing in what they are going to see first */
+  soon(p: Place): boolean { const s = p.s, g = p.g; if (!s || !g) return false; if (this.R.whole()) return true; const q = s.spawn, c = Math.floor(q.z / CELL) * s.w + Math.floor(q.x / CELL); this.ahead.compute(s, q.x, q.z, floorAt(s, c, q.x, q.z) / 100 + EYE, q.yaw, q.pitch ?? 0, this.tanV, this.aspect); return !this.R.odd(g, this.ahead).length; }
   see(): void { const q = this.pose(); this.vis.compute(this.cur.s!, q.x, q.z, q.y, q.yaw, q.pitch, this.tanV, this.aspect); }
 
   /** is the current view reproduced exactly by b under T? Mirrors and live screens show more than the view itself, so never while one is in sight */
-  same(b: Place, T: Iso): boolean { return !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && (b.s.tags.tide === undefined || this.cur.s!.tags.tide === undefined || Math.abs(+b.s.tags.tide - +this.cur.s!.tags.tide - (T.ty ?? 0) / 100) < 0.01) && !this.showsElsewhere() && !this.others.inTheWay(b) && !this.double.inTheWay(b) && !this.lift.inTheWay(b) && !this.coat.inTheWay() && !this.shade.inTheWay() && !this.wake.inTheWay() && !this.hut.inTheWay() && !this.rotor.inTheWay(b) && !this.left.inTheWay() && !this.swing.inTheWay() && this.wayOut(b, T); }
+  same(b: Place, T: Iso): boolean { return (!this.early || !this.R.whole()) && !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && (b.s.tags.tide === undefined || this.cur.s!.tags.tide === undefined || Math.abs(+b.s.tags.tide - +this.cur.s!.tags.tide - (T.ty ?? 0) / 100) < 0.01) && !this.showsElsewhere() && !this.others.inTheWay(b) && !this.double.inTheWay(b) && !this.lift.inTheWay(b) && !this.coat.inTheWay() && !this.shade.inTheWay() && !this.wake.inTheWay() && !this.hut.inTheWay() && !this.rotor.inTheWay(b) && !this.left.inTheWay() && !this.swing.inTheWay() && this.wayOut(b, T); }
   /** the same, for somebody who is shut in. There is a mirror in there, but all it shows is what is in there with them */
-  boxed(b: Place, T: Iso): boolean { return !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && this.wayOut(b, T); }
+  boxed(b: Place, T: Iso): boolean { return (!this.early || !this.R.whole()) && !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && this.wayOut(b, T); }
   /** how often a swap was called off because of the next rule */
   shut = 0;
   /** nobody is ever put down where there is no way out, however well it matches: in the corner behind a wardrobe, say */
@@ -261,13 +264,13 @@ export class Game {
   }
   private plain(dt: number): FrameOpts {
     const w = this.visWater(), p = this.from ? null : this.P.pane, k = clamp((this.time - this.turnedAt) / 1.8, 0, 1);
-    return { lazy: this.demo, flip: this.flip, near: p ? clamp(front(p, this.P.camX, this.P.camZ) * 0.45, 0.005, NEAR) : NEAR, fresh: k * k * (3 - 2 * k), mirror: this.from && !this.lens ? null : this.mirror(), screen: this.from ? null : this.screen(), wall: this.from || this.demo ? null : this.watch.frame(), nest: this.nest(), drum: this.from || this.demo ? null : this.laundry.view(), yard: this.demo ? null : this.yard.view(), tub: this.demo ? null : this.laundry.outlook(), art: this.easel(), move: this.shifts(this.cur.g!), lift: this.lift.lamps(), pane: this.from || this.demo ? null : this.across.pane(), feet: this.across.feet(), beam: this.lens ? null : this.shade.beam(), g: this.cur.g!, pose: this.from ?? this.peep.pose(this.pose()), tanV: this.tanV, vis: this.vis, free: this.cur.free, oldMix: this.oldMix, flick: this.cur.s!.tags.film === 3 ? this.across.lit : this.flick, lamp: this.lamp, time: this.time, dt, fog: this.fog, soak: this.soak, reflY: this.reflY(), reflK: this.reflK, waterY: w, grain: this.set.grain, cam: this.set.cam, bright: this.bright * this.set.bright, fade: this.fade, soles: this.demo ? null : this.soles.data(), folk: this.demo ? [] : [...this.others.list, ...this.double.out(), ...this.lift.folk(), ...this.coat.shown(), ...this.wake.shown(), ...this.hut.shown(), ...(this.from ? [this.others.you()] : [])], clock: this.clock() };
+    return { lazy: this.demo || this.early, flip: this.flip, near: p ? clamp(front(p, this.P.camX, this.P.camZ) * 0.45, 0.005, NEAR) : NEAR, fresh: k * k * (3 - 2 * k), mirror: this.from && !this.lens ? null : this.mirror(), screen: this.from ? null : this.screen(), wall: this.from || this.demo ? null : this.watch.frame(), nest: this.nest(), drum: this.from || this.demo ? null : this.laundry.view(), yard: this.demo ? null : this.yard.view(), tub: this.demo ? null : this.laundry.outlook(), art: this.easel(), move: this.shifts(this.cur.g!), lift: this.lift.lamps(), pane: this.from || this.demo ? null : this.across.pane(), feet: this.across.feet(), beam: this.lens ? null : this.shade.beam(), g: this.cur.g!, pose: this.from ?? this.peep.pose(this.pose()), tanV: this.tanV, vis: this.vis, free: this.cur.free, oldMix: this.oldMix, flick: this.cur.s!.tags.film === 3 ? this.across.lit : this.flick, lamp: this.lamp, time: this.time, dt, fog: this.fog, soak: this.soak, reflY: this.reflY(), reflK: this.reflK, waterY: w, grain: this.set.grain, cam: this.set.cam, bright: this.bright * this.set.bright, fade: this.fade, soles: this.demo ? null : this.soles.data(), folk: this.demo ? [] : [...this.others.list, ...this.double.out(), ...this.lift.folk(), ...this.coat.shown(), ...this.wake.shown(), ...this.hut.shown(), ...(this.from ? [this.others.you()] : [])], clock: this.clock() };
   }
   /** the hands of every clock that is right. The one for the seconds is a little too fast, and waits at the top */
   private clock(): number[] { const t = this.late() / 1000, m = Math.floor(t / 60); return [(m / 720) % 1, (m / 60) % 1, Math.min(1, (t % 60) / 58.4)]; }
   /** what it says under picture i. Nothing yet: '' */
   under(i: number): string { const w = this.wall; return w.said[i < 12 ? (i + w.first) % 12 : i > 15 ? (w.last + 40 - i) % 12 : i] ?? ''; }
-  render(dt: number): void { this.words(); this.R.rings = this.demo ? [] : this.wake.data(); this.R.frame(this.frameOpts(dt)); }
+  render(dt: number): void { if (this.early && this.R.settle(this.cur.g!, this.vis)) this.early = false; this.words(); this.R.rings = this.demo ? [] : this.wake.data(); this.R.frame(this.frameOpts(dt)); }
   /** a picture with them in it, from somewhere behind them. Take: it is on the canvas now, and will be gone again right after. False if there is no room for that */
   portrait(take: () => void): boolean {
     const s = this.cur.s!, b = this.cur.g!.b, P = this.P, keep = this.vis, V = new VisibleSet(), me = this.cell, top = P.y + 1.5 * P.size, lens = (x: number, z: number): number => { const X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X < 0 || Z < 0 || X >= s.w || Z >= s.h ? -1 : Z * s.w + X; };

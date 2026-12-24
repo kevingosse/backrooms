@@ -44,7 +44,7 @@ async function boot(): Promise<void> {
   function listen(anew = false): void { try { if (anew) { snd?.close(); snd = null; } if (!snd) { snd = new Sound(G); snd.volume = cfg.sound; G.P.onStep = (v) => snd?.step(v); G.P.onLand = (v) => { if (v > 1) snd?.step(Math.min(1.6, v * 0.5)); }; } snd.play(true); } catch { snd = null; } }
   function enter(): void {
     listen();
-    if (mode === 'title' || mode === 'opening') { mode = 'opening'; if (first.g && G.R.whole()) ui.hide(); else ui.busy(); ctl.start(); return; } if (mode === 'pause') { mode = 'play'; const sec = (performance.now() - stopped) / 1000; G.scribe.paused(sec); D.wake(sec); ui.hide(); ctl.start(); }
+    if (mode === 'title' || mode === 'opening') { mode = 'opening'; if (G.soon(first)) ui.hide(); else ui.busy(); ctl.start(); return; } if (mode === 'pause') { mode = 'play'; const sec = (performance.now() - stopped) / 1000; G.scribe.paused(sec); D.wake(sec); ui.hide(); ctl.start(); }
   }
   /** for the next time */
   function note(): void { const l = D.latest; if (l && inside) leave({ t: Date.now(), id: l.id, rev: l.rev, min: Math.round(G.time / 60), ...(G.flip ? { over: true } : {}) }); }
@@ -70,20 +70,20 @@ async function boot(): Promise<void> {
   function frame(t: number): void {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(0.1, Math.max(0, raw)); last = t;
     if (G.W.broken) { ui.hide(); ui.curtain(true, 'The rooms are built in the background, and this page is not allowed to do that here. Save it and open the file itself.'); return; }
-    if (mode === 'title' || (mode === 'opening' && !(first.g && G.R.whole()))) {
+    if (mode === 'title' || (mode === 'opening' && !inside && !G.soon(first))) {
       if (!walker) { G.W.tick(); if (stage.g) { G.R.boot.push('stage ' + Math.round(performance.now()) + ' (built in ' + Math.round(stage.g.b.ms.gen + stage.g.b.ms.mesh + stage.g.b.ms.bake) + ')'); G.demo = true; G.fade = 0; G.enter(stage); walker = new Bot(G, seed); walker.speed = 0.34; walker.nosy = 0; walker.curious = 0.25; walker.wander = 0; ui.curtain(false); } }
       else { G.fade = Math.min(1, G.fade + dt * 0.7); G.step(dt, walker.input(dt)); G.render(dt); if (++slow < 4) G.R.boot.push('frame ' + Math.round(performance.now())); }
       if (first.g && mode === 'title') ui.ready(); return;
     }
     if (mode === 'opening') { // out with the title, in with the first room
-      if (!inside) { ui.hide(); G.fade -= dt * 2.2; if (G.fade > 0 && walker) { G.step(dt, walker.input(dt)); G.render(dt); return; } G.demo = false; G.time = 0; walker = null; ui.curtain(false); G.enter(first); G.flip = over; sides(); inside = true; if (G.W.get(stage.id)) G.W.drop(stage); G.fade = 0; moved = 0; }
+      if (!inside) { ui.hide(); G.fade -= dt * 2.2; if (G.fade > 0 && walker) { G.step(dt, walker.input(dt)); G.render(dt); return; } G.demo = false; G.time = 0; walker = null; ui.curtain(false); G.enter(first); G.early = !G.R.whole(); G.flip = over; sides(); inside = true; if (G.W.get(stage.id)) G.W.drop(stage); G.fade = 0; moved = 0; }
       G.fade = Math.min(1, G.fade + dt * 0.8); if (G.fade >= 1) { mode = 'play'; if (!ctl.touch && !ctl.dragging) ui.hint('WASD to walk, the mouse to look around.', 9); }
     }
     if (mode === 'pause') { G.W.tick(); if (++slow % 6 === 0) G.render(0); return; }
     const i = ctl.read(dt); if (G.flip) { i.side = -i.side; i.dyaw = -i.dyaw; } moved += Math.hypot(i.fwd, i.side) * dt; if (moved > 1.5) { ui.unhint(); moved = -1e9; } G.step(dt, i); finds.update(dt); snd?.update(dt, D); board.update(dt, D); G.render(dt); prints.update(dt);
     if ((snap -= dt) < 0) { snap = 0.2; album(); if (++slow % 100 === 0) note(); }
     // give up resolution when the machine cannot keep up; a sheet arriving on the GPU does not count
-    if (raw < 0.08) dip = raw > 0.0205 ? dip + 1 : Math.max(0, dip - 2); if (dip > 80 && budget > 5e5) { budget *= 0.72; dip = 0; size(); }
+    if (raw < 0.08 && !G.early) dip = raw > 0.0205 ? dip + 1 : Math.max(0, dip - 2); if (dip > 80 && budget > 5e5) { budget *= 0.72; dip = 0; size(); }
   }
   requestAnimationFrame(frame);
   (window as unknown as Record<string, unknown>).__sfh = { G, get D() { return D; }, get mode() { return mode; }, get shots() { return shots; }, get budget() { return budget; }, get snd() { return snd; }, get prints() { return prints; }, finds, ui, board, ctl, cfg, enter, stop, Bot };

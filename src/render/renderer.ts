@@ -146,9 +146,14 @@ export class Renderer {
   }
 
   private lap(n: string): void { this.boot.push(n + ' ' + Math.round(performance.now())); }
-  /** is there nothing any more that cannot be drawn yet? */
   /** rings on the water, see game/wake.ts: x, z, how old, how high */ rings: number[] = [];
+  /** is there nothing any more that cannot be drawn yet? The larger program takes several seconds the first time, and hardly anything in the first room needs it, so nobody has to wait for it */
   private all = false; private lazy = false; whole(): boolean { if (!this.all && this.rare.done()) { this.all = true; this.lap('all of it'); } return this.all; }
+  /** what of this can be seen, and cannot be drawn yet? */
+  odd(g: GpuSheet, vis: VisibleSet): PropMesh[] { return g.b.propMeshes.filter((m) => (m.rCount || m.qCount) && m.cells.some((c) => vis.has(c))); }
+  /** Those have been left out, and stay away for as long as they are looked at, even if they could be drawn by now. True: that is over, and nothing is missing */
+  private missing = new Set<PropMesh>();
+  settle(g: GpuSheet, vis: VisibleSet): boolean { const l = this.odd(g, vis); if (!this.whole()) { for (const m of l) this.missing.add(m); return false; } const now = new Set(l); for (const m of this.missing) if (!now.has(m)) this.missing.delete(m); return !this.missing.size; }
   private by(g: GpuSheet): Prog { return (this.main = g.b.sheet.tags.sea ? this.sea! : this.plain); }
   /** is everything there that is needed to draw this place? If not, it is being made */
   can(b: Built): boolean { const sea = !b.sheet.tags.sea || (this.sea ??= new Prog(this.gl, SH.VS_MAIN, SH.FS_SEA, 'sea')).done(); return (!b.sheet.rotor || this.through(2).done()) && sea; }
@@ -302,7 +307,7 @@ export class Renderer {
     rays(p); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
-    const prints: Item[] = [], rest: Item[] = [], views: Item[][] = [[], [], []], late = (x: number, z: number, l: PropMesh[], t?: Turn): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length) for (const k of [0, 1, 2]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w, t]); } if (a.length && able) rest.push([x, z, a, t]); if (c.length) prints.push([x, z, c, t]); };
+    const prints: Item[] = [], rest: Item[] = [], views: Item[][] = [[], [], []], late = (x: number, z: number, l: PropMesh[], t?: Turn): void => { const a = l.filter((m) => m.rCount && !this.missing.has(m)), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length) for (const k of [0, 1, 2]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w, t]); } if (a.length && able) rest.push([x, z, a, t]); if (c.length) prints.push([x, z, c, t]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
     const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l, t] of rest) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.rStart, m.rCount); done(); if (t) this.swung(r); } this.main.use(); } for (const k of [0, 1, 2]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k === 2 ? [] : k ? this.tub : this.yard, q = this.behind; if (k === 2) r.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l, t] of views[k]) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.wStart, m.wCount); done(); if (t) this.swung(r); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); };
@@ -350,7 +355,7 @@ export class Renderer {
     if (!l.length) return; const gl = this.gl; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
     for (const faint of [false, true]) {
       gl.depthMask(!faint); for (const [x, z, ms, t] of l) { this.main.f2('uShift', x, z); if (t) this.swung(this.main, t); for (const m of ms) if (m.pCount && !!m.faint === faint) more(m.pStart, m.pCount); done(); if (t) this.swung(this.main); }
-      if (!faint && odd && l.some(([, , ms]) => ms.some((m) => m.qCount))) { const r = odd(); for (const [x, z, ms, t] of l) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of ms) if (m.qCount) more(m.qStart, m.qCount); done(); if (t) this.swung(r); } this.main.use(); }
+      if (!faint && odd && l.some(([, , ms]) => ms.some((m) => m.qCount))) { const r = odd(); for (const [x, z, ms, t] of l) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of ms) if (m.qCount && !this.missing.has(m)) more(m.qStart, m.qCount); done(); if (t) this.swung(r); } this.main.use(); }
     }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); gl.disable(gl.POLYGON_OFFSET_FILL);
   }
