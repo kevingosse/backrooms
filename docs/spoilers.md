@@ -120,6 +120,7 @@ And then it got stranger:
 - **You are being washed.** The third time the room in the drum is the launderette. You are in it, standing in front of the machine. Whenever it comes down, you notice.
 - **Yours is done.** It has not shrunk. You have. The door is open, the drum is empty, and only the shoes are still in the dryer. What you had on lies on the table, folded.
 - **What else they have washed.** Rooms can be folded, too, with their carpets inwards. A piece of a wall hangs on the line. One of each pair of socks is on the board.
+- **How it should have been washed.** There is a label for that, sewn into the corner, where two walls meet. Some rooms that nobody has washed yet have one, too.
 - **Ceiling fans** of the ordinary kind turn in hotels, homes and schools. They are there so that you stop looking up.
 
 No monsters, no jump scares.

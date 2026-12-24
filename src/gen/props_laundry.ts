@@ -6,7 +6,8 @@ import type { V3 } from '../core/math.ts';
 import type { MB } from '../build/mb.ts';
 import { M, X_DRUM, X_EMIT, X_SHADE, X_SUDS } from '../world/mats.ts';
 import { cap, ell, rbox, smin } from './props_odd.ts';
-import { GRAPHITE, RED, scrawl } from './props_drawn.ts';
+import { GRAPHITE, RED, rule, scrawl } from './props_drawn.ts';
+import { spread } from '../world/words.ts';
 import { peg, sock } from './props_season.ts';
 import { PROPS, defProp, num } from './registry.ts';
 
@@ -118,7 +119,7 @@ defProp('foldedroom', (b, p, r) => {
 });
 /** a WALL that has been hung up to dry, with everything that was on it. k: which room. x: 1 the line goes on to the left, 2 to the right, 3 both. dye: see Sheet.dye */
 defProp('hungwall', (b, p, r) => {
-  const [wm, , , sk] = ROOMS[num(p, 'k', 0)], w = num(p, 'w', 1.5), h = num(p, 'h', 1.62), y1 = num(p, 'y', 2.06), ph = r.range(0, 9), W = num(p, 'l', w + 0.7); b.tess = 0.12;
+  const [k0, , , sk] = ROOMS[num(p, 'k', 0)], wm = num(p, 'm', k0), w = num(p, 'w', 1.5), h = num(p, 'h', 1.62), y1 = num(p, 'y', 2.06), ph = r.range(0, 9), W = num(p, 'l', w + 0.7); b.tess = 0.12;
   const fold = (x: number, t: number): number => (0.012 + 0.052 * t) * Math.sin(x * 8.2 + ph + Math.sin(x * 3.1) * 0.8) + 0.02 * t * Math.sin(x * 19 + ph * 2), top = (x: number): number => y1 - 0.05 * Math.cos((x / W) * Math.PI) - 0.012 * Math.sin(((x / w) * 4 + 0.5) * Math.PI) ** 2, at = (x: number, t: number): V3 => [x, top(x) - h * t, fold(x, t)];
   for (const s of [1, -1]) { b.mat(wm, 0xffffff); b.surf(64, 22, (u, v) => { const q = at((0.5 - u) * w * s, 1 - v); return [q[0], q[1], q[2] - s * 0.0022]; }, { uv: [w * 1.5, h * 1.5] }); b.mat(M.pPaint, sk); b.surf(64, 3, (u, v) => { const q = at((0.5 - u) * w * s, 1 - v * 0.062); return [q[0], q[1], q[2] - s * (0.0025 + 0.008 * Math.sin(v * Math.PI))]; }, { uv: [w, 0.1] }); }
   // it was easier to leave them on
@@ -165,9 +166,17 @@ defProp('ownclothes', (b, p, r) => {
   let y = 0.004; b.tess = 0.07; for (const [c, t, w, l] of [[0x2b2e39, 0.03, 0.36, 0.28], [0x2b2e39, 0.03, 0.355, 0.275], [num(p, 'c', 0x2b2e39), 0.034, 0.35, 0.27], [num(p, 'c', 0x2b2e39), 0.034, 0.345, 0.265]] as const) { b.mat(M.pFabric, c).tri(); const rr = t / 2, q = y, dx = r.range(-0.006, 0.006); b.box(dx, q + t / 2, rr / 2, w - 0.004, t * 0.86, l - rr - 0.003, { b: 0, skip: 'yYz' }); b.surf(26, 22, (u, v) => { const x = (0.5 - u) * w + dx, e = l / 2 - rr, a = v * 22; let z: number, h: number; if (a < 8) { z = e - (a / 8) * 2 * e; h = t; } else if (a < 14) { const f = ((a - 8) / 6) * Math.PI; z = -e - Math.sin(f) * rr; h = rr + Math.cos(f) * rr; } else { z = -e + ((a - 14) / 8) * 2 * e; h = 0; } return [x, q + h + 0.003 * Math.sin(x * 23 + q * 70) * Math.cos(z * 19), z]; }, {}); b.tri(false); y += t + 0.0008; }
   if (num(p, 'sh', 1)) for (const s of [-1, 1]) { b.push(s * 0.06, y - 0.002, 0.01, s * 3 + 180); shoe(b, s); b.pop(); } b.occBox(0, y / 2, 0, 0.36, y, 0.28, { solid: false });
 });
-/** what is sewn into the seam of everything that can be washed. It hangs out where the wall meets the skirting */
+/** What is sewn into the seam of everything that can be washed, as large as it has to be for a room. The seam is where two walls meet: it begins in the corner, on the left, and stands away from the wall behind it. y 0 is where it ends at the top.
+ *  k: what may be done with it, T in water, B with bleach, I with an iron, D in a dryer. A small letter: do not */
 defProp('carelabel', (b, p, r) => {
-  const t = String(p.t ?? 'ALL ROOM|WASH WITH|LIKE ROOMS').split('|'), w = 0.15, h = 0.19, at = (u: number, v: number): V3 => { const k = 1 - v; return [(0.5 - u) * w + 0.004 * Math.sin(k * 5), -h * k + 0.004, -0.006 - 0.022 * Math.sin(k * 2.4) - 0]; }; b.mat(M.pPlastic, 0xf2efe6); b.surf(8, 14, at, { two: true, uv: [0.1, 0.13] });
-  t.forEach((q, i) => { const v = 0.86 - i * 0.17, o = at(0.5, v), e = at(0.5, v + 0.05), l = Math.hypot(e[1] - o[1], e[2] - o[2]); scrawl(b, r, q, [o[0], o[1], o[2] - 0.0024], LEFT, [0, (e[1] - o[1]) / l, (e[2] - o[2]) / l], Math.min(0.021, (w - 0.02) / (q.length * 0.74)), GRAPHITE); });
-  b.occBox(0, -h / 2, -0.016, w, h, 0.006, { solid: false });
+  const lines = String(p.t ?? 'WASH WITH|LIKE ROOMS').split('|'), w = 0.46, h = 0.35, at = (s: number, y: number): V3 => { const u = s / w; return [-s * 0.96, -y - 0.03 * u * u, -0.005 - 0.1 * Math.sin(u * 1.75) + 0.034 * u * u - 0.014 * u * Math.sin(u * 5 + y * 9)]; };
+  b.tess = 0.05; b.mat(M.pPlastic, 0xf1eee4); b.surf(26, 10, (u, v) => at(u * w, (1 - v) * h), { two: true, uv: [0.16, 0.12] });
+  const ink = (s0: number, y0: number, s1: number, y1: number, wide = 0.0042, c = GRAPHITE): void => { const A = at(s0, y0), B = at(s1, y1), l = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1, d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l]; A[2] -= 0.0022; B[2] -= 0.0022; rule(b, A, B, [d[1], -d[0], 0], wide, c, 0.002); };
+  const n = lines.length, H = n > 2 ? 0.036 : 0.043; lines.forEach((q, i) => { const { at: a, w: W } = spread(q), e = Math.min(H, (w - 0.075) / W), y = 0.055 + i * (n > 2 ? 0.055 : 0.066); for (let k = 0; k < q.length; k++) { if (q[k] === ' ') continue; const s = w / 2 + 0.012 + (a[k] - W / 2) * e, o = at(s, y), f = at(s + 0.01, y), l = Math.hypot(f[0] - o[0], f[2] - o[2]); scrawl(b, r, q[k], [o[0], o[1], o[2] - 0.0022], [(f[0] - o[0]) / l, 0, (f[2] - o[2]) / l], HIGH, e); } });
+  const k = String(p.k ?? 'TbID'), Y = 0.282, z = 0.029; for (let i = 0; i < k.length; i++) { const s = w / 2 + 0.012 + (i - (k.length - 1) / 2) * 0.092, l = (x0: number, y0: number, x1: number, y1: number): void => ink(s + x0 * z, Y - y0 * z, s + x1 * z, Y - y1 * z), c = k[i].toUpperCase();
+    if (c === 'T') { l(-1.1, 0.7, -0.85, -0.8); l(-0.85, -0.8, 0.85, -0.8); l(0.85, -0.8, 1.1, 0.7); for (let q = 0; q < 6; q++) l(-1.05 + q * 0.35, q & 1 ? 0.62 : 0.4, -0.7 + q * 0.35, q & 1 ? 0.4 : 0.62); }
+    else if (c === 'B') { l(-1, -0.8, 1, -0.8); l(1, -0.8, 0, 0.9); l(0, 0.9, -1, -0.8); } else if (c === 'I') { l(-1.1, -0.75, 1.05, -0.75); l(1.05, -0.75, 0.85, 0.15); l(0.85, 0.15, -0.35, 0.15); l(-0.35, 0.15, -1.1, -0.75); l(0.85, 0.15, 0.75, 0.75); l(0.75, 0.75, -0.3, 0.75); }
+    else { for (const [x0, y0, x1, y1] of [[-0.9, -0.9, 0.9, -0.9], [0.9, -0.9, 0.9, 0.9], [0.9, 0.9, -0.9, 0.9], [-0.9, 0.9, -0.9, -0.9]]) l(x0, y0, x1, y1); for (let q = 0; q < 10; q++) l(0.7 * Math.cos(q * 0.6283), 0.7 * Math.sin(q * 0.6283), 0.7 * Math.cos((q + 1) * 0.6283), 0.7 * Math.sin((q + 1) * 0.6283)); }
+    if (k[i] !== c) { l(-1.05, -0.95, 1.05, 0.95); l(-1.05, 0.95, 1.05, -0.95); } }
+  for (let i = 0; i < 9; i++) ink(0.013 + (i & 1) * 0.004, 0.012 + i * 0.038, 0.017 - (i & 1) * 0.004, 0.034 + i * 0.038, 0.006, 0x8f8a7c); b.emit(X_SHADE, 0x14181a, 6).quad([0.02, -h - 0.12, -0.002], [-w - 0.08, -h - 0.12, -0.002], [-w - 0.08, 0, -0.002], [0.02, 0, -0.002], [0, 0, 1, 1]);
 });

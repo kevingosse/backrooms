@@ -73,6 +73,7 @@ const THINGS: Rule[] = [
   { id: 'hungwall', name: 'a wall, hung up to dry', group: 'a' + MALL, type: 'hungwall', near: 7 },
   { id: 'sockboard', name: 'one of each', group: 'a' + MALL, type: 'sockboard', near: 3.4 },
   { id: 'ownclothes', name: 'what you had on', group: 'a' + MALL, type: 'ownclothes', near: 3 },
+  { id: 'carelabel', name: 'how it should be washed', group: 'between', type: 'carelabel', near: 2.7 },
   { id: 'headlights', name: 'somebody has left the lights on', group: 'a' + PARKING, type: 'car', near: 18, when: (p, _s, b) => b === PARKING && num(p, 'on') > 0 },
   { id: 'blackboard', name: 'what was left on the blackboard', group: 'a' + SCHOOL, type: 'blackboard', near: 7, sec: 0.7, of: 4, bit: (p) => num(p, 'i', -1), when: (p) => num(p, 'i', -1) >= 0 },
   { id: 'unattended', name: 'a suitcase by itself', group: 'a' + AIRPORT, type: 'suitcase', near: 8, when: area(AIRPORT) },
@@ -138,7 +139,7 @@ export const GROUPS: Group[] = [
   ...BIOMES.map((_, b): Group => { const g = 'a' + b; return { id: g, name: AREAS[b], area: b, finds: [
     ...ATTRACTOR_IDS.filter((i) => ATTRACTORS[i].biome === b).map((i): Find => ({ id: 'mark-' + i, name: PLACES[i] ?? 'the ' + ATTRACTORS[i].name.toLowerCase(), of: ATTRACTORS[i].revs })),
     ...(HALLS[b] ?? []).map(([k, name]): Find => ({ id: `hall-${b}-${k}`, name })), ...THINGS.filter((t) => t.group === g).map(({ id, name, of }): Find => ({ id, name, of })), ...(ENDLESS[b] ? [{ id: 'endless-' + b, name: ENDLESS[b] }] : []) ] }; }),
-  { id: 'between', name: 'In between', area: -1, finds: BETWEEN.map(([id, name]) => ({ id, name })) },
+  { id: 'between', name: 'In between', area: -1, finds: [...BETWEEN.map(([id, name]) => ({ id, name })), ...THINGS.filter((t) => t.group === 'between').map(({ id, name }) => ({ id, name }))] },
   { id: 'wrong', name: 'Not quite right', area: -1, finds: MISTAKES.map(([k, name]) => ({ id: 'odd-' + k, name })) },
   { id: 'made', name: 'As it was described', area: -1, finds: THINGS.filter((t) => t.group === 'made').map(({ id, name }) => ({ id, name })) },
   { id: 'season', name: 'Once a year', area: -1, finds: THINGS.filter((t) => t.group === 'season').map(({ id, name }) => ({ id, name, season: true })) },

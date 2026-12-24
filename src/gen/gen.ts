@@ -67,6 +67,7 @@ export class Gen {
   M = 2;
   /** what leaves on one side comes back on the other, so there is no wall at the rim */
   /** 1 where nobody has coloured it in, see raw.ts */
+  /** wallpaper of the room that has been washed, see SheetSpec */ hung = 0;
   /** what is done when everything else is, so that nothing else can depend on it */ after: (() => void)[] = [];
   bare: Uint8Array | null = null; /** who has written in the book */ guests: string[] = []; /** who furnished it, and which walls are still free */ deco: Deco | null = null; /** where rooms stand about like furniture, see studio.ts */ stage: Stage | null = null;
   torus = false; /** what stands on side d of a cell at the edge of such a block, between it and the next one. Set as soon as one can walk from one to the other */ rim: ((x: number, z: number, d: number) => number) | null = null;

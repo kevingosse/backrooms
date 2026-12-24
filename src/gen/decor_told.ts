@@ -6,7 +6,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { E_OPEN, getEdge, sideKind } from '../world/sheet.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { COATS, M, isSky } from '../world/mats.ts';
-import { CELL, PropInst } from '../world/sheet.ts';
+import { CELL, HALF, PropInst } from '../world/sheet.ts';
 import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY } from './biomes.ts';
 import type { Deco, Run } from './decor.ts';
 import type { Room } from './gen.ts';
@@ -80,6 +80,15 @@ export function fans(D: Deco, plain: Room[], spec: SheetSpec): void {
     const l = R.cells.filter((c) => !s.frozen[c] && overhead(D, c, 2.42, 3.5)); if (!l.length) continue; const c = r.pick(l), row = r.chance(0.5) ? 1 : g.W, up = (q: number): PropInst => D.stand(q, 'fan', 0, { ...look, l: rod(tall(D, q)), a: r.int(90), w: r.weighted([[look.w, 12], [0, 2], [-look.w, 1]] as const) }, { y: tall(D, q), seed: 1 });
     up(c); if (r.chance(0.6)) for (const o of [row, -row]) for (let i = 1; i < 5 && l.includes(c + 3 * i * o); i++) up(c + 3 * i * o); if (--n <= 0) return;
   }
+}
+/** how it should be washed, sewn into the corner of a room. Whatever has been washed has one, and it says that this is not how */
+const CARE = [['TURN INSIDE OUT|BEFORE WASHING', 'Tbid'], ['REMOVE PEOPLE|BEFORE WASHING', 'Tbid'], ['7 PARTS WALL|3 PARTS AIR', 'TBiD'], ['SIZE: ROOM|MADE IN HERE', 'TbId'], ['DRY FLAT|KEEP AWAY|FROM DAYLIGHT', 'tbId'], ['DO NOT IRON|DO NOT TUMBLE|DO NOT WAIT', 'Tbid'], ['WASH WITH|LIKE ROOMS', 'TBID']], BADLY = ['WASH WITH|LIKE COLOURS', 'DO NOT BLEACH|DO NOT SPIN'];
+export function labels(D: Deco, plain: Room[], spec: SheetSpec): void {
+  const g = D.g, s = g.s, r = new RNG(hashInts(s.seed, 937, spec.biome)), dye = spec.attractor?.dye;
+  const sew = (R: Room, t: string, k: string, ok: (c: number) => boolean, own = false): boolean => { const l: [number, number][] = []; for (const c of R.cells) if ((own || !s.frozen[c]) && !s.wet[c] && !s.tilt[c] && !s.raw[c] && !D.doorway(c) && tall(D, c) > 2.15 && (own || tall(D, c) < 4.6) && ok(c)) for (let d = 0; d < 4; d++) if (D.isWall(c, d) && D.isWall(c, (d + 3) & 3) && !D.wall[c * 4 + d] && !D.wall[c * 4 + ((d + 3) & 3)]) l.push([c, d]);
+    for (const [c, d] of r.shuffle(l)) { const e = (d + 3) & 3, f = CELL / 2 - HALF - 0.004, dx = (DX[d] + DX[e]) * f, dz = (DZ[d] + DZ[e]) * f, x = (g.X(c) + 0.5) * CELL + dx - DX[e] * 0.22, z = (g.Z(c) + 0.5) * CELL + dz - DZ[e] * 0.22; if (s.props.some((p) => p.y < D.fy(c) + 1.8 && Math.hypot(p.x - x, p.z - z) < 0.72)) continue; D.stand(c, 'carelabel', (d * 90 + 180) % 360, { t, k }, { dx, dz, y: 1.72 }).fixed = own; D.wall[c * 4 + d] = D.wall[c * 4 + e] = 1; return true; } return false; };
+  if (dye) { const R = g.rooms.find((q) => q.kind === 'attractor'); if (R) sew(R, BADLY[dye - 1], 'Tbid', () => true, true); } if (spec.start || !r.chance(0.3)) return; const [t, k] = r.pick(CARE);
+  for (const R of r.shuffle(plain.filter((q) => !q.hall && !isSky(q.cm) && q.cells.length > 7))) if (sew(R, t, k, bright(D, R))) return;
 }
 const quarter = (r: RNG, off = 0): number => (r.int(4) * 90 + (off ? r.irange(-off, off) : 0) + 360) % 360;
 

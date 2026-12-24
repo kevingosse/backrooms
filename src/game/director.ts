@@ -416,7 +416,7 @@ export class Director {
       }
       if (l.first < 0 || old === G.cur || !old.s || !old.g || this.t - l.seen < 14 || l.visits <= l.done) continue; l.done = l.visits;
       const rev = Math.min(l.rev + 1, ATTRACTORS[l.id].revs - 1); l.moves = rev === l.rev || this.r.chance(l.pulls ? lerp(0.7, 0.9, this.cursor) : 0.5);
-      l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}) } }, 0); l.next.keep = true;
+      l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}), ...this.hung(l, rev) } }, 0); l.next.keep = true;
     }
   }
   /** what is in the machine that is for rooms, by its version. out: it is done, and may be put back */
@@ -429,12 +429,14 @@ export class Director {
     }
     if (done) q.out = true; return q.l.place.g ? { id: q.l.id, p: q.l.place, dye: q.dye } : null;
   }
+  /** a piece of the room that has been washed last hangs on the line there */
+  private hung(l: Landmark, rev: number): { hung?: number } { const s = l.id === 'laundry' ? this.tubs.get(Math.min(rev, 2) - 1)?.l.place.s : null, R = s?.rooms.find((o) => o.id === s.tags.attractorRoom); return R ? { hung: R.wm } : {}; }
   /** the same room again with everything outside it replaced */
   private relocate(l: Landmark, rev: number): Place {
     const G = this.G, O = l.place, s = O.s!, c = this.cursor, near = G.W.around(G.cur), cut: { stamp: Stamp; tx: number; tz: number }[] = []; let room = 150;
     // rooms made from it that are still out there may show what is behind its doors; the nearest ones matter most
     for (const p of [...G.W.places.values()].sort((a, b) => +(b === G.cur) - +(a === G.cur) || +near.has(b.id) - +near.has(a.id) || b.used - a.used)) for (const k of p.spec.kin ?? []) { if (k.lead) continue; const q = this.trace(k.target), n = k.stamp.cells.reduce((a, c) => a + +!!c.o, 0); if (q.p !== O || !n || n > room) continue; room -= n; cut.push({ stamp: k.stamp, tx: q.by.tx, tz: q.by.tz }); }
-    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
+    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...this.hung(l, rev), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
     this.share(spec, this.found().filter((q) => q !== l)); spec.twins = l.pulls > 2 ? 0 : spec.kin && spec.kin.length > 1 ? 1 : 2; return G.W.request(spec, 0);
   }
   /** from now on it is there and not here */
