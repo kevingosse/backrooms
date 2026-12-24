@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 const [out = 'left.jpg', only = 'chair,door,disc,ball,swing,walk,held,through,sat,seats'] = process.argv.slice(2), { browser, page, errors } = await open({ w: 960, h: 540, query: '?manual&nostart', quiet: true });
 // where each of them can be found: area, seed, and what is asked for
-const WHERE = { chair: [1, 15], door: [9, 3], disc: [6, 1], ball: [9, 5, { want: ['gym'] }], swing: [14, 6, { swing: true }], walk: [5, 1, { swing: true }], held: [9, 3, { swing: true }], through: [3, 4, { swing: true }], sat: [1, 15], seats: [14, 1, { want: ['screen'] }] };
+const WHERE = { chair: [1, 15], door: [9, 3], disc: [6, 2], ball: [9, 5, { want: ['gym'] }], swing: [14, 6, { swing: true }], walk: [5, 1, { swing: true }], held: [9, 3, { swing: true }], through: [3, 4, { swing: true }], sat: [1, 15], seats: [14, 1, { want: ['screen'] }] };
 const r = await page.evaluate(async (kinds, WHERE) => {
   const B = window.__bk, G = B.G, nap = () => new Promise((r) => setTimeout(r, 1)), O = { fwd: 0, side: 0, run: false, dyaw: 0, dpitch: 0 }, bad = [], log = [], pics = [], W = 480, H = 270, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); B.size(960, 540); G.set.grain = 0; G.set.cam = 0;
   const small = document.createElement('canvas'), sx = small.getContext('2d', { willReadFrequently: true }); small.width = 240; small.height = 135;
