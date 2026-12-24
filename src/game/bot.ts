@@ -33,6 +33,14 @@ export class Bot {
     const out = q.up ? this.winding < 0 && P.y < -0.3 : this.winding > 0 && P.y > q.rim / 100 - 0.16; if (r > 3.4) { this.winding = 0; return false; } const w = uphill(q, P.x, P.z), k = out ? 3 : clamp(((CORE + 2.2) / 2 - r) * 2, -1, 1), t = out ? 0.15 : this.winding, g = ((FIRST - (360 / STEPS) + 90 * q.k) * Math.PI) / 180, gate = !q.up && this.winding < 0 && r > 1.95 && P.y > q.rim / 100 - 0.1, dx = gate ? Math.cos(g) * 1.85 - px : w[0] * t + (px / r) * k, dz = gate ? Math.sin(g) * 1.85 - pz : w[1] * t + (pz / r) * k, l = Math.hypot(dx, dz) || 1, rel = wrapPi(Math.atan2(dx, -dz) - P.yaw); if (out && r > 2.75) { this.winding = 0; return false; }
     o.fwd = Math.cos(rel) * this.speed; o.side = Math.sin(rel) * this.speed; o.dyaw = clamp(wrapPi(Math.atan2(w[0] * (out ? 0 : this.winding) + (out ? px / r : 0), -(w[1] * (out ? 0 : this.winding) + (out ? pz / r : 0))) - P.yaw) * 2.6, -2.4, 2.4) * dt; o.dpitch = clamp((0.12 * this.winding - P.pitch) * 2, -1, 1) * dt; return true;
   }
+  /** how often they go through a door that goes round, when there is one. They go to it, straight in, on behind the wing in front of them until there is an opening, and out */
+  mills = 0; private mill = 0;
+  private round(o: Input, dt: number): boolean {
+    const G = this.G, P = G.P, m = G.cur.s!.rotor, R = G.rotor; if (!m || !this.mill || (this.path.length && !R.inside)) { if (!m) this.mill = 0; return false; }
+    const x = P.x - m.x, z = P.z - m.z, r = Math.hypot(x, z), f = (m.d * Math.PI) / 2, a = Math.atan2(x, -z); if (R.inside) { this.mill = 2; this.path = []; } else if (r > (this.mill === 1 ? 3 : 1.9)) { this.mill = 0; return false; }
+    const out = this.mill === 2 && (!R.inside || (!R.sealed && Math.abs(wrapPi(a - f)) < 0.8 && R.far > 110)), to = this.mill === 1 ? wrapPi(a + Math.PI) : out ? f : a - Math.PI / 2 - clamp((r - 0.6) * 3, -1, 1), rel = wrapPi(to - P.yaw);
+    o.fwd = Math.cos(rel); o.side = Math.sin(rel); o.dyaw = clamp(wrapPi((out || this.mill === 1 ? to : a - Math.PI / 2) - P.yaw) * 3, -2.6, 2.6) * dt; o.dpitch = clamp((-0.04 - P.pitch) * 2, -1, 1) * dt; return true;
+  }
   private blocked(s: Sheet, c: number): boolean {
     const b = this.G.cur.g!.b, x = ((c % s.w) + 0.5) * CELL, z = (((c / s.w) | 0) + 0.5) * CELL, f = floorAt(s, c, x, z) / 100; if (wound(s, c, x, z)) return true;
     for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) { const o = b.col[b.colList[i]]; if (o.y1 <= f + 0.33 || o.y0 >= f + 1.7) continue; const a = (o.yaw * Math.PI) / 180, rx = x - o.x, rz = z - o.z, lx = rx * Math.cos(a) + rz * Math.sin(a), lz = -rx * Math.sin(a) + rz * Math.cos(a); if (o.t === 1 ? Math.hypot(rx, rz) < o.hx + 0.27 : Math.abs(lx) < o.hx + 0.27 && Math.abs(lz) < o.hz + 0.27) return true; }
@@ -98,7 +106,8 @@ export class Bot {
 
   input(dt: number): Input {
     const P = this.G.P, s = this.G.cur.s!, r = this.r, o: Input = { fwd: 0, side: 0, run: this.run, dyaw: 0, dpitch: 0 }; this.sway += dt; this.look10(dt);
-    if (this.pause > 0) this.pause -= dt; if (this.wind(o, dt)) { this.lx = P.x; this.lz = P.z; return o; }
+    if (this.pause > 0) this.pause -= dt; if (this.wind(o, dt) || this.round(o, dt)) { this.lx = P.x; this.lz = P.z; return o; }
+    if (this.mills && s.rotor && !this.path.length && !this.reading && this.pause <= 0 && r.chance(this.mills)) { const q = s.rotor, c = Math.floor((q.z + DZ[q.d] * 2.2) / CELL) * s.w + Math.floor((q.x + DX[q.d] * 2.2) / CELL); if (c === this.G.cell || this.goto(c)) this.mill = 1; }
     if (s.spiral && !this.path.length && !this.reading && this.pause <= 0 && !inShaft(s, this.G.cell) && r.chance(this.climbs)) this.stairs();
     if (!this.path.length && this.pause <= 0 && this.reading) {
       const q = this.reading; if (q.t > 0) { this.look = Math.atan2(q.x - P.x, -(q.z - P.z)); this.lookPitch = -0.06; this.lookT = this.pause = q.t; q.t = 0; this.reads++; }
