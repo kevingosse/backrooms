@@ -188,7 +188,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05 && this.blank < 0.4) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8) * (1 - 0.88 * this.blank), 1.1 - 0.8 * this.blank));
-    this.hoist(t); this.wash(t);
+    this.hoist(t); this.wash(t); this.court(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -265,6 +265,15 @@ export class Sound {
     if (!L.at) { this.tub = null; return; } if (L.speed < 0.02) return; let o = this.tub; if (!o || !this.spots.has(o)) { o = this.tub = this.spot(L.at[0], L.at[2], L.at[1]); o.lp.frequency.value = 3200; o.send.gain.value = 0.3; } const d = Math.hypot(L.at[0] - G.P.x, L.at[2] - G.P.z); o.until = G.time + 2.5; this.to(o.in.gain, clamp(1.3 / (1 + d * 0.4), 0.05, 0.8), 0.2);
     if (this.nextWash < t + 0.25) { const q = Math.max(this.nextWash, t + 0.03), v = L.speed; S.hum(o.in, q, { type: 'triangle', f: 49.4, g: 0.05 * v }, 0.8); S.hum(o.in, q, { f: 98.6, g: 0.022 * v }, 0.8); S.air(o.in, q, { type: 'lowpass', f: 250, q: 0.7, g: 0.08 * v }, 0.8); S.noise(o.in, q, { f: 430, f2: 860, q: 0.6, g: 0.05 * v, a: 0.35, d: 0.6 }); this.nextWash = q + 0.8; }
   }
+  /** what comes in from the yard, somebody over there who switches the light off, and a chair that is moved although there is nobody */
+  private yard: Spot | null = null; private airs = 0; private nextAir = 0; private drag: Spot | null = null; private nextDrag = 0;
+  private court(t: number): void {
+    const Y = this.G.yard, S = this.S, T = this.G.time; for (const e of Y.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y), o = sp.in; sp.until = T + 2; o.gain.value = 0.62 * e.v; sp.lp.frequency.value = 900 + 2100 * e.v; sp.send.gain.value = 0.55; S.noise(o, t + 0.01, { f: 2300, q: 2, g: 0.13, a: 0.0006, d: 0.011 }); S.noise(o, t + 0.021, { f: 800, q: 1.4, g: 0.19, a: 0.0006, d: 0.03 }); S.tone(o, t + 0.012, { f: 150, f2: 112, g: 0.12, a: 0.001, d: 0.06 }); }
+    if (Y.win && Y.near > 0.02 && this.blank < 0.4) {
+      let o = this.yard; if (!o || !this.spots.has(o)) { o = this.yard = this.spot(Y.win[0], Y.win[2], Y.win[1]); o.in.gain.value = 0; o.lp.frequency.value = 1700; o.send.gain.value = 0.2; this.nextAir = 0; } o.x = Y.win[0]; o.z = Y.win[2]; o.until = T + 2.5; this.to(o.in.gain, Y.near, 0.4); if (this.nextAir < t + 0.25) { const q = Math.max(this.nextAir, t + 0.03); this.nextAir = q + outside(S, o.in, q, this.airs++, 1 - Y.hush); }
+    } else if (this.yard) { this.to(this.yard.in.gain, 0, 0.35); this.yard.until = T + 1.5; this.yard = null; }
+    if (Y.push > 0.04 && Y.at) { let o = this.drag; if (!o || !this.spots.has(o)) { o = this.drag = this.spot(Y.at[0], Y.at[2], Y.at[1]); o.lp.frequency.value = 1300; o.send.gain.value = 0.25; this.nextDrag = 0; } o.x = Y.at[0]; o.z = Y.at[2]; o.until = T + 1.5; if (this.nextDrag < t + 0.1) { const q = Math.max(this.nextDrag, t + 0.02), v = Y.push; S.noise(o.in, q, { type: 'lowpass', f: 210 + S.r.range(-30, 60), q: 0.9, g: 0.1 * v * S.r.range(0.6, 1.1), a: 0.09, d: 0.26 }); S.noise(o.in, q, { f: 620, q: 0.8, g: 0.022 * v * S.r.range(0.3, 1.2), a: 0.06, d: 0.2 }); if (S.r.chance(0.22)) S.creak(o.in, q, 0.022 * v, S.r.range(88, 130)); this.nextDrag = q + 0.19; } }
+  }
   /** the next part begins, whatever they were just saying */
   private cut(): void { const o = this.take; if (!o) return; this.to(o.gain, 0, 0.012); setTimeout(() => o.disconnect(), 500); this.take = null; }
   private dim = false; /** what TONE says, but slowly: walking through a door is not a cut */ private tone = [...TONE[LOBBY]];
@@ -308,6 +317,12 @@ export const SCORE: ((S: Synth, o: AudioNode, t: number, e: number, k: number) =
 
 interface Near { near: number; los: boolean; rev: number; still: boolean }
 /** each landmark, going on whether you are there or not. Returns seconds until it wants to be called again */
+/** a yard at night, one piece of it: air between four walls, somebody's television, plates, and a long way down a dog. Life: how many are still up. Returns how long it is */
+function outside(S: Synth, o: AudioNode, t: number, k: number, life: number): number {
+  const r = S.r, sec = 1.7; S.air(o, t, { type: 'lowpass', f: 240, q: 0.6, g: 0.075 }, sec); S.air(o, t, { f: 560 + 150 * Math.sin(k * 0.8), q: 0.9, g: 0.007 }, sec); if (life < 0.2) return sec;
+  if (k % 9 < 5) S.speak(o, t + 0.1, r.pick(['a.o.e.a.i', 'o.e.a.o', 'e.a.u.a.o', 'i.a.o e']), k % 18 < 9 ? 116 : 188, 0.05 * life, { rate: 0.15, fall: 0.1 }); else if (k % 9 === 6) for (let i = 0; i < 4; i++) S.noise(o, t + i * 0.23, { f: 700, q: 0.8, g: 0.024 * life, a: 0.07, d: 0.2 }); // that was funny
+  if (k % 13 === 7) for (let i = 0; i < 3; i++) { const f = r.range(2500, 3900); S.tone(o, t + r.range(0, 1.2), { f, g: 0.026 * life, a: 0.001, d: 0.1 }); } if (k % 31 === 21) { S.bark(o, t + 0.3, 0.075 * life); S.bark(o, t + 0.72, 0.06 * life); } return sec;
+}
 export const VOICES: Record<string, (S: Synth, o: AudioNode, t: number, v: { k: number }, n: Near) => number> = {
   dog: (S, o, t, v) => { v.k++; const p = 1 + (v.k % 3) * 0.05; S.noise(o, t, { f: 900 * p, f2: 1300 * p, q: 0.8, g: 0.06, a: 0.9, d: 0.7 }); S.noise(o, t + 2.1, { f: 1000 * p, f2: 480 * p, q: 0.7, g: 0.08, a: 0.5, d: 1.5 }); return 5.4; }, // it is made of carpet and it is breathing
   habitat: (S, o, t, v, n) => { // something is on, and those who are watching it with them find it funny. Whenever they move, it is
@@ -330,6 +345,7 @@ export const VOICES: Record<string, (S: Synth, o: AudioNode, t: number, v: { k: 
     if (v.k % 3 === 0) { for (const e of [0, 0.21]) S.tone(o, q + 0.35 + e, { f: 1870, g: 0.026, a: 0.001, d: 0.16 }); q += 0.6; } return q - t + S.r.range(1.2, 4); },
   below: (S, o, t, v, n) => { // their television, through the floor. When everybody has come to listen it has been switched off
     v.k++; if (n.rev === 3) { S.air(o, t, { type: 'lowpass', f: 190, q: 0.7, g: 0.03 }, 3.4); return 3.4; } S.air(o, t, { type: 'lowpass', f: 330, q: 0.6, g: 0.035 }, 2.6); if (v.k % 4 !== 3) S.speak(o, t + 0.1, S.r.pick(['a.o.e.a.i', 'o.e.a.o', 'e.a.u.a.o.e', 'i.a.o']), S.r.pick([98, 112, 171]), 0.075, { rate: 0.13, fall: 0.08 }); if (v.k % 9 === 4) for (let i = 0; i < 5; i++) S.noise(o, t + 0.4 + i * 0.19, { f: 520, q: 0.9, g: 0.03, a: 0.05, d: 0.22 }); return 2.6; },
+  yard: (S, o, t, v, n) => (n.near < 6 ? 0.7 : outside(S, o, t, v.k++, n.rev > 3 ? 0 : 1)), // from in there one hears it through the glass, see court()
   laundry: (S, o, t, v, n) => { // something that is much too large for it falls down in there four times, and then it lies still. Close to it one hears what it really does
     if (n.near < 7) return 0.7; if (n.rev > 2) { S.air(o, t, { type: 'lowpass', f: 300, q: 0.6, g: 0.05 }, 1.34); shoes(S, o, t, 0.7); return 1.34; } const i = v.k++ % 7; if (i < 4) { S.air(o, t, { type: 'lowpass', f: 240, q: 0.7, g: 0.07 }, 1.36); fall(S, o, t + 0.9, 0.42); } return 1.36; },
   control: (S, o, t, v) => { // what is behind the pictures gets warm. Now and then it is another camera's turn

@@ -112,7 +112,15 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;
   // the larger mistakes
   const big = plain.filter((R) => R.cells.length > 11); let k = Math.round(spec.weird * 5 + r.next() * 1.5); for (let i = 0; i < 40 && k > 0 && big.length; i++) { const R = big[(i * 7) % big.length], n = s.props.length; D.hole = -1; if (!mistake(D, R)) continue; k--; const l = s.props.slice(n); if (D.hole >= 0) s.odd.push({ id: D.did, x: (g.X(D.hole) + 0.5) * CELL, z: (g.Z(D.hole) + 0.5) * CELL }); else if (l.length) s.odd.push({ id: D.did, x: l.reduce((a, p) => a + p.x, 0) / l.length, z: l.reduce((a, p) => a + p.z, 0) / l.length }); }
-  aim(g); if (!g.torus && !spec.raw) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); }
+  aim(g); if (!g.torus && !spec.raw) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); }
+}
+/** Behind some of the windows at night there is more than the night, see render/yard.ts. All those in one wall look out at the same yard, each of them from where it is */
+function outlook(D: Deco, spec: SheetSpec): void {
+  const g = D.g, s = g.s, r = new RNG(hashInts(s.seed, 941, spec.biome)), first = new Map<string, [number, number]>(), cm = (v: number): number => Math.round(v * 100) / 100;
+  for (const p of s.props) {
+    if (p.type !== 'window' || p.p.st !== 1 || p.fixed || p.ident || p.p.qu) continue; const a = (p.yaw * Math.PI) / 180, nx = Math.sin(a), nz = -Math.cos(a), c = Math.floor((p.z + nz * 0.4) / CELL) * g.W + Math.floor((p.x + nx * 0.4) / CELL), along = -(p.x * Math.cos(a) + p.z * Math.sin(a)), key = `${s.room[c]}:${p.yaw}:${Math.round((p.x * nx + p.z * nz) * 5)}`; let q = first.get(key);
+    if (!q) first.set(key, (q = [along, r.chance(spec.biome === HOME ? 0.3 : 0.55) ? r.pick([-9.07, -6.45, 6.45, 9.07]) : 99])); if (q[1] > 50) continue; let ox = q[1] + along - q[0]; while (ox > 12.4) ox -= 13.1; while (ox < -9.9) ox += 13.1; p.p = { ...p.p, st: 4, ox: cm(ox), ys: cm(p.y - s.floorH[c] / 100) }; p.id = propHash(p.type, p.seed, p.p);
+  }
 }
 /** What there is of the other side. A mirror that goes down to the floor, where there is no other one: only on dull floors, for what a floor shows is not to be seen in it. And what somebody has written for those who come out of it */
 function otherwise(D: Deco, rooms: Room[], sure: boolean): void {

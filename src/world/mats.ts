@@ -252,6 +252,7 @@ export const X_DROPS = 232;    // rain. How strongly it glows says what: 1 what 
 export const X_SUDS = 233;     // the glass of a washing machine, and what stands or runs behind it. uv: -1 to 1. How strongly it glows says how full it is: 0 not at all, 16 the large one, see game/laundry.ts
 export const X_DRUM = 234;     // what goes round in a small one. uv: how far round, and how deep (1 to 2: the back of it). How strongly it glows says how fast
 export const isInk = (m: number): boolean => m === X_SUDS || m === X_ATLAS || m === X_ATLASE || m === X_CLOCK || m === X_SHADE || m === X_WORD || m === X_ART || m === X_GAP || m === X_ZEBRA || m === X_DROPS;
+export const X_VIEW = 235;     // a window that one can look out of, see render/yard.ts. uv: metres, to the right of the middle for those who look out, and up from the floor. 1: the room that is there on every floor
 export const X_RUSH = 212;     // what goes by outside the window of a train. How strongly it glows says which way: 1 or 2
 export const X_OUT = 211;      // an apron as large as the horizon, a floor below. Black: at night
 export const X_BELT = 210;     // ribbed rubber that moves along v: alpha*16 is how fast, in m/s
@@ -264,7 +265,7 @@ export const noseOf = (floor: number): number => NOSE.get(floor) ?? M.edgeBlack;
 /** floors of what is only there to be looked at, or not always to be got at: nobody has to be able to go there */
 /** what the shader for nearly everything knows by itself. All the rest is left to one that knows everything, takes ten times as long to get ready, and is drawn with last: see Renderer.scene */
 const PLAIN = new Set([X_EMIT, X_PANEL, X_ATLAS, X_ATLASE, X_WATER, X_MIRROR, X_VOID, X_SKY, X_SHADE, X_WORD]);
-export const isRare = (m: number): boolean => m >= X_EMIT && !PLAIN.has(m);
+export const isRare = (m: number): boolean => m >= X_EMIT && m !== X_VIEW && !PLAIN.has(m);
 export const apart = (m: number): boolean => m === M.attic || m === M.nothing;
 /** a carpet that glows in black light is not a sky, wherever it has been put */
 export const isSky = (m: number): boolean => MATS[m].glow > 0 && MATS[m].layer === L.cloud, isDay = (m: number): boolean => isSky(m) && MATS[m].glow > 0.2;

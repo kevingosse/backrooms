@@ -20,6 +20,7 @@ import { putUp, upFrom } from './wind.ts';
 import { FIRST, STEPS } from '../world/spiral.ts';
 import { FURNITURE, GRAPHITE } from './props_drawn.ts';
 import { KIT, SPARE, TABLE } from './props_model.ts';
+import { YARD } from './props_yard.ts';
 import { SIX } from './told.ts';
 
 export interface AttractorDef {
@@ -561,6 +562,18 @@ const L: AttractorDef[] = [
       S.wall(11, 1, 1, 'soapbox', {}, 1.42, 0.35); S.wall(11, 2, 1, 'sockboard', { red: v ? 1 : 0 }, 1.55, 0.42); S.mark(11, 1, 1, 2);
       S.wall(7, 6, 2, 'shells', { n: 4, c: 0xc8693a }, 0, -0.3, o); S.wall(10, 6, 2, 'vending', {}, 0, 0.1, o); S.wall(5, 6, 2, 'bin', {}, 0, -0.1, o); for (const a of [6, 8]) S.wall(a, 6, 2, 'window', { w: 1.9, h: 1.25, st: 1 }, 1.12, -0.6, o); S.wall(0, 2, 3, 'clock', { i: 0, live: 1 }, 2.05, 0, o); S.wall(0, 6, 3, 'plant', { h: 1.2 }, 0, 0, o);
       S.note(1, 6, 2, 21); S.note(11, 5, 1, 2, 1); S.note(0, 3, 3, 16, 1);
+    },
+  },
+  {
+    // a room with a view. What is on the other side of the yard is this room, on every floor of it, see render/yard.ts. Whoever moves something in here has to move it in YARD as well
+    id: 'yard', name: 'ROOM WITH A VIEW', biome: HOTEL, w: 8, h: 5, note: 3, revs: 5, thing: ['sofa', 'slip'],
+    build(g, R, x, z, rev, r) {
+      const v = Math.min(4, rev), S = new Site(g, R, x, z, r).skin(M.damaskRed, M.hotelCarpet, M.ceilPlaster, YARD.h * 100).rect(0, 0, 8, 5), at = (type: string, p: readonly [number, number], back: number, q: PropParams): PropInst => S.at(type, 4 + p[0] / CELL, (p[1] + HALF + back) / CELL, 0, q);
+      S.port(5, 4, 2, E_DOOR).port(0, 3, 3, E_DOOR).port(7, 2, 1, E_DOOR); R.light = { px: 3, pz: 3, ox: 0, oz: 0, type: 'none', rot: 0, int: 0, col: 3 };
+      S.at('yardglass', 4, HALF / CELL, 180); for (const e of [-1, 1]) S.at('curtain', 4 + (e * 4.2) / CELL, (HALF + 0.03) / CELL, 180, { w: 0.86, h: 2.6, c: 0x7d2f28 });
+      at('sofa', YARD.chair, 0.43, { n: 1, c: 0x6f7d43, ...(v === 3 ? { roam: 1 } : {}) }); at('floorlamp', YARD.lamp, 0, { on: 1, i: 95, up: 1, r: 9 }); S.wall(2, 4, 2, 'picture', { i: 6, s: 1.08, c: 0x3f2a1b, f: 0.06 }, 1.55, -0.05);
+      const say = ['TO OUR GUESTS|ALL ROOMS HAVE|A VIEW|OF A ROOM.', 'TO OUR GUESTS|PLEASE DO NOT WAVE.|THEY WOULD HAVE TO|WAVE BACK.', 'TO OUR GUESTS|THE HOUSE IS FULL.|WE HAVE GIVEN|ALL ROOMS TO YOU.', 'TO OUR GUESTS|DO NOT POINT AT|WHAT IS BEHIND THEM.|THEY MIGHT TURN.', 'TO OUR GUESTS|PLEASE TURN OFF|THE LIGHT.|WE CAN SEE YOU.'][v]; S.wall(7, 1, 1, 'slip', { t: say }, 1.52, 0.1);
+      S.note(0, 1, 3, 3); S.note(4, 4, 2, 13, 1);
     },
   },
 ];

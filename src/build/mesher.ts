@@ -14,7 +14,7 @@ import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, fl
 import { HOLE, RING, SEAM, inShaft } from '../world/spiral.ts';
 import { Col, F_ART, F_DYE, F_STATIC, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
 import { buildProp } from '../gen/props.ts';
-import { MATS, X_WATER, X_WORD, isInk, isRare, noseOf } from '../world/mats.ts';
+import { MATS, X_VIEW, X_WATER, X_WORD, isInk, isRare, noseOf } from '../world/mats.ts';
 
 export const ATLAS_W = 1024;
 export const VSTRIDE = 36;
@@ -43,7 +43,7 @@ export interface Face {
   px: number; py: number;
 }
 
-export interface PropMesh { prop: number; cell: number; vStart: number; vCount: number; iStart: number; iCount: number; /** the same for what only the larger shader knows */ rStart: number; rCount: number; /** the same for what is printed on it, which is drawn after everything else: of the one kind, and of the other */ pStart: number; pCount: number; qStart: number; qCount: number; /** so thin that it has no depth of its own */ faint?: boolean; lmStart: number; cells: number[] }
+export interface PropMesh { prop: number; cell: number; vStart: number; vCount: number; iStart: number; iCount: number; /** the same for what only the larger shader knows */ rStart: number; rCount: number; /** the same for what one can look out of */ wStart: number; wCount: number; /** the same for what is printed on it, which is drawn after everything else: of the one kind, and of the other */ pStart: number; pCount: number; qStart: number; qCount: number; /** so thin that it has no depth of its own */ faint?: boolean; lmStart: number; cells: number[] }
 
 export interface MeshResult {
   vb: ArrayBuffer; ib: Uint32Array;
@@ -243,7 +243,7 @@ export function buildMesh(s: Sheet): MeshResult {
     }
     if (nv) {
       const cc = Math.min(s.h - 1, Math.max(0, Math.floor(p.z / CELL))) * s.w + Math.min(s.w - 1, Math.max(0, Math.floor(p.x / CELL)));
-      propMeshes.push({ prop: pi, cell: cc, vStart: pvTotal, vCount: nv, iStart: 0, iCount: 0, rStart: 0, rCount: 0, pStart: 0, pCount: 0, qStart: 0, qCount: 0, lmStart: pvTotal, cells: p.cells });
+      propMeshes.push({ prop: pi, cell: cc, vStart: pvTotal, vCount: nv, iStart: 0, iCount: 0, rStart: 0, rCount: 0, wStart: 0, wCount: 0, pStart: 0, pCount: 0, qStart: 0, qCount: 0, lmStart: pvTotal, cells: p.cells });
       pvTotal += nv; piTotal += mb.idx.length;
     }
   });
@@ -290,7 +290,8 @@ export function buildMesh(s: Sheet): MeshResult {
   const water: [number, number] = [wi, ii - wi];
   const pv = new Float32Array(pvTotal * 3), pn = new Float32Array(pvTotal * 3);
   let q = 0, mi = 0; const wetAt = (x: number, z: number): number => { const a = Math.floor(x / CELL), b = Math.floor(z / CELL); return a >= 0 && b >= 0 && a < s.w && b < s.h && s.wet[b * s.w + a] ? 1 : 0; };
-  const ink = (mb: MB, i: number): boolean => isInk(mb.m[mb.idx[i] * 4]), rare = (mb: MB, i: number): boolean => { const v = mb.idx[i] * 4; return isRare(mb.m[v]) || (mb.m[v + 2] & F_ART) !== 0; };
+  /** who draws it: 0 the shader for nearly everything, 1 the one that knows everything, 2 and 3 the same for what is printed on something, 4 the one for what is outside */
+  const kind = (mb: MB, i: number): number => { const v = mb.idx[i] * 4, m = mb.m[v]; return m === X_VIEW ? 4 : (isInk(m) ? 2 : 0) + (isRare(m) || (mb.m[v + 2] & F_ART) !== 0 ? 1 : 0); };
   for (const mb of mbs) {
     const nv = mb.verts; if (!nv) continue;
     const pm = propMeshes[mi++], base = nvS + pm.vStart;
@@ -304,8 +305,8 @@ export function buildMesh(s: Sheet): MeshResult {
     }
   }
   /** which of its triangles are of this kind, one after the other. All things of one kind lie side by side */
-  const sort = (printed: boolean, odd: boolean, to: (pm: PropMesh, from: number, count: number) => void): void => { mi = 0; for (const mb of mbs) if (mb.verts) { const pm = propMeshes[mi++], base = nvS + pm.vStart, from = ii; for (let i = 0; i < mb.idx.length; i += 3) if (ink(mb, i) === printed && rare(mb, i) === odd) for (let j = 0; j < 3; j++) ib[ii++] = base + mb.idx[i + j]; to(pm, from, ii - from); if (printed && !odd) pm.faint = pm.pCount > 0 && mb.m[(ib[from] - base) * 4] === X_WORD; } };
-  sort(false, false, (m, a, n) => { m.iStart = a; m.iCount = n; }); sort(false, true, (m, a, n) => { m.rStart = a; m.rCount = n; }); sort(true, false, (m, a, n) => { m.pStart = a; m.pCount = n; }); sort(true, true, (m, a, n) => { m.qStart = a; m.qCount = n; });
+  const sort = (k: number, to: (pm: PropMesh, from: number, count: number) => void): void => { mi = 0; for (const mb of mbs) if (mb.verts) { const pm = propMeshes[mi++], base = nvS + pm.vStart, from = ii; for (let i = 0; i < mb.idx.length; i += 3) if (kind(mb, i) === k) for (let j = 0; j < 3; j++) ib[ii++] = base + mb.idx[i + j]; to(pm, from, ii - from); if (k === 2) pm.faint = pm.pCount > 0 && mb.m[(ib[from] - base) * 4] === X_WORD; } };
+  sort(0, (m, a, n) => { m.iStart = a; m.iCount = n; }); sort(1, (m, a, n) => { m.rStart = a; m.rCount = n; }); sort(4, (m, a, n) => { m.wStart = a; m.wCount = n; }); sort(2, (m, a, n) => { m.pStart = a; m.pCount = n; }); sort(3, (m, a, n) => { m.qStart = a; m.qCount = n; });
   // face lookup by cell
   const order = [...faces.keys()].sort((a, b) => faces[a].cell - faces[b].cell);
   const fi2 = new Int32Array(faces.length * 6), faceStart = new Int32Array(n + 1);

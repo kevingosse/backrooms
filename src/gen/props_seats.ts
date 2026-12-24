@@ -1,7 +1,7 @@
 /** Things to sit, lie and eat on. */
 import { V3 } from '../core/math.ts';
 import { MB } from '../build/mb.ts';
-import { M, X_EMIT } from '../world/mats.ts';
+import { M, X_EMIT, X_SHADE } from '../world/mats.ts';
 import { LIGHT_COLORS } from './props_fixtures.ts';
 import { hex } from '../core/math.ts';
 import { defProp, num } from './registry.ts';
@@ -52,7 +52,7 @@ defProp('sofa', (b, p) => {
   if (backs & 1) b.box(0, 0.47, -0.07, L - 0.04, 0.74, 0.12, { b: 0.03 }); if (backs & 2) b.box(0, 0.47, -d + 0.05, L - 0.04, 0.74, 0.12, { b: 0.03 });
   for (const s of [-1, 1]) { b.box(s * (L / 2 - 0.09), 0.34, -d / 2, 0.18, 0.5, d - 0.02, { b: 0.03 }); b.cyl([s * (L / 2 - 0.09), 0.59, -0.02], [s * (L / 2 - 0.09), 0.59, -d + 0.01], 0.095, 0.095, 14); }
   b.mat(M.pWood, 0x4a3524); for (const s of [-1, 1]) for (const z of [-0.08, -d + 0.08]) b.cyl([s * (L / 2 - 0.1), 0, z], [s * (L / 2 - 0.1), 0.1, z], 0.018, 0.028, 8);
-  b.occBox(0, 0.28, -d / 2, L, 0.44, d).occBox(0, 0.6, -0.1, L, 0.5, 0.2).occBox(-L / 2 + 0.09, 0.5, -d / 2, 0.18, 0.34, d, { solid: false }).occBox(L / 2 - 0.09, 0.5, -d / 2, 0.18, 0.34, d, { solid: false });
+  const o = p.roam ? { light: false } : {}; /* one that does not stay where it is takes its shadow along */ b.occBox(0, 0.28, -d / 2, L, 0.44, d, o).occBox(0, 0.6, -0.1, L, 0.5, 0.2, o); if (p.roam) b.emit(X_SHADE, 0x060302, 14).quad([-L * 0.85, 0.004, d * 0.35], [L * 0.95, 0.004, d * 0.35], [L * 0.95, 0.004, -d * 1.35], [-L * 0.85, 0.004, -d * 1.35], [0, 0, 1, 1]); else b.occBox(-L / 2 + 0.09, 0.5, -d / 2, 0.18, 0.34, d, { solid: false }).occBox(L / 2 - 0.09, 0.5, -d / 2, 0.18, 0.34, d, { solid: false });
 });
 /** table: w along x, l along z */
 defProp('table', (b, p) => {
@@ -90,7 +90,7 @@ defProp('lamp', (b, p) => {
 defProp('floorlamp', (b, p) => {
   const h = num(p, 'h', 1.6), on = num(p, 'on', 1), I = num(p, 'i', 8) * on, k = hex(LIGHT_COLORS[num(p, 'lc', 3)]); b.tess = 0.2; b.mat(M.pMetal, 0x8f7a4a).lathe(0, 0, [[0.14, 0], [0.142, 0.02], [0.03, 0.04], [0.011, 0.06]], 20).cyl([0, 0.05, 0], [0, h - 0.24, 0], 0.011, 0.011, 8);
   if (on) b.emit(X_EMIT, 0xffd59a, 1.7); else b.mat(M.pFabric, 0xd8c9a4); b.lathe(0, 0, [[0.21, h - 0.28], [0.13, h]], 24); if (on) b.emit(X_EMIT, 0xffe2b4, 3); b.lathe(0, 0, [[0.128, h - 0.004], [0.206, h - 0.28]], 24);
-  if (on) b.lightSphere([0, h - 0.15, 0], 0.11, [k[0] * I, k[1] * I, k[2] * I], 0, 7); b.occCyl(0, 0, 0, h, 0.12, { light: false });
+  if (on) { b.lightSphere([0, h - 0.15, 0], 0.11, [k[0] * I, k[1] * I, k[2] * I], 0, num(p, 'r', 7)); /* alone in the room it has to light the ceiling as well */ if (p.up) b.up(); } b.occCyl(0, 0, 0, h, 0.12, { light: false });
 });
 /** slatted park bench, seat for n */
 defProp('bench', (b, p) => {

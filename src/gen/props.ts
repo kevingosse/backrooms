@@ -27,4 +27,5 @@ import './props_below.ts';
 import './props_heard.ts';
 import './props_season.ts';
 import './props_laundry.ts';
+import './props_yard.ts';
 export { PROPS, buildProp } from './registry.ts';
