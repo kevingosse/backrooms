@@ -1,0 +1,72 @@
+# Working on it
+
+This page is for people who want to change something. The names of the files and tests give away a lot of what is in the game. [Back to the front page](../README.md)
+
+It needs Node 22 or newer. `npm ci` once, then:
+
+```
+node build.mjs                build backrooms.html, the whole game in one file
+node build.mjs --dev          the same, readable
+node build.mjs --watch        again after every change
+node build.mjs --out x.html   a trial copy; the tests take it with PAGE=x.html
+node build.mjs --page x.html  also write it without the outer <html>, for hosts that add their own
+node build.mjs --site site --url https://…   the folder a web server needs: index.html and the preview picture
+npm run check                 type check. esbuild does not do that, so run it before anything else
+npm test                      generator tests, about six minutes
+node test/soak.mjs 1 60 .5    a wanderer explores for you and proves every swap (seed, minutes, dial)
+```
+
+Whatever is pushed to `master` is built and [put online](https://kevingosse.github.io/backrooms/) by `.github/workflows/pages.yml`. The generator tests run on GitHub as well. The others need a browser with a real graphics card, so they only run on a computer that has one. Run those that fit your change before you push.
+
+## Where things are
+
+| | |
+|---|---|
+| `src/core/`, `src/world/` | cells, fingerprints, what is visible, the search for identical views |
+| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-three rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `decor*.ts` what stands where, `props_*.ts` the objects |
+| `src/build/` | meshes and baked light, in background threads |
+| `src/render/` | WebGL2 renderer and generated textures |
+| `src/game/director.ts` | decides **when** you are moved. All the pacing is here |
+| `src/game/` | the walk itself, the list of finds, and everybody who isn't there when you look |
+| `src/audio/`, `src/ui/` | generated sound, the paperwork |
+| `test/` | `*.test.ts` run in Node, `*.mjs` in a browser |
+| `tools/` | small programs that answer one question about the generator each: `node tools/run.mjs tools/plan.ts out.png 1 4 3` draws floor plans |
+
+To add a room of your own, add an entry to `src/gen/attractors.ts`. `node test/run-unit.mjs kin` tells you whether you can be pulled into it without a seam.
+
+## Tests that need a browser
+
+They need Chrome, and some also run in Firefox. They stay out of your way: no matter how many you start, they share a fifth of the processors at the lowest priority, only one test browser is open at a time, and it never touches the real mouse. `CORES=16` lets them have more. `CHROME=/path/to/chrome` if it isn't in the usual place.
+
+| | |
+|---|---|
+| `node test/all.mjs` | every check that needs a browser, one after the other |
+| `LONG=420 node test/soak.mjs 1 900 .5` | about an hour of play in 7 minutes; also watches memory and dead ends |
+| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `EYES=1` a wanderer who cannot go past a door with an eye in it, `PAGE=x.html` tests another build |
+| `node test/route.mjs 1,2 60 .5` | what a wanderer finds and when: new areas and rooms, the longest wait, how often it was put back or led on. With `LOST=1` it never looks for a way out |
+| `node test/endless.mjs 2,10 out.jpg` | walks across the seams of the endless halls and compares every one |
+| `node test/climb.mjs 1 8 out.jpg` | the same for corridors that climb |
+| `node test/well.mjs 1 10 out.jpg` | up and down the stairwell, ten floors |
+| `node test/turn.mjs 1 4 out.jpg` | up and down the round stairs, four times |
+| `node test/laps.mjs out.jpg 1 6` | how endless corridors and stairs put you back |
+| `node test/easel.mjs out.jpg` | walks to the mark a picture is right from, and on into the picture: does the frame in which it becomes real stand out? |
+| `node test/beyond.mjs out.jpg [areas]` | walks up to ground glass, to a door with light under it and to a telephone, waits, looks away, goes round to the other side: does all of it happen, in the right order, and can one see it? |
+| `node test/watch.mjs out.jpg [versions]` | walks about, is moved, walks on and comes into the room everything is watched from: do the pictures show what really happened, does it go on from there the way it should, and what does it cost? |
+| `node test/ride.mjs 1 5 out.jpg [area]` | waits for the lift, gets in, rides five floors and gets out again: can one see any of the moves, does everything happen that can happen on the way, and do the doors shut behind them? |
+| `node test/peep.mjs out.jpg [areas]` | goes up to a door with an eye in it and looks through it, five times: does everything one can see there happen, is it dark when they are moved, and is nothing left of it afterwards? Then somebody has to knock, but only behind them |
+| `node test/coat.mjs out.jpg [areas] [areas]` | takes the coat off its stand behind their back and waits until somebody goes by in it: do they come out from where nobody could see them, and is it standing there afterwards without anybody having seen it arrive? Then the same with the lid of the manhole |
+| `node test/shade.mjs out.jpg [places]` | stands in the light of a projector: are they in the picture, and does their shadow come along when they are put somewhere else? Then somebody comes along the row, and it looks for them in the hall, where nobody may be |
+| `node test/below.mjs out.jpg [versions]` | walks about over the heads of the people downstairs until one of them has had enough: do they get up, find the broom, knock right next to the feet, and sit down again once it is quiet? |
+| `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |
+| `node test/where.mjs 1 1` | when a swap is not clean: which walls and floors the differing pixels belong to, and why. `EVIDENCE=2e-4 node test/soak.mjs …` keeps a picture of the worst swap even if it is that small |
+| `node test/corners.mjs 1` | puts somebody into the tightest corners there are and lets them walk out |
+| `node test/slow.mjs 2 4` | what a computer gets that builds four times slower. With `FLAKY=3`, every third place cannot be built at first |
+| `node test/chances.mjs 1 20 .5` | how often you would be put back, and what prevented it |
+| `node test/pull.mjs out.jpg 1 30 .8` | makes pictures of moves, before and after |
+| `node test/contact.mjs out.jpg 1 "0,1,2" 5` | photos of whole areas |
+| `node test/props.mjs out.jpg "dog:v=3;chair:qm=.4"` | photos of single objects |
+| `node test/scene.mjs out.jpg dog:2 1` | photos of one room with an identity, at one attempt |
+| `node test/list.mjs out.jpg` | the list of what has been found: empty at first, filled by a walk, still there on the next visit |
+| `BROWSER=firefox node test/first.mjs out.jpg` | the first seconds as a visitor gets them, in another browser |
+
+Things to add to the address: `#123` starts with seed 123, `?new` starts from the beginning even if you have been here before, and `?manual` does nothing at all until a test tells it to.
