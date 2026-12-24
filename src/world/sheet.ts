@@ -117,7 +117,7 @@ export interface Sheet {
   /** 255 where there is water. A property of the cell and not a thing that lies in the room, so that a part of a flooded hall can be built somewhere else */
   wet: Uint8Array;
   /** what a cell and everything in it has been washed with: 0 nothing, 1 something red, 2 far too much bleach */
-  dye: Uint8Array;
+  /** and from 8 on how high the water has stood there, in steps of 4 cm. See gen/decor_sea.ts */ dye: Uint8Array;
   /** how much of a cell has not been coloured in yet: 0..255 at each of its corners, one byte per corner, see gen/raw.ts */
   raw: Uint32Array;
   /** 1 where the floor mirrors what is above it: such cells show more than the direct view */

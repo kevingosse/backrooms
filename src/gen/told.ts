@@ -34,6 +34,13 @@ export const TOLD: readonly Told[] = [
   { id: 'flowers', type: 'flowerbed', t: 'FLOWER BED', b: ['THE FLOWERS SLEEP', 'IN IT, ALL IN A ROW,', 'UNTIL IT IS SPRING.'], name: 'the flowers sleep in it' },
   { id: 'cat', type: 'ninecat', t: 'CAT', b: ['IT IS SOFT AND', 'HAS WHISKERS.', 'HOWEVER IT FALLS,', 'IT LANDS ON ITS FEET.'], name: 'however it falls, it lands on its feet' },
   { id: 'grand', type: 'grandfather', t: 'GRANDFATHER CLOCK', b: ['IT IS AS TALL AS HE IS.', 'HE STANDS IN THE HALL', 'AND COUNTS, UNTIL', 'HE STOPS.'], name: 'he stands in the hall and counts' },
+  // about the sea, see props_sea.ts
+  { id: 'seahorse', type: 'seahorse', t: 'SEA HORSE', b: ['A HORSE, BUT UPRIGHT.', 'IT LIVES IN THE WATER.', 'IT HOLDS ON', 'WITH ITS TAIL.'], name: 'it holds on with its tail' },
+  { id: 'mermaid', type: 'mermaid', t: 'MERMAID', b: ['HALF A WOMAN,', 'HALF A FISH.', 'SHE SITS ON A ROCK', 'AND COMBS HER HAIR.'], name: 'half a woman, half a fish' },
+  { id: 'lighthouse', type: 'lighthouse', t: 'LIGHTHOUSE', b: ['A HOUSE BY THE SEA.', 'IT IS VERY LIGHT.', 'THE SAILORS ARE GLAD', 'WHEN THEY SEE IT.'], name: 'a house, and it is very light' },
+  { id: 'bottle', type: 'shipbottle', t: 'SHIP IN A BOTTLE', b: ['ONE OF THEM IS', 'INSIDE THE OTHER.', 'NOBODY KNOWS', 'HOW IT GOT IN.'], name: 'one of them is inside the other' },
+  { id: 'sword', type: 'swordfish', t: 'SWORDFISH', b: ['IT HAS A SWORD.', 'THEY HANG IT UP', 'AND SAY HOW LONG', 'IT TOOK THEM.'], name: 'it has a sword' },
+  { id: 'shell', type: 'seashell', t: 'SEASHELL', b: ['THEY HOLD IT', 'TO THEIR EAR.', 'THE SEA IS AT', 'THE OTHER END.'], name: 'the sea is at the other end' },
   // and what they were told about the end of December, see props_season.ts
   { id: 'claus', type: 'fireplace', t: 'CHIMNEY', b: ['ONCE A YEAR', 'AN OLD MAN', 'COMES DOWN IT.', 'NOBODY IS WORRIED.'], name: 'an old man comes down it', season: true },
   { id: 'socks', type: 'sockline', t: 'SOCKS', b: ['THEY HANG THEM UP', 'IN THE EVENING.', 'IN THE MORNING', 'THERE IS SOMETHING', 'IN THEM.'], name: 'in the morning there is something in them', season: true },

@@ -267,7 +267,7 @@ export function buildMesh(s: Sheet): MeshResult {
   let vi = 0, ii = 0;
   const faceIdx = new Int32Array(faces.length * 6);
   faces.forEach((f, fi) => {
-    const { o, u, v, n: N } = f, w = f.w ?? NIL, hu = f.hu ?? [f.hf0, f.hf1, f.hc0, f.hc1], wt = s.wet[f.cell] ? 1 : 0, fl = F_STATIC | (s.dye[f.cell] * F_DYE); // ripples of light are a matter of the cell itself, like everything else about it
+    const { o, u, v, n: N } = f, w = f.w ?? NIL, hu = f.hu ?? [f.hf0, f.hf1, f.hc0, f.hc1], wt = s.wet[f.cell] ? 1 : 0, fl = F_STATIC | (Math.min(3, s.dye[f.cell]) * F_DYE); // ripples of light are a matter of the cell itself, like everything else about it
     const lx0 = f.px * 16 + 8, lx1 = (f.px + f.nu - 1) * 16 + 8, ly0 = f.py * 16 + 8, ly1 = (f.py + f.nv - 1) * 16 + 8;
     const k = chunkOf(f.cell); if (chunks[k * 2 + 1] === 0) chunks[k * 2] = ii; faceIdx.set([f.cell, f.key, f.px, f.py, f.nu, f.nv], fi * 6);
     if (f.cut) { const { p, t } = f.cut; for (let i = 0; i < p.length; i += 2) { const a = p[i], b = p[i + 1]; put(vi + i / 2, o[0] + u[0] * a + v[0] * b, o[1], o[2] + u[2] * a + v[2] * b, N[0], N[1], N[2], f.hc0, f.hf0, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), 255, 255, 255, 255, f.mat, 0, fl, wt); } for (const i of t) ib[ii++] = vi + i; vi += p.length / 2; chunks[k * 2 + 1] += t.length; return; }

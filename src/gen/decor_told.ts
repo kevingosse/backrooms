@@ -16,23 +16,23 @@ import { TOLD } from './told.ts';
 
 /** what may be found where, and how likely it is */
 const WHERE: Record<number, readonly (readonly [string, number])[]> = {
-  [LOBBY]: [['palm', 3], ['coat', 1.6], ['books', 1], ['people', 1.4], ['fan', 1.6], ['rain', 2], ['grand', 2.6], ['cat', 0.7], ['winter', 0.6], ['faced', 3], ['ears', 3], ['piano', 2], ['days', 2], ['eyes', 2], ['die', 2], ['chess', 1.2], ['snow', 0.7], ['xmas', 0.7]],
-  [OFFICE]: [['computer', 4.4], ['palm', 2], ['coat', 2], ['books', 1.6], ['winter', 1.2], ['fan', 1], ['faced', 3], ['days', 3], ['ears', 2], ['eyes', 1], ['bike', 1], ['xmas', 1], ['chess', 1]],
-  [POOLS]: [['snow', 1], ['palm', 1.6], ['taps', 1], ['rain', 0.8], ['', 2.6]],
-  [HOTEL]: [['fan', 2.6], ['grand', 2.6], ['coat', 2.2], ['palm', 2.2], ['flowers', 1.8], ['rain', 1.4], ['people', 1.4], ['books', 1], ['piano', 2.4], ['fire', 2.4], ['eyes', 3], ['laid', 2.4], ['faced', 1.4], ['chess', 1.2], ['xmas', 0.7]],
-  [UTILITY]: [['winter', 2], ['taps', 1.8], ['cat', 1.6], ['manhole', 1.6], ['bike', 2], ['snow', 1.6], ['ears', 1.6], ['signal', 1.6], ['xmas', 1.4]],
-  [CLINIC]: [['flowers', 2.8], ['taps', 3], ['fan', 1.4], ['people', 1.2], ['coat', 1], ['computer', 1], ['faced', 3], ['ears', 2.6], ['eyes', 1.4], ['days', 2.2], ['chess', 1.2], ['xmas', 0.7]],
-  [HOME]: [['winter', 3], ['people', 3], ['books', 2.4], ['flowers', 2.4], ['cat', 2.4], ['coat', 2.2], ['grand', 2.2], ['fan', 1.6], ['rain', 1], ['taps', 1], ['computer', 0.8], ['fire', 3.4], ['piano', 1.8], ['laid', 2.4], ['eyes', 2], ['chess', 1.6], ['faced', 1.6], ['die', 1.2], ['days', 1], ['xmas', 0.8]],
-  [MALL]: [['palm', 3], ['people', 1.6], ['winter', 1.4], ['rain', 1.6], ['flowers', 1], ['piano', 2.4], ['xmas', 1.4], ['snow', 1.2], ['bike', 1.4], ['signal', 1.2], ['die', 1]],
-  [PARKING]: [['policeman', 4], ['manhole', 2.4], ['zebra', 2], ['fork', 1.6], ['bike', 3], ['signal', 3], ['snow', 1.4]],
-  [SCHOOL]: [['books', 2.4], ['computer', 2.2], ['coat', 1.8], ['taps', 1.6], ['fan', 1.4], ['grand', 0.8], ['bike', 1.4], ['chess', 1.8], ['piano', 1.8], ['days', 2], ['die', 1.8], ['faced', 2], ['ears', 1.6]],
-  [STREET]: [['zebra', 3.6], ['policeman', 3], ['manhole', 3], ['fork', 2.6], ['flowers', 1.4], ['cat', 1.6], ['bike', 3], ['signal', 3], ['snow', 2]],
+  [LOBBY]: [['shell', 1.4], ['bottle', 0.6], ['sword', 0.8], ['palm', 3], ['coat', 1.6], ['books', 1], ['people', 1.4], ['fan', 1.6], ['rain', 2], ['grand', 2.6], ['cat', 0.7], ['winter', 0.6], ['faced', 3], ['ears', 3], ['piano', 2], ['days', 2], ['eyes', 2], ['die', 2], ['chess', 1.2], ['snow', 0.7], ['xmas', 0.7]],
+  [OFFICE]: [['shell', 1.4], ['sword', 0.6], ['computer', 4.4], ['palm', 2], ['coat', 2], ['books', 1.6], ['winter', 1.2], ['fan', 1], ['faced', 3], ['days', 3], ['ears', 2], ['eyes', 1], ['bike', 1], ['xmas', 1], ['chess', 1]],
+  [POOLS]: [['seahorse', 2.2], ['mermaid', 2.2], ['lighthouse', 1.4], ['bottle', 1.4], ['sword', 0.6], ['snow', 1], ['palm', 1.6], ['taps', 1], ['rain', 0.8], ['', 2.6]],
+  [HOTEL]: [['sword', 2.2], ['shell', 2.2], ['mermaid', 0.8], ['fan', 2.6], ['grand', 2.6], ['coat', 2.2], ['palm', 2.2], ['flowers', 1.8], ['rain', 1.4], ['people', 1.4], ['books', 1], ['piano', 2.4], ['fire', 2.4], ['eyes', 3], ['laid', 2.4], ['faced', 1.4], ['chess', 1.2], ['xmas', 0.7]],
+  [UTILITY]: [['bottle', 1], ['seahorse', 0.8], ['winter', 2], ['taps', 1.8], ['cat', 1.6], ['manhole', 1.6], ['bike', 2], ['snow', 1.6], ['ears', 1.6], ['signal', 1.6], ['xmas', 1.4]],
+  [CLINIC]: [['shell', 1.2], ['flowers', 2.8], ['taps', 3], ['fan', 1.4], ['people', 1.2], ['coat', 1], ['computer', 1], ['faced', 3], ['ears', 2.6], ['eyes', 1.4], ['days', 2.2], ['chess', 1.2], ['xmas', 0.7]],
+  [HOME]: [['shell', 2.2], ['sword', 1.2], ['winter', 3], ['people', 3], ['books', 2.4], ['flowers', 2.4], ['cat', 2.4], ['coat', 2.2], ['grand', 2.2], ['fan', 1.6], ['rain', 1], ['taps', 1], ['computer', 0.8], ['fire', 3.4], ['piano', 1.8], ['laid', 2.4], ['eyes', 2], ['chess', 1.6], ['faced', 1.6], ['die', 1.2], ['days', 1], ['xmas', 0.8]],
+  [MALL]: [['mermaid', 1.4], ['lighthouse', 1.2], ['seahorse', 0.8], ['palm', 3], ['people', 1.6], ['winter', 1.4], ['rain', 1.6], ['flowers', 1], ['piano', 2.4], ['xmas', 1.4], ['snow', 1.2], ['bike', 1.4], ['signal', 1.2], ['die', 1]],
+  [PARKING]: [['bottle', 1.4], ['lighthouse', 1.2], ['seahorse', 1], ['policeman', 4], ['manhole', 2.4], ['zebra', 2], ['fork', 1.6], ['bike', 3], ['signal', 3], ['snow', 1.4]],
+  [SCHOOL]: [['shell', 1], ['sword', 0.6], ['books', 2.4], ['computer', 2.2], ['coat', 1.8], ['taps', 1.6], ['fan', 1.4], ['grand', 0.8], ['bike', 1.4], ['chess', 1.8], ['piano', 1.8], ['days', 2], ['die', 1.8], ['faced', 2], ['ears', 1.6]],
+  [STREET]: [['seahorse', 1], ['lighthouse', 0.8], ['bottle', 1], ['zebra', 3.6], ['policeman', 3], ['manhole', 3], ['fork', 2.6], ['flowers', 1.4], ['cat', 1.6], ['bike', 3], ['signal', 3], ['snow', 2]],
   [NIGHT]: [['zebra', 3.6], ['policeman', 3], ['manhole', 3.4], ['fork', 2.6], ['cat', 1.6], ['bike', 2.4], ['signal', 3.4], ['snow', 2]],
-  [AIRPORT]: [['palm', 3], ['rain', 1.4], ['computer', 1.2], ['coat', 1], ['people', 1], ['piano', 3], ['eyes', 1.4], ['xmas', 1], ['chess', 1.4], ['days', 1.2], ['bike', 1]],
-  [METRO]: [['rain', 2.4], ['coat', 1.2], ['cat', 1], ['people', 0.8], ['bike', 2], ['piano', 2.2], ['signal', 2.4], ['ears', 2.2]],
-  [CINEMA]: [['palm', 1.8], ['coat', 2.2], ['people', 1.8], ['fan', 1], ['rain', 1], ['eyes', 3], ['faced', 2], ['piano', 2.4], ['ears', 1.6], ['die', 1]],
-  [STUDIO]: [['winter', 1.4], ['palm', 1.4], ['flowers', 1.2], ['rain', 2], ['people', 1.4], ['fork', 1], ['xmas', 2.4], ['snow', 2.4], ['signal', 2], ['bike', 1.4], ['die', 1], ['piano', 1]],
-  [MUSEUM]: [['books', 1.8], ['cat', 1.6], ['grand', 1.6], ['coat', 1.4], ['rain', 1.4], ['zebra', 0.8], ['chess', 2], ['eyes', 3], ['piano', 1.6], ['die', 2], ['laid', 1]],
+  [AIRPORT]: [['lighthouse', 1], ['shell', 1], ['sword', 1], ['palm', 3], ['rain', 1.4], ['computer', 1.2], ['coat', 1], ['people', 1], ['piano', 3], ['eyes', 1.4], ['xmas', 1], ['chess', 1.4], ['days', 1.2], ['bike', 1]],
+  [METRO]: [['sword', 0.6], ['bottle', 0.6], ['rain', 2.4], ['coat', 1.2], ['cat', 1], ['people', 0.8], ['bike', 2], ['piano', 2.2], ['signal', 2.4], ['ears', 2.2]],
+  [CINEMA]: [['sword', 1], ['mermaid', 0.8], ['palm', 1.8], ['coat', 2.2], ['people', 1.8], ['fan', 1], ['rain', 1], ['eyes', 3], ['faced', 2], ['piano', 2.4], ['ears', 1.6], ['die', 1]],
+  [STUDIO]: [['lighthouse', 1.6], ['bottle', 1.2], ['mermaid', 1], ['seahorse', 1], ['winter', 1.4], ['palm', 1.4], ['flowers', 1.2], ['rain', 2], ['people', 1.4], ['fork', 1], ['xmas', 2.4], ['snow', 2.4], ['signal', 2], ['bike', 1.4], ['die', 1], ['piano', 1]],
+  [MUSEUM]: [['seahorse', 1.4], ['mermaid', 1.4], ['sword', 1.8], ['bottle', 1], ['shell', 1.2], ['books', 1.8], ['cat', 1.6], ['grand', 1.6], ['coat', 1.4], ['rain', 1.4], ['zebra', 0.8], ['chess', 2], ['eyes', 3], ['piano', 1.6], ['die', 2], ['laid', 1]],
 };
 const SKIN = [0xc79f78, 0xd8b592, 0x8a5e40, 0xb98a63] as const, PAINT = [0x7d2320, 0x2c4a5e, 0x2f4a36, 0x1f1f22, 0xb8862c, 0x8a8f94] as const, WOOD = [0x2c1a12, 0x120e0c, 0x5a3420] as const;
 
@@ -56,7 +56,7 @@ const ROAD = new Set<number>([M.road, M.roadWet, M.asphalt, M.parkFloor, M.concF
 /** how far a line that is painted there reaches, from its middle */
 const reach = (p: PropInst): [number, number] => { const l = Number(p.p.l ?? 4.8) / 2, w = Number(p.p.w ?? 0.11) / 2; return Math.abs(Math.sin((p.yaw * Math.PI) / 180)) > 0.5 ? [l, w] : [w, l]; };
 /** a piece of road, across it n cells and w along it, with nothing on it and nothing painted there: its middle, and which way across is. on 1: a pavement will do, 2: any floor. The line in the middle of a street makes way */
-const crossing = (D: Deco, R: Room, r: RNG, n: number, w: number, on = 0): { x: number; z: number; c: number; yaw: number } | null => {
+export const crossing = (D: Deco, R: Room, r: RNG, n: number, w: number, on = 0): { x: number; z: number; c: number; yaw: number } | null => {
   const g = D.g, s = g.s, same = (q: number, c: number): boolean => q >= 0 && s.room[q] === R.id && !s.frozen[q] && D.taken[q] < 2 && s.floorH[q] === s.floorH[c] && s.fMat[q] === s.fMat[c] && !s.tilt[q] && !s.wet[q], far = (c: number, d: number): number => { let k = 0, q = c; while (k < 12 && same(q + DX[d] + DZ[d] * g.W, c) && getEdge(s, g.X(q), g.Z(q), d) === E_OPEN) { q += DX[d] + DZ[d] * g.W; k++; } return k; };
   for (const c of r.shuffle([...R.cells]).slice(0, 90)) {
     if (!same(c, c) || !(on > 1 || ROAD.has(s.fMat[c]) || (on && s.fMat[c] === M.paving))) continue; const ax = far(c, 1) + far(c, 3), az = far(c, 0) + far(c, 2), turn = ax === az ? r.chance(0.5) : az < ax; if ((turn ? az : ax) + 1 < n) continue; const W = turn ? w : n, L = turn ? n : w, x0 = g.X(c) - (turn ? r.int(w) : Math.max(0, Math.min(far(c, 3), Math.round((ax + 1 - n) / 2)))), z0 = g.Z(c) - (turn ? Math.max(0, Math.min(far(c, 0), Math.round((az + 1 - n) / 2))) : r.int(w)); let ok = x0 >= 0 && z0 >= 0 && x0 + W <= g.W;
@@ -66,7 +66,7 @@ const crossing = (D: Deco, R: Room, r: RNG, n: number, w: number, on = 0): { x: 
   }
   return null;
 };
-const put = (D: Deco, q: { x: number; z: number; c: number }, type: string, yaw: number, p: PropParams): PropInst => D.stand(q.c, type, (yaw + 360) % 360, p, { dx: q.x - (D.g.X(q.c) + 0.5) * CELL, dz: q.z - (D.g.Z(q.c) + 0.5) * CELL });
+export const put = (D: Deco, q: { x: number; z: number; c: number }, type: string, yaw: number, p: PropParams): PropInst => D.stand(q.c, type, (yaw + 360) % 360, p, { dx: q.x - (D.g.X(q.c) + 0.5) * CELL, dz: q.z - (D.g.Z(q.c) + 0.5) * CELL });
 /** nothing but the ceiling above the middle of a cell, and room around it, for what hangs there and needs it */
 const overhead = (D: Deco, c: number, low: number, high: number): boolean => { const g = D.g, s = g.s, h = tall(D, c); if (h < low || h > high || s.wet[c] || s.tilt[c] || isSky(s.cMat[c])) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); for (let d = 0; d < 4; d++) if (sideKind(s, g.X(c), g.Z(c), d) !== E_OPEN || s.ceilH[c + DX[d] + DZ[d] * g.W] !== s.ceilH[c]) return false; return !s.props.some((p) => p.y - f > 1.5 && Math.hypot(p.x - x, p.z - z) < 1.05); };
 const above = (D: Deco, R: Room, low: number, high: number): number => D.spot(R, 1, (c) => overhead(D, c, low, high));
@@ -90,7 +90,7 @@ export function labels(D: Deco, plain: Room[], spec: SheetSpec): void {
   if (dye) { const R = g.rooms.find((q) => q.kind === 'attractor'); if (R) sew(R, BADLY[dye - 1], 'Tbid', () => true, true); } if (spec.start || !r.chance(0.3)) return; const [t, k] = r.pick(CARE);
   for (const R of r.shuffle(plain.filter((q) => !q.hall && !isSky(q.cm) && q.cells.length > 7))) if (sew(R, t, k, bright(D, R))) return;
 }
-const quarter = (r: RNG, off = 0): number => (r.int(4) * 90 + (off ? r.irange(-off, off) : 0) + 360) % 360;
+export const quarter = (r: RNG, off = 0): number => (r.int(4) * 90 + (off ? r.irange(-off, off) : 0) + 360) % 360;
 
 type Make = (D: Deco, R: Room, r: RNG, spec: SheetSpec) => PropInst | null;
 export const MAKE: Record<string, Make> = {
@@ -153,9 +153,18 @@ Object.assign(MAKE, {
   flowers: (D, R, r) => { const many = R.cells.length > 16 && r.chance(0.7), q = D.long(R, many ? 2 : 1); if (!q || q.cells.some((c) => D.g.s.wet[c] || D.g.s.tilt[c])) return null; D.use(q, true); return D.on(q, 'flowerbed', { n: many ? r.pick([2, 3, 3]) : 1, c: r.pick([0x6f8a5a, 0x7a4f3a, 0x5a6f86, 0xb8a884]) }, 0, 0); },
   cat: (D, R, r) => { const c = floor(D, R, 1, 0.8); if (c < 0) return null; D.hold(c); return D.stand(c, 'ninecat', r.int(360), { c: r.pick([0x8a7a66, 0x9a6a3c, 0x6f6f72]) }); },
   grand: (D, R, r) => { const q = wall(D, R, 1, true, 2.32); if (!q) return null; D.use(q, true); const a = r.int(12) * 30 + r.irange(0, 29); return D.on(q, 'grandfather', { a, a2: Math.round((r.int(12) * 30 + a / 12) % 360), c: r.pick([0x5a3420, 0x3a2418, 0x7a5230]) }); },
+  // and the third, about the sea
+  seahorse: (D, R, r) => { const c = floor(D, R, 1, 2.5); if (c < 0) return null; D.hold(c); return D.stand(c, 'seahorse', quarter(r, 12), { c: r.pick([0x5e3d25, 0x5e3d25, 0x3a2a20, 0x77736c]) }); },
+  mermaid: (D, R, r) => { const c = floor(D, R, 1, 1.75); if (c < 0) return null; D.hold(c); return D.stand(c, 'mermaid', quarter(r, 14), { c: r.pick([0x4a5a6a, 0x6a3a3a, 0x4a5a44, 0x5a4a5e]) }); },
+  lighthouse: (D, R, r) => { const c = floor(D, R, 1, 2.42); if (c < 0) return null; const up = tall(D, c), free = overhead(D, c, 2.9, 4.6); D.hold(c); return D.stand(c, 'lighthouse', quarter(r, 9), { h: Math.round(Math.max(0.45, Math.min(up > 4.5 ? 1.35 : 0.95, up - 1.97)) * 100) / 100, n: r.int(32), c: r.pick([0xd9d4c4, 0xe6cfa8, 0xb9cbd6]), ...(free ? { top: Math.round(up * 100) / 100 } : {}) }); },
+  bottle: (D, R, r) => { const q = crossing(D, R, r, 3, 2, 2); if (!q) return null; for (const c of around(D, q, 1.35, 0.6)) D.taken[c] = 2; return put(D, q, 'shipbottle', q.yaw + 90 + r.int(2) * 180 + r.irange(-7, 7), { k: r.int(4) }); },
+  sword: (D, R, r) => { const q = wall(D, R, 2, false, 2.15); if (!q) return null; D.use(q); return D.on(q, 'swordfish', { c: r.pick([0x5a3a22, 0x3a2418, 0x7a5230]) }, r.range(1.6, 1.7), 0); },
+  shell: (D, R, r) => { const q = wall(D, R, 1, true, 1.4); if (!q) return null; D.use(q, true); return D.on(q, 'seashell', { c: r.pick([0x1c1b1a, 0x1c1b1a, 0x5a1c20, 0xd8d0bc]), w: r.pick([0x5a3a24, 0x3a2418, 0x7a5230]) }, 0, r.range(-0.1, 0.1), { out: 0.34, yaw: r.irange(-12, 12) }); },
 } satisfies Record<string, Make>);
+/** the cells under something l long (half of it, along the way across) and w wide */
+export const around = (D: Deco, q: { x: number; z: number; yaw: number }, l: number, w: number): Set<number> => { const g = D.g, o = new Set<number>(), a = (q.yaw * Math.PI) / 180; for (let i = -l; i <= l + 0.01; i += l / 4) for (const j of [-w, 0, w]) o.add(Math.floor((q.z + Math.sin(a) * i + Math.cos(a) * j) / CELL) * g.W + Math.floor((q.x + Math.cos(a) * i - Math.sin(a) * j) / CELL)); return o; };
 /** how far in front of it the paper lies if there is no wall to put it on */
-const AHEAD: Record<string, number> = { piano: 1.5, bike: 1.15, policeman: 0.85, manhole: 1.35, palm: 1, rain: 1.05, fork: 1.15, winter: 1.7 };
+const AHEAD: Record<string, number> = { seahorse: 1.2, mermaid: 1.25, lighthouse: 1.4, bottle: 1.75, shell: 0.85, piano: 1.5, bike: 1.15, policeman: 0.85, manhole: 1.35, palm: 1, rain: 1.05, fork: 1.15, winter: 1.7 };
 
 /** what has got up and gone. It stands with its face to the wall, if that is what it has at the front, or it sits down and waits for somebody */
 function stray(D: Deco, R: Room, r: RNG): PropInst | null {

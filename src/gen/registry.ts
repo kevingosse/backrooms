@@ -74,6 +74,7 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   }
   if (lump || melt || tw || sx !== 1 || sy !== 1 || sz !== 1) b.ln = b.n.slice();
   if (skin) for (let i = 0; i < n; i++) if (b.m[i * 4] < 200) { b.m[i * 4] = skin; b.m[i * 4 + 2] |= 2; b.c[i * 4] = b.c[i * 4 + 1] = b.c[i * 4 + 2] = 255; }
+  if (p.qf) b.afloat(0, 0, 0, hashInts(seed, 21), num(p, 'qf', 1) - 1);
   const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < n; i++) b.m[i * 4 + 2] |= dye * F_DYE;
   if (clay) for (let i = 0; i < n; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }
 }

@@ -111,6 +111,8 @@ export class Yard {
     if (this.dark && this.away > 6) this.dark = this.few = 0; // it is as if nothing had been
   }
 
+  /** is somebody at one of them right now? */
+  get busy(): boolean { return !!this.small; }
   /** the small windows in other places */
   private little(dt: number, large: boolean, props: PropInst[], g: GpuSheet): void {
     const G = this.G, P = G.P, w = this.small; if ((this.look -= dt) <= 0) {

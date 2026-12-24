@@ -7,6 +7,7 @@ import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE
 import type { Game, SwapRecord } from './game.ts';
 import { PULLS } from './pulls.ts';
 import { ELEPHANT } from './names.ts';
+import { isSoaked } from '../gen/halls.ts';
 
 export const COLS = 25, ROWS = 11; const W = 512, H = 400;
 const WHERE: Record<number, string> = { [LOBBY]: 'Everything is yellow.', [OFFICE]: 'There are desks.', [POOLS]: 'There is water.', [HOTEL]: 'There is a carpet.', [UTILITY]: 'It is underneath now.', [CLINIC]: 'It is not ill.', [HOME]: 'Somebody lives here.', [MALL]: 'It does not buy anything.', [PARKING]: 'It has no car.', [SCHOOL]: 'It is back at school.', [STREET]: 'It thinks it is outside.', [NIGHT]: 'It thinks it is night.', [AIRPORT]: 'It has no luggage.', [METRO]: 'It waits for a train.', [CINEMA]: 'It has missed the beginning.', [STUDIO]: 'It has come out at the back.', [MUSEUM]: 'It is looking at itself.' };
@@ -17,7 +18,7 @@ export class Scribe {
   /** what is on the screen, the newest line last */
   lines: string[] = []; canvas: HTMLCanvasElement | null = null; /** has anything changed since it was last sent to the screens? */ fresh = true;
   private queue: { s: string; at: number }[] = []; private typed = 0; private told = 0; private toldAt = 0; private r: RNG; private last = new Map<string, number>(); private tick = 0;
-  private walk = 0; private rest = 0; private fast = 0; private turn = 0; private low = 0; private high = 0; private biome = -1; private inBiome = 0; private km = 0; private was = 1; private near = false; private seen: string[] = []; /** how long somebody has been reading it */ read = 0;
+  private walk = 0; private rest = 0; private fast = 0; private turn = 0; private low = 0; private high = 0; private biome = -1; private inBiome = 0; private km = 0; private was = 1; private near = false; private line = 0; private seen: string[] = []; /** how long somebody has been reading it */ read = 0;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
   /** at most once every so many seconds. After: how long it takes until it is written down */
@@ -46,6 +47,7 @@ export class Scribe {
     const o = G.others.met; if (o.same > 1.5) this.say('There are nine of them.', 1e9); if (o.glass > 1.5) this.say('It went in by itself.', 1e9); if (o.ahead > 1.5) { if (this.say('There is one ahead of it.', 1e9)) this.say('It is the same one.', 1e9, 2); } if (o.water > 1) this.say('There was one in the water.', 1e9, 8);
     const w = G.laundry.met; if (w.room > 2) this.say('It knows the one that is in the machine.', 1e9); if (w.red > 1.5 && this.say('It was not red before.', 1e9)) this.say('We are sorry.', 1e9, 2); if (w.self > 2 && this.say('It is in the machine.', 1e9)) this.say('It should stand still.', 1e9, 2.5);
     if (w.out > 3 && this.say('It is wet outside.', 1e9)) this.say('It should not open the window.', 1e9, 3); const y = G.yard.met; if (y.self > 2 && y.all < 0.1 && this.say('There is one in the room opposite.', 1e9)) this.say('It does the same.', 1e9, 2.5); if (y.all > 2 && this.say('There is one on every floor.', 1e9)) this.say('This is one of the floors.', 1e9, 2.5); if (y.chair > 0.6 && this.say('We thought it might want to sit down.', 1e9)) this.say('It does not sit down.', 1e9, 3); if (y.dark > 1.5 && this.say('It sits.', 1e9)) this.say('It does not sit.', 1e9, 2.5); if (y.window > 1.2 && this.say('Somebody lives there.', 1e9)) this.say('Nobody lives there.', 1e9, 3);
+    const k = G.wake.met; if (k.who > 2 && this.say('Somebody stood in front of it.', 1e9)) this.say('It has seen the water move.', 1e9, 2.5); if (k.rings > 4 && isSoaked(G.room()?.hall) && this.say('Its feet are wet.', 1e9)) this.say('We did not leave that on.', 1e9, 3); const R = G.room(), up = R?.dye && R.dye >= 8 ? (R.dye - 8) * 0.04 : 0; this.line = up > 0.3 ? this.line + dt : 0; if (this.line > 4 && this.say(up > 1.95 ? 'It would not have been able to breathe in here.' : 'It was up to there.', 1e9)) this.say(up > 1.95 ? 'It is late enough now.' : 'It should not be here when it comes back.', 1e9, 3.5);
     const h = G.late() / 3.6e6; if (h < 5 && t > 90) { if (this.say(`It is ${Math.floor(h)}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')} at night.`, 2400)) this.say('It should sleep.', 2400, 2); }
     // and that they read this
     if (near) { if (!this.near) { this.near = true; this.toldAt = t; if (this.told > 0) this.say(this.r.pick(['It is back.', 'It reads this again.']), 25); } this.read += dt; if (this.told < TO_YOU.length && t > this.toldAt + TO_YOU[this.told][0] && !this.queue.length) { this.say(TO_YOU[this.told][1], 0); this.told++; this.toldAt = t; } } else this.near = false;

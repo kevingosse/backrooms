@@ -89,7 +89,7 @@ export class Game {
   see(): void { const q = this.pose(); this.vis.compute(this.cur.s!, q.x, q.z, q.y, q.yaw, q.pitch, this.tanV, this.aspect); }
 
   /** is the current view reproduced exactly by b under T? Mirrors and live screens show more than the view itself, so never while one is in sight */
-  same(b: Place, T: Iso): boolean { return !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && !this.showsElsewhere() && !this.others.inTheWay(b) && !this.double.inTheWay(b) && !this.lift.inTheWay(b) && !this.coat.inTheWay() && !this.shade.inTheWay() && !this.wake.inTheWay() && this.wayOut(b, T); }
+  same(b: Place, T: Iso): boolean { return !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && (b.s.tags.tide === undefined || this.cur.s!.tags.tide === undefined || Math.abs(+b.s.tags.tide - +this.cur.s!.tags.tide - (T.ty ?? 0) / 100) < 0.01) && !this.showsElsewhere() && !this.others.inTheWay(b) && !this.double.inTheWay(b) && !this.lift.inTheWay(b) && !this.coat.inTheWay() && !this.shade.inTheWay() && !this.wake.inTheWay() && this.wayOut(b, T); }
   /** the same, for somebody who is shut in. There is a mirror in there, but all it shows is what is in there with them */
   boxed(b: Place, T: Iso): boolean { return !!b.s && !!b.g && matches(this.vis, this.cur.s!, b.s, T) && this.wayOut(b, T); }
   /** how often a swap was called off because of the next rule */
@@ -98,7 +98,7 @@ export class Game {
   private wayOut(b: Place, T: Iso): boolean { const x = this.P.x / CELL, z = this.P.z / CELL, ok = reached(b.g!.b.way, b.s!.w, isoPX(T, x, z) * CELL, isoPZ(T, x, z) * CELL); if (!ok) this.shut++; return ok; }
   showsElsewhere(): boolean {
     const g = this.cur.g!, s = this.cur.s!; for (const i of g.mirrors) if (g.b.propMeshes[i].cells.some((c) => this.vis.has(c))) return true;
-    for (const i of g.screens) { const m = g.b.propMeshes[i]; if ((s.props[m.prop].p.k === 1 || s.props[m.prop].p.live) && m.cells.some((c) => this.vis.has(c))) return true; } for (const i of g.arts) if (g.b.propMeshes[i].cells.some((c) => this.vis.has(c))) return true; if (this.across.on || this.watch.on || this.peep.blocks || this.laundry.seen || this.laundry.out || this.yard.seen) return true; const n = this.nestIn(); return !!n && (n.small || n.out);
+    for (const i of g.screens) { const m = g.b.propMeshes[i]; if ((s.props[m.prop].p.k === 1 || s.props[m.prop].p.live) && m.cells.some((c) => this.vis.has(c))) return true; } for (const i of g.arts) if (g.b.propMeshes[i].cells.some((c) => this.vis.has(c))) return true; if (this.across.on || this.watch.on || this.peep.blocks || this.laundry.seen || this.laundry.out || this.yard.seen || this.yard.busy) return true; const n = this.nestIn(); return !!n && (n.small || n.out);
   }
   /** does the room they see have itself standing in it, do they see that, and do they see out of it? */
   private nestIn(): { p: PropInst; small: boolean; out: boolean } | null {

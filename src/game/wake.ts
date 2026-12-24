@@ -12,6 +12,7 @@ import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
 import type { Body } from '../render/renderer.ts';
 import { CELL, WATER, floorAt } from '../world/sheet.ts';
+import { isSoaked } from '../gen/halls.ts';
 import type { Game } from './game.ts';
 import type { Way, Walk } from './walk.ts';
 import { GRAIN, along, clear, go, long, route, spread, start } from './walk.ts';
@@ -24,9 +25,9 @@ interface Guest { w: Walk; /** 0 on their way here, 1 they have stopped, 2 on th
 
 export class Wake {
   /** rings that were in view although nobody made them, and those who did, for how long (s) */ met = { rings: 0, who: 0 }; dial = 0.5;
-  /** steps that are not the player's, for those who listen */ heard: { x: number; y: number; z: number; k: number }[] = [];
+  /** steps that are not the player's, for those who listen. k below 0: only a drop from the ceiling */ heard: { x: number; y: number; z: number; k: number }[] = [];
   who: Guest | null = null; /** how long they have been standing in shallow water, and how long it takes until somebody comes */ stay = 0; due: number;
-  private rings: Ring[] = []; private feet = new Map<string, number>(); private wet = false; private scan = 0; private r: RNG;
+  private rings: Ring[] = []; private feet = new Map<string, number>(); private wet = false; private scan = 0; private drip = 4; private r: RNG;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.due = this.r.range(26, 48); }
 
   private cell(x: number, z: number): number { const s = this.G.cur.s!, X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X < 0 || Z < 0 || X >= s.w || Z >= s.h ? -1 : Z * s.w + X; }
@@ -71,7 +72,12 @@ export class Wake {
     let best: Way | null = null, bd = 1e9; for (let i = 0; i < 12 && k.length; i++) { const l = route(p, f, this.r.pick(k)); if (l.length < 2) continue; let near = 99; const L = long(l); for (let q = 0; q < L; q += 0.25) { const [x, z] = along(l, q); near = Math.min(near, Math.hypot(x - P.x, z - P.z)); } const d = Math.abs(near - 1.15) * (near < 1.15 ? 2 : 1); if (d < bd) { bd = d; best = l; } } return best;
   }
 
+  /** now and then something falls from the ceiling. In the halls where nobody has turned it off, not where there is a pool */
+  private leak(dt: number): void {
+    if ((this.drip -= dt) > 0) return; this.drip = this.r.range(1.4, 6.5); const P = this.G.P, s = this.G.cur.s!; for (let i = 0; i < 9; i++) { const a = P.yaw + this.r.range(-0.75, 0.75), d = this.r.range(2.2, 12), x = P.x + Math.sin(a) * d, z = P.z - Math.cos(a) * d; if (this.depth(x, z) <= 0 || !this.sees(x, z, 0.85)) continue; const id = s.room[this.cell(x, z)]; if (!isSoaked(s.rooms.find((q) => q.id === id)?.hall)) return; this.add(x, z, 0.6); this.heard.push({ x, y: WATER / 100, z, k: -1 }); return; }
+  }
   update(dt: number): void {
+    this.leak(dt);
     const G = this.G, P = G.P, s = G.cur.s!; while (this.rings.length && G.time - this.rings[0].t > LASTS) this.rings.shift();
     const all: [string, Body][] = [['', { x: P.x, y: P.y, z: P.z, yaw: P.yaw, size: P.size, phase: P.gait, step: P.stride, nod: 0, veil: 1, light: [], on: 3 }]]; for (const q of G.others.list) if (q.veil > 0.3 && q.on & 1) all.push([q.who + q.key, q]);
     const now = new Set<string>(); for (const [key, q] of all) { now.add(key); const n = Math.floor(q.phase / Math.PI), was = this.feet.get(key); this.feet.set(key, n); if (was !== undefined && was !== n && this.depth(q.x, q.z) > 0) this.step(q.x, q.z, q.yaw, q.phase, q.size, clamp(0.55 + q.step * 0.9, 0.5, 1.1) * Math.sqrt(q.size)); }

@@ -210,6 +210,7 @@ export const M = {
   // a living room that is upside down: its walls have their skirting boards where the ceiling is, and those are things. And its floor, which nobody walks on
   downWall: def('downWall', L.stripes, 0xa3ad92, { nrm: 0.6, stain: 0.6 }), downFloor: def('downFloor', L.woodfloor, null, { rough: 0.8, nrm: 0.8 }),
   washFloor: def('washFloor', L.vct, 0xb9c4bd, { rough: 0.5, nrm: 0.5, stain: 0.9 }),
+  pScale: def('pScale', L.shingle, 0xc9d1cf, { rough: 0.42, nrm: 1.5, stain: 0.15 }), pCoat: def('pCoat', L.fur, 0xc4c4c4, { stain: 0.3, sheen: 0.6, scale: 5, nrm: 0.7 }),
 } as const;
 
 export type MatName = keyof typeof M;
@@ -273,7 +274,7 @@ export const isSky = (m: number): boolean => MATS[m].glow > 0 && MATS[m].layer =
 export const matAvg = (id: number): V3 => (id < MATS.length ? MATS[id].avg : id === X_WATER ? [0.1, 0.25, 0.27] : [0.2, 0.2, 0.2]);
 /** what is left of a colour. 1: there was something red in with it. 2: somebody has seen the stain and used far too much of it. The same as in the shader (GLSL washed) */
 export function washed(a: V3, dye: number): V3 {
-  if (!dye) return a; const l = a[0] * 0.25 + a[1] * 0.65 + a[2] * 0.1, m = (i: number, k: number): number => l + (a[i] - l) * k;
+  if (!dye || dye > 2) return a; const l = a[0] * 0.25 + a[1] * 0.65 + a[2] * 0.1, m = (i: number, k: number): number => l + (a[i] - l) * k;
   return dye === 1 ? [Math.min(0.92, m(0, 0.6) * 1.12), m(1, 0.6) * 0.56, m(2, 0.6) * 0.67] : [m(0, 0.1) * 0.5 + 0.4, m(1, 0.1) * 0.5 + 0.4, m(2, 0.1) * 0.5 + 0.395];
 }
 export { byName as matByName };

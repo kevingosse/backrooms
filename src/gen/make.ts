@@ -82,6 +82,8 @@ export interface SheetSpec {
   guests?: string[];
   /** what has been made from what they were told and has not been seen yet, see decor_told.ts */
   told?: string[];
+  /** how high the water has stood in all of its rooms (cm). For trying it out: otherwise it is left to chance, see decor_sea.ts */
+  tide?: number;
   /** some of the furniture has left, see the landmark 'parts'. Who has legs can be anywhere */
   away?: boolean;
   /** what the calendars say: which day it is, which day is the first Sunday (from 0), and whether there would be a tree in the room */
@@ -352,7 +354,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (const f of g.after) f(); steep(s); glow(s);
   // 12. bookkeeping
   for (const R of g.rooms) if (R.cells.length) s.rooms.push(info(g, R));
-  shade(s); pickSpawn(g);
+  shade(s); pickSpawn(g); if (s.tags.tide === undefined) { let c = s.dye.findIndex((d, i) => d >= 8 && !(s.floorH[i] % 4)); if (c < 0) c = s.dye.findIndex((d) => d >= 8); if (c >= 0) s.tags.tide = (s.floorH[c] + (s.dye[c] - 8) * 4) / 100; }
   if (spec.start && spec.attractor) { const n = s.props.find((p) => p.type === 'note' && p.p.i === ATTRACTORS[spec.attractor!.id].note && s.room[Math.floor(p.z / CELL) * W + Math.floor(p.x / CELL)] === s.tags.attractorRoom); if (n) { const a = (n.yaw * Math.PI) / 180; s.spawn = { x: n.x + Math.sin(a) * 0.72, z: n.z - Math.cos(a) * 0.72, yaw: wrapPi(a + Math.PI), pitch: -0.15 }; } } // near enough to read it
   return s;
 }
@@ -363,7 +365,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
  */
 export const info = (g: Gen, R: Room): Sheet['rooms'][number] => { const [x0, z0, x1, z1] = g.bounds(R); return { id: R.id, kind: R.kind, biome: R.biome, x0, z0, x1, z1, area: R.cells.length, wm: R.wm, fm: R.fm, cm: R.cm, dye: R.dye, ceil: R.ceil, floor: R.floor, light: R.light, hall: R.hall, foreign: R.foreign, mood: R.mood }; };
 /** everything that stands in a room that has been washed has been washed as well */
-function steep(s: Sheet): void { for (const p of s.props) { const d = p.fixed || p.p.dye ? 0 : s.dye[Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL)]; if (d) { p.p = { ...p.p, dye: d }; p.id = propHash(p.type, p.seed, p.p); } } }
+function steep(s: Sheet): void { for (const p of s.props) { const d = p.fixed || p.p.dye ? 0 : s.dye[Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL)]; if (d) { p.p = { ...p.p, dye: Math.min(3, d) }; p.id = propHash(p.type, p.seed, p.p); } } }
 export function nextDoor(g: Gen, R: Room, st: Stamp, T: Iso, need: number[], from: number[], tight = false): number[] {
   const s = g.s, r = g.r, by = new Map<number, Room>(), inside: number[] = [];
   for (const c of st.cells) {

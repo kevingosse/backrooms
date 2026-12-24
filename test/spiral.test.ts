@@ -26,7 +26,7 @@ function look(b: Built, name: string, r: RNG): void {
   for (const r0 of s.props.some((p) => p.type === 'chair' && p.ident && p.y > 0.2) ? [1.1, 1.4] : [1.1, 1.5, 1.9]) for (const run of [false, true]) { // there may be chairs on the outer half of it
     if (q.up) { const P = put(1.7, FIRST - 1.5 * 18, -0.48); say(climb(b, P, 1, r0, (P) => P.y * 100 > hi - 5, run)); say(climb(b, P, -1, r0, (P) => P.y < -0.35, run)); }
     else {
-      const n = Math.ceil((lo + 40 - q.y) / 18), P = put(1.5, FIRST + (n + 0.5) * 18, (q.y + 18 * n) / 100); say(climb(b, P, 1, r0, (P) => P.y > rim - 0.16, run)); for (let t = 0; t < 2.5; t += DT) { const w = deg(q, 84); go(b, P, Math.cos(w), Math.sin(w), run); } const e = polar(q, P); if (e.r < 3 || Math.abs(P.y - rim) > 0.02) say(`does not get out: ${e.r.toFixed(2)} m, ${e.a.toFixed(0)} degrees, ${P.y.toFixed(2)} high`);
+      const n = Math.ceil((lo + 40 - q.y) / 18), P = put(1.5, FIRST + (n + 0.5) * 18, (q.y + 18 * n) / 100); say(climb(b, P, 1, r0, (P) => P.y > rim - 0.16, run)); for (let t = 0; t < 2.5; t += DT) { const w = deg(q, 84); go(b, P, Math.cos(w), Math.sin(w), run); } const e = polar(q, P), c = Math.floor(P.z / CELL) * s.w + Math.floor(P.x / CELL); if (e.r < 3 || Math.abs(P.y - (s.wet[c] ? s.floorH[c] / 100 : rim)) > 0.02) say(`does not get out: ${e.r.toFixed(2)} m, ${e.a.toFixed(0)} degrees, ${P.y.toFixed(2)} high`);
       for (let t = 0; t < 4 && polar(q, P).r > 1.95; t += DT) { const w = deg(q, 80); go(b, P, q.x * CELL + Math.cos(w) * 1.8 - P.x, q.z * CELL + Math.sin(w) * 1.8 - P.z, run); } say(climb(b, P, -1, r0, (P) => P.y * 100 < lo + 5, run));
     }
   }

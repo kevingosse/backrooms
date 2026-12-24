@@ -3,7 +3,7 @@ import { COATS } from '../world/mats.ts';
 
 export const VS_MAIN = `precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aUV; layout(location=3) in vec2 aLM; layout(location=4) in vec4 aC; layout(location=5) in vec4 aM;
-uniform mat4 uVP; uniform sampler2D uLM, uOld; uniform float uOldMix; uniform vec2 uLMSize, uShift; uniform vec4 uClip; uniform vec3 uLamp, uLampOld; uniform float uTime;
+uniform mat4 uVP; uniform vec4 uFree; uniform sampler2D uLM, uOld; uniform float uOldMix; uniform vec2 uLMSize, uShift; uniform vec4 uClip; uniform vec3 uLamp, uLampOld; uniform float uTime;
 /* somebody who is not part of the place. A: where, and whether this is one at all. B: sine and cosine of the way they look, how tall. C: where they are in their step, how far the legs go. L: the light where they stand */
 uniform vec4 uManA, uManB, uManC, uManD; /* B.w: how far round their head is. C.w: one arm is raised, the other one if it is below 0. Beyond 1 it goes out to the side, at 2 there is somebody's shoulder. D: how far they sit, how far both hands are up with something in them, and beyond 1 how hard they push. -1: they stand on the ceiling. -1: the light comes from below. L.w: which coat they wear */ uniform vec4 uManL;
 const vec3 COAT[${COATS.length}] = vec3[${COATS.length}](${COATS.map((c) => 'vec3(' + [16, 8, 0].map((s) => (((c >> s) & 255) / 255).toFixed(4)).join(',') + ')').join(',')});
@@ -33,6 +33,9 @@ void main(){
     vL.rgb = uManL.rgb*mix(.30,1.,smoothstep(-1.,1.,n.y*uManD.w))*(part==1||part==2?mix(.55,1.,smoothstep(.86,.5,p.y)):1.);
   }
   if(aM.w>19.5&&aM.w<20.5){ /* a fan. The line it goes round is in the uv, in steps of 5 cm, and what is left of them is the uv */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float a = uTime*(aM.y-128.)*.05, c = cos(a), s = sin(a); vP.xz += vec2(c*d.x-s*d.y,s*d.x+c*d.y)-d; vN.xz = vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z); vUV = aUV-g*8.-4.; vM.yw = vec2(0.); }
+  if(aM.w>20.5&&aM.w<21.5){ /* something that floats. Which way it leans must not depend on which way the place has been turned */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float b = floor(aM.y/32.), h = (aM.y-b*32.)*.61, a = (b<.5?1.:b<1.5?.7:.05)*(.30*sin(uTime*.16+h)+.10*sin(uTime*.41+h*2.3)), c = cos(a), s = sin(a);
+    vec2 e = vec2(c*d.x-s*d.y,s*d.x+c*d.y), q = vec2(uFree.x*e.x-uFree.y*e.y,uFree.y*e.x+uFree.x*e.y), k = (b<.5?.010:b<1.5?.055:.016)*vec2(sin(uTime*(b<1.5?.93:.44)+h*1.7),sin(uTime*(b<1.5?1.11:.53)+h*2.9));
+    vP.xz += e-d; vP.y += dot(q,k)+(b<.5?.0015:b<1.5?.005:.022)*sin(uTime*(b<1.5?1.3:.61)+h); vN.xz = vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z)-vec2(uFree.x*k.x+uFree.y*k.y,-uFree.y*k.x+uFree.x*k.y)*vN.y; vUV = aUV-g*8.-4.; vM.yw = vec2(0.); }
   vClip = vec2(dot(vec4(vP,1.),uClip), max(aN.w,0.));
   gl_Position = uVP*vec4(vP,1.);
 }`;
@@ -255,7 +258,7 @@ vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
 vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
   vec3 c = mix(r.rgb+(1.-r.a)*enc(uFog.rgb),r.rgb/max(r.a,.001),smoothstep(.15,.5,r.a)); return c/max(1.-max(c.r,max(c.g,c.b)),.002); }
 /* what is left of a colour, see washed() in world/mats.ts. uDye: which of the two everything has been in, and for how long */
-uniform vec2 uDye; vec3 washed(vec3 a, bool red){ float l = dot(a,vec3(.25,.65,.1)); return red?min(mix(vec3(l),a,.6)*vec3(1.12,.56,.67),vec3(.92)):mix(vec3(l),a,.1)*.5+vec3(.4,.4,.395); }
+uniform float uTide; uniform vec2 uDye; vec3 washed(vec3 a, bool red){ float l = dot(a,vec3(.25,.65,.1)); return red?min(mix(vec3(l),a,.6)*vec3(1.12,.56,.67),vec3(.92)):mix(vec3(l),a,.1)*.5+vec3(.4,.4,.395); }
 /* whoever stands in the light of the projector, as it sees them (Renderer.cast). The lamp is not a point: close to it their edge is soft. r: how soft, as a part of how wide the picture is */
 /* the light of the projectors in the air between the eye and what it sees. It gets less with the square of the distance from the lens, so all of it along a line is a difference of two angles. 0: where the lens is, how strong. 1: which way, how far. 2: how wide, how low and how high one metre away */
 uniform vec4 uRay[24]; uniform vec3 uShine;
@@ -288,7 +291,7 @@ ${all ? HELP : ''}void main(){
       vec2 q = vUV; float v = q.y; float t = exp(-pow((v-.27)/.13,2.))+exp(-pow((v-.73)/.13,2.)); float e = smoothstep(0.,.05,min(min(q.x,1.-q.x)*1.6,min(q.y,1.-q.y)));
       float pr = .94+.06*sin(q.x*560.)*sin(q.y*280.); float fade = smoothstep(14.,3.,dist); pr = mix(1.,pr,fade); col = tint*I*(.62+.52*t)*mix(.55,1.,e)*pr;
     }
-    else if(id==202||id==203){ vec4 a = texture(uAtlas,vUV); if(a.a<.004) discard; ink = min(a.a*1.01,1.); vec3 al = s2l(min(a.rgb/a.a,vec3(1.)))*tint; if((fl&48)!=0) al = washed(al,(fl&16)!=0); if(uDye.y>0.) al = mix(al,washed(al,uDye.x<1.5),uDye.y); col = al*(id==202?irr:vec3(I)); o1.a = step(.5,ink); } // blended with what is behind it, so that chalk is chalk and not a scatter of dots
+    else if(id==202||id==203){ vec4 a = texture(uAtlas,vUV); if(a.a<.004) discard; ink = min(a.a*1.01,1.); vec3 al = s2l(min(a.rgb/a.a,vec3(1.)))*tint; if((fl&48)==48){ if(vP.y<uTide) al = mix(al,vec3(dot(al,vec3(.3,.6,.1)))*vec3(1.06,.9,.66),.5); } else if((fl&48)!=0) al = washed(al,(fl&16)!=0); if(uDye.y>0.) al = mix(al,washed(al,uDye.x<1.5),uDye.y); col = al*(id==202?irr:vec3(I)); o1.a = step(.5,ink); } // blended with what is behind it, so that chalk is chalk and not a scatter of dots
     else if(id==206){ vec2 q = gl_FragCoord.xy/uRes; col = texture(uMirror,q).rgb; col = col/max(1.-max(col.r,max(col.g,col.b)),.002); col *= mix(vec3(.86,.90,.87),vec3(1.),uClear); }
     else if(id==208){ float g = vUV.y; col = mix(vec3(.75,.85,.92),vec3(.35,.55,.8),g)*I*tint; }
     else if(id==207) col = vec3(0.);
@@ -352,7 +355,10 @@ ${all ? HELP : ''}void main(){
       float s = texture(uNoise,vec3(fp.x*PER(.055),.5,fp.z*PER(.055))).r+.10*(nz2.r-.5); float in1 = smoothstep(.655,.675,s), rim = in1*(1.-smoothstep(.675,.72,s)); alb *= mix(vec3(1.),vec3(.80,.66,.46),clamp((in1*.35+rim*.45)*st,0.,1.));
     }
   } else { alb *= tint; cav *= vC.a; alb *= 1.-.25*st*smoothstep(.5,.8,nz2.r); }
-  if((fl&48)!=0) alb = washed(alb,(fl&16)!=0); if(uDye.y>0.) alb = mix(alb,washed(alb,uDye.x<1.5),uDye.y);
+  if((fl&48)==48){ /* the water has stood up to here, and this is what was in it */ float d = uTide-vP.y+(nz2.g-.5)*.014+(nz.b-.5)*.022, w = fwidth(vP.y)+.0012, u = smoothstep(-w,w,d), l = dot(alb,vec3(.3,.6,.1));
+    if(abs(N0.y)<.7){ vec4 o = (d-vec4(.003,.052,.15,.36))/vec4(.0065,.004,.0055,.005); o = exp(-o*o); alb = mix(alb,(l*.6+.035)*vec3(1.14,.92,.60),u*clamp(.34+.34*(nz.r-.4)+.34*exp(-d*6.)*nz2.r+.10*nz2.b,0.,.85)); alb *= 1.-min(.72,dot(o,vec4(.62,.26,.30,.16))*(.55+.8*nz2.b)); }
+    else if(N0.y>0.){ float m = smoothstep(.40,.60,nz.r*.6+nz2.r*.4); alb = mix(alb,vec3(.185,.150,.098)*(.75+.5*nz2.g),u*(.20+.45*m)); rough = mix(rough,.95,u*m); } }
+  else if((fl&48)!=0) alb = washed(alb,(fl&16)!=0); if(uDye.y>0.) alb = mix(alb,washed(alb,uDye.x<1.5),uDye.y);
   // distant surfaces lose their relief gracefully
   float nf = 1./(1.+dist*dist*.02); nxy *= nf;
   vec3 N = normalize(N0+T*nxy.x+Bt*nxy.y);
@@ -369,7 +375,7 @@ ${all ? HELP : ''}void main(){
   if(D.y>0.) col += alb*irr*D.y*.55*pow(1.-max(dot(V,N0),0.),3.5);
   // soft sheen of paint and paper toward the lit ceiling
   float gl = 1.-rough; if(wall && gl>.1){ float fr = pow(1.-max(dot(V,N),0.),4.); col += irr*gl*fr*.10; }
-  if(uReflOn>.5 && N0.y>.999 && abs(vP.y-uReflY)<.09 && rough<.75){
+  if(uReflOn>.5 && N0.y>.999 && abs(vP.y-uReflY)<.09 && rough<.75 && (uWater.w<.5||vP.y>uWater.x)){ // nothing shines under water
     vec2 q = gl_FragCoord.xy/uRes + bent(N)*.03/(1.+dist*.15); q.y -= 2.*(vP.y-uReflY)*uZoom/dist; float lod = clamp(rough*7.,0.,5.);
     vec3 rf = mirrored(q,lod);
     float fr = .035+.60*pow(1.-max(dot(V,N0),0.),4.5); fr *= smoothstep(.75,.2,rough)*uReflK; col = mix(col,rf,clamp(fr,0.,1.));
