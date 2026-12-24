@@ -70,12 +70,13 @@ export interface FrameOpts {
   /** a wall of pictures, see game/watch.ts. set: those that get a new one now, i: which one. mons: time, how it runs, camera and disturbance of all of them. led: what time it is, and two numbers */
   wall?: { set: { i: number; g: GpuSheet; pose: Pose; free: Iso; vis: VisibleSet; lamp: number[]; fog: number[]; soak: number[]; gain: number; tan: number; folk: Body[] }[]; mons: number[][]; led: number[] } | null;
   grain: number; cam: number; bright: number; fade: number; nest?: Nest | null; folk?: Body[]; /** hours, minutes, seconds, as parts of a whole turn */ clock?: number[];
+  /** nobody is there yet. What cannot be drawn so early is left out */ lazy?: boolean;
   /** left is right, see Game.flip */ flip?: boolean; /** where the picture begins, NEAR if it is not said */ near?: number; /** what mirrors do not show is only coming back, 0..1 */ fresh?: number;
 }
 
 export class Renderer {
   gl: GL; mats!: MatTextures; matTex: WebGLTexture; atlas!: WebGLTexture; private paint: Prog[];
-  private main: Prog; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
+  private main: Prog; /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private pencil: Prog; private page: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
   private empty: WebGLVertexArrayObject; private black: WebGLTexture;
   old: RT; private copyVao: WebGLVertexArrayObject; private copyBuf: WebGLBuffer;
   private ms: { fb: WebGLFramebuffer; c: WebGLRenderbuffer; n: WebGLRenderbuffer; d: WebGLRenderbuffer } | null = null;
@@ -94,7 +95,7 @@ export class Renderer {
     this.gl = gl; this.lap('gl');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This needs EXT_color_buffer_float.');
     gl.getExtension('OES_texture_float_linear');
-    this.main = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main');
+    this.main = new Prog(gl, SH.VS_MAIN, SH.FS_MAIN, 'main'); this.rare = new Prog(gl, SH.VS_MAIN, SH.FS_RARE, 'rare');
     this.copy = new Prog(gl, SH.VS_COPY, SH.FS_COPY, 'copy');
     this.ssao = new Prog(gl, FSQ, SH.FS_SSAO, 'ssao'); this.shine = new Prog(gl, FSQ, SH.FS_SHINE, 'shine'); this.aoBlur = new Prog(gl, FSQ, SH.FS_AOBLUR, 'aoblur');
     this.down = new Prog(gl, FSQ, SH.FS_DOWN, 'down'); this.up = new Prog(gl, FSQ, SH.FS_UP, 'up');
@@ -126,6 +127,8 @@ export class Renderer {
   }
 
   private lap(n: string): void { this.boot.push(n + ' ' + Math.round(performance.now())); }
+  /** is there nothing any more that cannot be drawn yet? */
+  private all = false; private lazy = false; whole(): boolean { if (!this.all && this.rare.done()) { this.all = true; this.lap('all of it'); } return this.all; }
   /** the slow half of start-up. Never blocks for long, so the workers can start and the page stays alive */
   async init(): Promise<void> {
     this.atlas = paintAtlas(this.gl); this.hand = paintWords(this.gl); this.lap('signs'); const all = [...this.paint, this.main, this.copy, this.ssao, this.shine, this.aoBlur, this.down, this.up, this.expo, this.post, this.pencil, this.diff, this.blit, this.easel, this.ground];
@@ -251,37 +254,40 @@ export class Renderer {
 
   /** what comes out of the projectors: where from, how strongly, which way, how far, and how wide it is one metre away. Those of which there is anything in view, the nearest first */
   private rays = new WeakMap<GpuSheet, { m: PropMesh; x: number; y: number; z: number; sn: number; cs: number; D: number; r: number; lo: number; hi: number }[]>();
-  private shafts(g: GpuSheet, vis: VisibleSet | null, eye: Pose, time: number, off: boolean): void {
-    const p = this.main, s = g.b.sheet, t = s.tile; let l = this.rays.get(g); if (!l) { l = g.b.propMeshes.flatMap((m) => { const q = s.props[m.prop], k = q.type === 'projector' && num(q.p, 'on', 1) ? ray(q.p) : null; if (!k) return []; const a = (q.yaw * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a); return [{ m, x: q.x + sn * 0.52, y: q.y + 1.2, z: q.z - cs * 0.52, sn, cs, ...k }]; }); this.rays.set(g, l); }
-    if (off || !l.length) { p.f4('uRay[0]', 0, 0, 0, 0); return; } const q: [number, (typeof l)[0], number, number][] = [];
+  private shafts(g: GpuSheet, vis: VisibleSet | null, eye: Pose, time: number, off: boolean): (p: Prog) => void {
+    const s = g.b.sheet, t = s.tile; let l = this.rays.get(g); if (!l) { l = g.b.propMeshes.flatMap((m) => { const q = s.props[m.prop], k = q.type === 'projector' && num(q.p, 'on', 1) ? ray(q.p) : null; if (!k) return []; const a = (q.yaw * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a); return [{ m, x: q.x + sn * 0.52, y: q.y + 1.2, z: q.z - cs * 0.52, sn, cs, ...k }]; }); this.rays.set(g, l); }
+    if (off || !l.length) return (p) => { p.f4('uRay[0]', 0, 0, 0, 0); }; const q: [number, (typeof l)[0], number, number][] = [];
     for (const o of l) for (const i of t ? [-2, -1, 0, 1, 2] : [0]) for (const j of t ? [-2, -1, 0, 1, 2] : [0]) { const dx = i * (t?.w ?? 0), dz = j * (t?.h ?? 0), d = Math.hypot(o.x + dx * CELL - eye.x, o.z + dz * CELL - eye.z); if (t && d > 34) continue; if (vis && !o.m.cells.some((c) => { const x = (c % s.w) + dx, z = ((c / s.w) | 0) + dz; return x >= 0 && z >= 0 && x < s.w && z < s.h && vis.has(z * s.w + x); })) continue; q.push([d, o, dx * CELL, dz * CELL]); }
-    q.sort((a, b) => a[0] - b[0]); const c = film(time); p.f3('uShine', c[0], c[1], c[2]);
-    for (let i = 0; i < 8; i++) { const e = q[i]; if (!e) { p.f4(`uRay[${i * 3}]`, 0, 0, 0, 0); break; } const [d, o, X, Z] = e; p.f4(`uRay[${i * 3}]`, o.x + X, o.y, o.z + Z, t ? 1 - smooth(24, 34, d) : 1).f4(`uRay[${i * 3 + 1}]`, o.sn, o.cs, o.D, 0).f4(`uRay[${i * 3 + 2}]`, o.r, o.lo, o.hi, 0); }
+    q.sort((a, b) => a[0] - b[0]); const c = film(time); return (p) => { p.f3('uShine', c[0], c[1], c[2]);
+    for (let i = 0; i < 8; i++) { const e = q[i]; if (!e) { p.f4(`uRay[${i * 3}]`, 0, 0, 0, 0); break; } const [d, o, X, Z] = e; p.f4(`uRay[${i * 3}]`, o.x + X, o.y, o.z + Z, t ? 1 - smooth(24, 34, d) : 1).f4(`uRay[${i * 3 + 1}]`, o.sn, o.cs, o.D, 0).f4(`uRay[${i * 3 + 2}]`, o.r, o.lo, o.hi, 0); } };
   }
   /** opaque geometry of one sheet into the bound framebuffer */
   /** what the lamps of the lift show */ private lit: number[] = OFF;
   private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; folk?: Body[]; /** see Body.on */ pass?: number }): void {
-    const q = o.soak;
-    const gl = this.gl, p = this.main.use();
+    const q = o.soak, gl = this.gl, b = g.b, s = b.sheet, t = s.tile, rays = this.shafts(g, vis, eye, o.time, !!o.clip);
     const hung = this.hung?.g === g ? this.hung : null, clear = !hung && this.glazed?.g === g ? this.glazed : null, cast = !hung && !clear && this.thrown?.g === g ? this.thrown : null, cs = [1, 0, -1, 0][free.k], sn = [0, 1, 0, -1][free.k], near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL;
-    p.m4('uVP', vp).tex('uLM', 0, g.lm).tex('uOld', 1, this.old.tex).tex('uAlb', 2, this.mats.albedo, gl.TEXTURE_2D_ARRAY).tex('uNrm', 3, this.mats.normal, gl.TEXTURE_2D_ARRAY).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D)
+    /** what a shader has to know about this view */
+    const tell = (p: Prog): Prog => { p.use().m4('uVP', vp).tex('uLM', 0, g.lm).tex('uOld', 1, this.old.tex).tex('uAlb', 2, this.mats.albedo, gl.TEXTURE_2D_ARRAY).tex('uNrm', 3, this.mats.normal, gl.TEXTURE_2D_ARRAY).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D)
       .tex('uMatTex', 5, this.matTex).tex('uAtlas', 6, this.atlas).tex('uScreen', 7, o.screenTex ?? this.shown).tex('uMirror', 8, o.mirrorTex ?? this.black).tex('uRefl', 9, o.reflY != null && this.refl ? this.refl.tex : this.black).tex('uCells', 10, this.cells ?? this.black).tex('uSeen', 11, o.seen ?? this.black).tex('uText', 12, this.words ?? this.black).tex('uWords', 13, this.hand ?? this.black).tex('uPhotos', 14, this.photos ?? this.black).tex('uArt', 15, hung ? this.canvasOf!.out.tex : clear ? this.frost!.out.tex : cast ? this.shades!.tex : this.black).f4('uBeamA', ...((cast?.a ?? [0, 0, 0, 0]) as [number, number, number, number])).f4('uBeamB', ...((cast?.b ?? [0, 0, 0, 0]) as [number, number, number, number])).m4('uArtM', this.hung ? this.hung.m : this.V).f4('uArtC', ...((hung ? hung.c : clear ? clear.c : [0, 0, 0, -1]) as [number, number, number, number])).f4('uFeet', this.feet[0], this.feet[1], this.feet[2], this.feet[3]).f4('uPeep', this.dim[0], this.dim[1], this.dim[2], this.dim[3]).f2('uWall', this.wall[0], this.wall[1]).f4('uLift[0]', this.lit[0], this.lit[1], this.lit[2], this.lit[3]).f4('uLift[1]', this.lit[4], this.lit[5], this.lit[6], this.lit[7]).f('uSeenOn', o.seen ? 1 : 0).f('uSeam', this.cells ? o.seam ?? 0 : 0)
       .f2('uLMSize', ATLAS_W, g.h).f4('uFree', cs, sn, near(free.tx), near(free.tz)).f('uFreeY', near((free.ty ?? 0) / CELL / 100)).f3('uEye', eye.x, eye.y, eye.z).f2('uYaw', Math.cos(eye.yaw), Math.sin(eye.yaw)).f('uOldMix', o.oldMix).f('uFlick', o.flick).f3('uLamp', o.lamp[0], o.lamp[1], o.lamp[2]).f3('uLampOld', o.lamp[3], o.lamp[4], o.lamp[5]).f('uTime', o.time)
       .f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]).f2('uRes', o.w, o.h).f('uReflY', o.reflY ?? 0).f('uReflOn', o.reflY != null ? 1 : 0).f('uReflK', o.reflK ?? 1).f('uZoom', Math.hypot(vp[1], vp[5], vp[9]) / 2).f('uGain', o.gain ?? 1)
       .f4('uWater', o.waterY ?? 0, 0, 0, o.waterY != null ? 1 : 0).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip ? 1 : 0).f4('uClip', ...((o.clip ?? [0, 0, 0, 1]) as [number, number, number, number]));
-    this.shafts(g, vis, eye, o.time, !!o.clip); const b = g.b, s = b.sheet, t = s.tile; p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); gl.bindVertexArray(g.vao);
-    const prints: [number, number, PropMesh[]][] = [];
+    rays(p); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
+    const p = tell(this.main); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
+    /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
+    const prints: [number, number, PropMesh[]][] = [], rest: [number, number, PropMesh[]][] = [], late = (x: number, z: number, l: PropMesh[]): void => { const a = l.filter((m) => m.rCount), c = l.filter((m) => m.pCount || m.qCount); if (a.length && able) rest.push([x, z, a]); if (c.length) prints.push([x, z, c]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
+    const finish = (): void => { this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l] of rest) { r.f2('uShift', x, z); for (const m of l) more(m.rStart, m.rCount); done(); } this.main.use(); } this.prints(prints, more, done, able ? odd : null); };
     if (t) { // the same block again and again, as far as one can see
       const px = eye.x / CELL, pz = eye.z / CELL;
       for (const [i, j, cells] of this.blocks(s, vis)) {
         p.f2('uShift', i * t.w * CELL, j * t.h * CELL); const on = new Map<number, number>(), o = i * t.w + j * t.h * s.w;
         for (const c of cells) { const q = c - o, x = q % s.w, z = (q / s.w) | 0, k = (z >> 3) * b.chunksW + (x >> 3), d = Math.hypot(x + i * t.w - px, z + j * t.h - pz); if (d < (on.get(k) ?? 1e9)) on.set(k, d); }
         for (const [k] of [...on].sort((a, b) => a[1] - b[1])) if (b.chunks[k * 2 + 1]) draw(b.chunks[k * 2], b.chunks[k * 2 + 1]);
-        const ink: PropMesh[] = []; for (const m of b.propMeshes) { if (vis) { let v = false; for (const c of m.cells) { const x = (c % s.w) + i * t.w, q = c + o; if (x >= 0 && x < s.w && q >= 0 && q < s.open.length && vis.has(q)) { v = true; break; } } if (!v) continue; } if (m.iCount) more(m.iStart, m.iCount); if (m.pCount) ink.push(m); } done(); if (ink.length) prints.push([i * t.w * CELL, j * t.h * CELL, ink]);
+        const on2: PropMesh[] = []; for (const m of b.propMeshes) { if (vis) { let v = false; for (const c of m.cells) { const x = (c % s.w) + i * t.w, q = c + o; if (x >= 0 && x < s.w && q >= 0 && q < s.open.length && vis.has(q)) { v = true; break; } } if (!v) continue; } if (m.iCount) more(m.iStart, m.iCount); on2.push(m); } done(); late(i * t.w * CELL, j * t.h * CELL, on2);
       }
-      p.f2('uShift', 0, 0); this.people(g, o.folk, o.pass ?? 1); this.prints(prints, more, done); p.f2('uShift', 0, 0); return;
+      p.f2('uShift', 0, 0); finish(); p.f2('uShift', 0, 0); return;
     }
     if (vis) {
       const on = new Set<number>(); for (let i = 0; i < vis.n; i++) { const c = vis.list[i]; on.add((((c / s.w) | 0) >> 3) * b.chunksW + ((c % s.w) >> 3)); }
@@ -289,7 +295,7 @@ export class Renderer {
       const l = [...on].sort((q, r) => Math.hypot((q % b.chunksW) + 0.5 - px, ((q / b.chunksW) | 0) + 0.5 - pz) - Math.hypot((r % b.chunksW) + 0.5 - px, ((r / b.chunksW) | 0) + 0.5 - pz));
       for (const c of l) if (b.chunks[c * 2 + 1]) draw(b.chunks[c * 2], b.chunks[c * 2 + 1]);
     } else for (let c = 0; c < b.chunks.length; c += 2) if (b.chunks[c + 1]) draw(b.chunks[c], b.chunks[c + 1]);
-    const ink: PropMesh[] = []; for (let i = 0; i < b.propMeshes.length; i++) { const m = b.propMeshes[i]; if (o.move?.has(i)) continue; if (vis) { let v = false; for (const c of m.cells) if (vis.has(c)) { v = true; break; } if (!v) continue; } if (m.iCount) more(m.iStart, m.iCount); if (m.pCount) ink.push(m); } done(); if (o.move) { for (const [i, at] of o.move) if (at && (!vis || b.propMeshes[i].cells.some((c) => vis.has(c)))) { p.f2('uShift', at[0], at[1]); draw(b.propMeshes[i].iStart, b.propMeshes[i].iCount); } p.f2('uShift', 0, 0); } this.people(g, o.folk, o.pass ?? 1); if (ink.length) prints.push([0, 0, ink]); this.prints(prints, more, done);
+    const there: PropMesh[] = []; for (let i = 0; i < b.propMeshes.length; i++) { const m = b.propMeshes[i]; if (o.move?.has(i)) continue; if (vis) { let v = false; for (const c of m.cells) if (vis.has(c)) { v = true; break; } if (!v) continue; } if (m.iCount) more(m.iStart, m.iCount); there.push(m); } done(); if (o.move) { for (const [i, at] of o.move) if (at && (!vis || b.propMeshes[i].cells.some((c) => vis.has(c)))) { const m = b.propMeshes[i]; p.f2('uShift', at[0], at[1]); if (m.iCount) draw(m.iStart, m.iCount); if (m.rCount && able) rest.push([at[0], at[1], [m]]); } p.f2('uShift', 0, 0); } late(0, 0, there); finish();
   }
   private people(g: GpuSheet, l: Body[] | undefined, pass: number): void {
     const gl = this.gl, p = this.main, q = this.man; if (!q || !l || !l.some((b) => b.on & pass)) return; const m = q.b.propMeshes[0], o = q.b.sheet.props[0]; gl.bindVertexArray(q.vao); p.f2('uShift', -o.x, -o.z);
@@ -301,9 +307,12 @@ export class Renderer {
     p.f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f2('uShift', 0, 0); gl.bindVertexArray(g.vao);
   }
   /** signs, lettering, chalk: laid over everything else, and a little in front of it, or they would flicker on walls that are far away */
-  private prints(l: [number, number, PropMesh[]][], more: (st: number, n: number) => void, done: () => void): void {
+  private prints(l: [number, number, PropMesh[]][], more: (st: number, n: number) => void, done: () => void, odd: (() => Prog) | null): void {
     if (!l.length) return; const gl = this.gl; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
-    for (const faint of [false, true]) { gl.depthMask(!faint); for (const [x, z, ms] of l) { this.main.f2('uShift', x, z); for (const m of ms) if (!!m.faint === faint) more(m.pStart, m.pCount); done(); } }
+    for (const faint of [false, true]) {
+      gl.depthMask(!faint); for (const [x, z, ms] of l) { this.main.f2('uShift', x, z); for (const m of ms) if (m.pCount && !!m.faint === faint) more(m.pStart, m.pCount); done(); }
+      if (!faint && odd && l.some(([, , ms]) => ms.some((m) => m.qCount))) { const r = odd(); for (const [x, z, ms] of l) { r.f2('uShift', x, z); for (const m of ms) if (m.qCount) more(m.qStart, m.qCount); done(); } this.main.use(); }
+    }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 
@@ -400,7 +409,7 @@ export class Renderer {
   /** all that is on the wall is one large picture, and one or two pieces of it are new. On a wall in a picture is what was on it before */
   private tubes(o: NonNullable<FrameOpts['wall']>, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[] }): void {
     const gl = this.gl, W = 1024, H = 960; if (!this.tape || !this.taped) { this.tape = makeRT(gl, W, H, gl.SRGB8_ALPHA8, gl.LINEAR, true); this.taped = makeRT(gl, W / 2, H / 2, gl.SRGB8_ALPHA8, gl.LINEAR); for (const t of [this.tape, this.taped]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }
-    this.tuned = true; const p = this.main.use(); o.mons.forEach((m, i) => p.f4(`uMon[${i}]`, m[0], m[1], m[2], m[3])); p.f3('uLed', o.led[0], o.led[1], o.led[2]);
+    this.tuned = true; const p = this.rare.use(); o.mons.forEach((m, i) => p.f4(`uMon[${i}]`, m[0], m[1], m[2], m[3])); p.f3('uLed', o.led[0], o.led[1], o.led[2]);
     for (const e of o.set) {
       const big = e.i < 2, w = big ? 512 : 256, h = big ? 384 : 192, x = big ? e.i * 512 : ((e.i - 2) % 4) * 256, y = big ? 0 : 384 + ((e.i - 2) >> 2) * 192, q = e.pose, m = m4mul(m4(), m4persp(m4(), e.tan, 4 / 3, 0.05, 90), m4view(m4(), q.x, q.y, q.z, q.yaw, q.pitch, 0));
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.tape.fb); gl.viewport(x, y, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, h); this.clear(e.fog); this.scene(e.g, m, q, e.free, e.vis, { ...com, lamp: e.lamp, fog: e.fog, soak: e.soak, gain: e.gain, oldMix: 0, w, h, screenTex: this.taped.tex, folk: e.folk }); gl.disable(gl.SCISSOR_TEST);
@@ -420,7 +429,7 @@ export class Renderer {
 
   frame(o: FrameOpts): void {
     const gl = this.gl, { w, h } = this, asp = w / h, q = o.pose;
-    this.stats.draws = 0; this.stats.tris = 0; if (o.clock) this.now = o.clock;
+    this.stats.draws = 0; this.stats.tris = 0; this.lazy = !!o.lazy; if (o.clock) this.now = o.clock;
     m4persp(this.P, o.tanV, asp, o.near ?? NEAR, 140); m4view(this.V, q.x, q.y, q.z, q.yaw, q.pitch, q.roll); m4mul(this.VP, this.P, this.V);
     const com = { oldMix: o.oldMix, flick: o.flick, lamp: o.lamp, time: o.time, fog: o.fog, soak: o.soak };
     this.state3d(); this.hung = this.glazed = this.thrown = null; this.feet = o.feet ?? [0, 0, 0, 0]; this.dim = o.eye ?? [0, -99, 0, 1]; this.lit = o.lift ?? OFF; if (o.pane) this.pane(o.pane, q, o.free, com); if (o.beam) this.cast(o.g, o.beam);
@@ -431,7 +440,7 @@ export class Renderer {
       gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.viewport(0, 0, c.w, c.h); this.clear(o.fog);
       this.scene(o.screen.g, m4mul(m4(), P, V), o.screen.pose, o.screen.free, o.screen.vis ?? null, { ...com, lamp: o.screen.lamp ?? com.lamp, oldMix: 0, w: c.w, h: c.h, screenTex: fine ? this.shown : this.black, move: o.screen.move, folk: o.screen.folk }); this.shown = c.tex;
     }
-    if (o.wall) this.tubes(o.wall, com); else if (this.tuned) { this.tuned = false; const p = this.main.use(); for (let i = 0; i < 16; i++) p.f4(`uMon[${i}]`, 0, 4, 0, 0); } // on any other screen there is only snow on them
+    if (o.wall) this.tubes(o.wall, com); else if (this.tuned && this.whole()) { this.tuned = false; const p = this.rare.use(); for (let i = 0; i < 16; i++) p.f4(`uMon[${i}]`, 0, 4, 0, 0); } // on any other screen there is only snow on them
     if (o.mirror) {
       const k = o.mirror.fine ? 1 : 0.8, mw = Math.round(w * k), mh = Math.round(h * k), ms = o.mirror.fine ? this.ms : null; if (!this.mir || this.mir.w !== mw || this.mir.h !== mh) { freeRT(gl, this.mir); this.mir = makeRT(gl, mw, mh, gl.RGBA16F, gl.LINEAR, true); }
       const mp = o.mirror.plane, up = o.mirror.turn, R = up === undefined ? reflect(mp) : upside(reflect(mp), up), VP = m4mul(m4(), this.VP, R), e = o.mirror.pose, d = 2 * (mp[0] * q.x + mp[1] * q.y + mp[2] * q.z + mp[3]);

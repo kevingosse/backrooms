@@ -42,7 +42,7 @@ async function boot(): Promise<void> {
 
   function enter(): void {
     try { if (!snd) { snd = new Sound(G); snd.volume = cfg.sound; G.P.onStep = (v) => snd!.step(v); G.P.onLand = (v) => { if (v > 1) snd!.step(Math.min(1.6, v * 0.5)); }; } snd.play(true); } catch { snd = null; } // no sound card is no reason not to walk around
-    if (mode === 'title' || mode === 'opening') { mode = 'opening'; if (!first.g) ui.busy(); else ui.hide(); ctl.start(); return; } if (mode === 'pause') { mode = 'play'; const sec = (performance.now() - stopped) / 1000; G.scribe.paused(sec); D.wake(sec); ui.hide(); ctl.start(); }
+    if (mode === 'title' || mode === 'opening') { mode = 'opening'; if (first.g && G.R.whole()) ui.hide(); else ui.busy(); ctl.start(); return; } if (mode === 'pause') { mode = 'play'; const sec = (performance.now() - stopped) / 1000; G.scribe.paused(sec); D.wake(sec); ui.hide(); ctl.start(); }
   }
   /** for the next time */
   function note(): void { const l = D.latest; if (l && inside) leave({ t: Date.now(), id: l.id, rev: l.rev, min: Math.round(G.time / 60), ...(G.flip ? { over: true } : {}) }); }
@@ -68,7 +68,7 @@ async function boot(): Promise<void> {
   function frame(t: number): void {
     requestAnimationFrame(frame); const raw = (t - last) / 1000, dt = Math.min(0.1, Math.max(0, raw)); last = t;
     if (G.W.broken) { ui.hide(); ui.curtain(true, 'The rooms are built in the background, and this page is not allowed to do that here. Save it and open the file itself.'); return; }
-    if (mode === 'title' || (mode === 'opening' && !first.g)) {
+    if (mode === 'title' || (mode === 'opening' && !(first.g && G.R.whole()))) {
       if (!walker) { G.W.tick(); if (stage.g) { G.R.boot.push('stage ' + Math.round(performance.now()) + ' (built in ' + Math.round(stage.g.b.ms.gen + stage.g.b.ms.mesh + stage.g.b.ms.bake) + ')'); G.demo = true; G.fade = 0; G.enter(stage); walker = new Bot(G, seed); walker.speed = 0.34; walker.nosy = 0; walker.curious = 0.25; walker.wander = 0; ui.curtain(false); } }
       else { G.fade = Math.min(1, G.fade + dt * 0.7); G.step(dt, walker.input(dt)); G.render(dt); if (++slow < 4) G.R.boot.push('frame ' + Math.round(performance.now())); }
       if (first.g && mode === 'title') ui.ready(); return;

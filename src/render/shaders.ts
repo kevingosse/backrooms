@@ -79,24 +79,8 @@ vec3 film(vec2 q, float time){
 }
 `;
 
-export const FS_MAIN = `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
-in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
-uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak; uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
-// Patterns travel with the player from place to place (uFree). Everything made from fp repeats after 192 m, so that the offset can
-// start again there: a distance that keeps growing runs out of digits after a few hours, and the carpet begins to crumble
-#define PER(s) (floor((s)*192.+.5)/192.)
-vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
-float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v>>16u; v.x += v.y*1664525u; return float((v.x>>8u)&65535u)/65535.; }
-vec3 enc(vec3 c){ c = max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
-vec3 s2l(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
-/* which way a slanted surface pushes what it shows, seen on the screen. By the axes of the room it would change when somebody is put into another one with a turn */
-vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
-/* what a floor reflects. At the foot of a wall half of the picture is empty: there only the other half counts. Where nearly all of it is empty, there is nothing but haze, and one small lamp in it must not fill the whole spot */
-vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
-  vec3 c = mix(r.rgb+(1.-r.a)*enc(uFog.rgb),r.rgb/max(r.a,.001),smoothstep(.15,.5,r.a)); return c/max(1.-max(c.r,max(c.g,c.b)),.002); }
-${GLSL_FILM}
+/** what only a few things need: the film, what a picture is painted on, letters made of dots, a zebra */
+const HELP = `${GLSL_FILM}
 /* a picture that is right from one place (uArtC; w: how close they are to it, 1 is there, below 0 there is none). It is on everything that can be seen from there: how much of this spot it covers, and what it shows here */
 float art(out vec3 pic){
   vec4 q = uArtM*vec4(vP,1.); vec2 t = q.xy/max(q.w,.001)*.5+.5, gx = dFdx(t), gy = dFdy(t); vec3 to = uArtC.xyz-vP, N = cross(dFdx(vP),dFdy(vP)); N = dot(N,N)>0.?normalize(N):normalize(to); N *= dot(N,uEye-vP)<0.?-1.:1.; /* as flat as it is: at the edge of something round the soft one already looks away */ float d = length(to), on = 0., e = .025+.012*d; pic = vec3(0.);
@@ -160,19 +144,6 @@ float zebra(vec2 q, vec2 waver, float w){
   face = max(max(face,line(h,.0045,w)*smoothstep(.25,.26,t)),max(line(e0,.006,w),line(e1,.006,w))*step(0.,h))*smoothstep(.022-w,.022+w,length(vec2((t-.085)/1.25,n-.02)));
   return max(body*smoothstep(.010,.014,min(h,min(e0,e1))),face);
 }
-/* whoever stands in the light of the projector, as it sees them (Renderer.cast). The lamp is not a point: close to it their edge is soft. r: how soft, as a part of how wide the picture is */
-/* the light of the projectors in the air between the eye and what it sees. It gets less with the square of the distance from the lens, so all of it along a line is a difference of two angles. 0: where the lens is, how strong. 1: which way, how far. 2: how wide, how low and how high one metre away */
-uniform vec4 uRay[24]; uniform vec3 uShine;
-void within(inout vec2 s, float a, float b){ if(b>1e-6) s.x = max(s.x,-a/b); else if(b<-1e-6) s.y = min(s.y,-a/b); else if(a<0.) s.y = -1.; }
-vec3 shafts(){
-  vec3 o = vec3(0.); for(int i=0;i<8;i++){
-    vec4 a = uRay[i*3], b = uRay[i*3+1], k = uRay[i*3+2]; if(a.w<=0.) break; vec3 e = uEye-a.xyz, d = vP-uEye; float l = length(d); d /= l;
-    e = vec3(b.y*e.x+b.x*e.z,e.y,b.x*e.x-b.y*e.z); d = vec3(b.y*d.x+b.x*d.z,d.y,b.x*d.x-b.y*d.z); vec2 s = vec2(0.,l); /* to the right, up, and towards the picture */
-    within(s,e.z-.03,d.z); within(s,b.z-e.z,-d.z); within(s,k.x*e.z-e.x,k.x*d.z-d.x); within(s,k.x*e.z+e.x,k.x*d.z+d.x); within(s,k.z*e.z-e.y,k.z*d.z-d.y); within(s,e.y-k.y*e.z,d.y-k.y*d.z); if(s.y<=s.x) continue;
-    float m = -dot(e,d), h = sqrt(max(dot(e,e)-m*m,.0016)), q = (atan((s.y-m)/h)-atan((s.x-m)/h))/h; vec3 c = e+d*mix(s.x,s.y,.5); vec2 w = c.xy/max(c.z,.05)/k.x;
-    float f = -dot(normalize(c),d), n = textureLod(uNoise,vec3(w*vec2(.31,.23)+vec2(.02,.011)*uTime,uTime*.07),0.).r+.6*textureLod(uNoise,vec3(w*vec2(1.1,.8)-vec2(.03,.02)*uTime,uTime*.11+.4),0.).g; o += uShine*(a.w*q*(.25+.95*n)*(.18+f*(.16+.035*f))); /* dust passes on most of it, and sends little back: it is brightest for whoever looks into the lamp */
-  } return o;
-}
 float thrown(vec2 q, float row, float r){
   if(r<=0.) return 0.; float s = 0., l = max(0.,log2(r*1408./2.6)), e = exp2(l)/1280.;
   for(int i=0;i<16;i++){ float a = float(i)*2.399963, d = sqrt((float(i)+.5)/16.)*r; vec2 o = q+vec2(cos(a),sin(a)*2.2)*d; s += textureLod(uArt,vec2(o.x,clamp((clamp(o.y,0.,1.)+row)*.5,row*.5+e,row*.5+.5-e)),l).a; }
@@ -184,29 +155,10 @@ vec3 brush(vec3 pic, vec3 irr, vec3 fp, float dist){
   vec3 cap = irr*.86+1e-4, r = pic*(1.+((a-.5)*.34+(b-.5)*.30+(c-.5)*.22)*near)/cap; r = mix(r,.7+.3*(1.-exp((.7-r)/.3)),step(vec3(.7),r)); vec3 p = r*cap+irr*.012*near;
   float f = 1.-exp(-dist*uFog.a)*(1.-smoothstep(uFar.x,uFar.y,dist)); return mix(p,(pic-uFog.rgb*f)/max(1.-f,.1),k*k);
 }
-void main(){
-  o1 = vec4(0.); if(uClipOn>.5 && vClip.x<0.) discard;
-  if(vM.w>.5 && hash(ivec2(gl_FragCoord.xy))>=uVeil) discard; // people come and go like haze
-  if(uSeenOn>.5 && texelFetch(uSeen,ivec2(floor((vP.xz+vN.xz*step(abs(vN.y),.5)*.1)/1.2)),0).r<.5) discard; // rooms behind the wall must not shine through under it
-  float ink = 1.; int id = int(vM.x+.5), fl = int(vM.z+.5); bool stat = (fl&4)!=0, tri = (fl&2)!=0, vlit = (fl&1)!=0;
-  float dist = length(vP-uEye); vec3 V = (uEye-vP)/dist;
-  vec3 tint = s2l(vC.rgb);
-  vec3 col;
-  vec3 irr;
-  if(vlit) irr = vL.rgb; else { irr = lit(texture(uLM,vLM),uLamp); if(uOldMix>0.){ vec4 o = texture(uOld,vLO); if(o.r>=0.) irr = mix(irr,lit(o,uLampOld),uOldMix); } }
-  vec3 N0 = normalize(vN);
-  vec3 fp = vec3(uFree.x*vP.x-uFree.y*vP.z+uFree.z, vP.y+uFreeY, uFree.y*vP.x+uFree.x*vP.z+uFree.w);
-  if(id>=200){
-    float I = vC.a*16.; if(vM.y>.5) I *= uFlick;
-    if(id==200) col = tint*I;
-    else if(id==201){ // diffuser with two tubes glowing behind prismatic acrylic
-      vec2 q = vUV; float v = q.y; float t = exp(-pow((v-.27)/.13,2.))+exp(-pow((v-.73)/.13,2.)); float e = smoothstep(0.,.05,min(min(q.x,1.-q.x)*1.6,min(q.y,1.-q.y)));
-      float pr = .94+.06*sin(q.x*560.)*sin(q.y*280.); float fade = smoothstep(14.,3.,dist); pr = mix(1.,pr,fade); col = tint*I*(.62+.52*t)*mix(.55,1.,e)*pr;
-    }
-    else if(id==202||id==203){ vec4 a = texture(uAtlas,vUV); if(a.a<.004) discard; ink = min(a.a*1.01,1.); vec3 al = s2l(min(a.rgb/a.a,vec3(1.)))*tint; col = al*(id==202?irr:vec3(I)); o1.a = step(.5,ink); } // blended with what is behind it, so that chalk is chalk and not a scatter of dots
+`;
+/** surfaces that are rarely seen. In the shader for all the others they would only be in the way: the driver takes ten times as long for all of it together, see isRare() */
+const RARE = `
     else if(id==205){ vec2 q = vUV; vec3 s = texture(uScreen,q).rgb; float ln = .75+.25*sin(q.y*240.*3.14159)*(1.-smoothstep(.25,.8,fwidth(q.y)*240.)); vec2 b = abs(q-.5)*2.; float vg = 1.-pow(max(b.x,b.y),6.)*.7; col = s*ln*vg*tint*I + irr*.02; }
-    else if(id==206){ vec2 q = gl_FragCoord.xy/uRes; col = texture(uMirror,q).rgb; col = col/max(1.-max(col.r,max(col.g,col.b)),.002); col *= mix(vec3(.86,.90,.87),vec3(1.),uClear); }
-    else if(id==208){ float g = vUV.y; col = mix(vec3(.75,.85,.92),vec3(.35,.55,.8),g)*I*tint; }
     else if(id==209){ float t = floor(uTime*24.); float n = hash(ivec2(vUV*vec2(320.,240.))+ivec2(int(t)*37,int(t)*91)); float bar = smoothstep(.0,.2,abs(fract(vUV.y*.7+uTime*.13)-.5)); vec2 b = abs(vUV-.5)*2.; col = vec3(.75,.85,1.)*(.15+n*.85)*(.6+.4*bar)*(1.-.6*pow(max(b.x,b.y),5.))*tint*I; }
     else if(id==210){ // a floor that goes: ribs along it, and a joint every 40 cm. Too far away it is grey
       float y = fract(vUV.y/.4-fract(uTime*I/.4)), wy = fwidth(vUV.y/.4), wx = fwidth(vUV.x*42.), rib = mix(smoothstep(.22,.5,abs(fract(vUV.x*42.)-.5)),.45,smoothstep(.25,.8,wx)), jt = (1.-smoothstep(.02,.02+max(wy,.01),min(y,1.-y)))*(1.-smoothstep(.2,.7,wy)); col = irr*mix(vec3(.026,.027,.029),vec3(.082,.085,.089),rib)*(1.-.85*jt)*tint; }
@@ -229,7 +181,6 @@ void main(){
     else if(id==213){ float k = 1.; if(uBeamA.w>.5&&distance(vP.xz,uBeamA.xy)<uBeamA.z){ vec2 q = vec2(vUV.x/2.2,vUV.y); k = (1.-uBeamB.z*thrown(q,0.,uBeamB.x))*(1.-uBeamB.w*thrown(q,1.,uBeamB.y)); } col = film(vUV,uTime)*tint*I*k+irr*.012; }
     else if(id==215){ float fr = floor(uTime*18.); vec2 q = vUV+(vec2(hash(ivec2(int(fr),3)),hash(ivec2(int(fr),5)))-.5)*.004; vec3 s = texture(uScreen,q).rgb; s = s/max(1.-max(s.r,max(s.g,s.b)),.06); float w = max(fwidth(q.x),fwidth(q.y)), g = hash(ivec2(q*vec2(640.,300.))+ivec2(int(fr)*37,int(fr)*91)); vec2 b = q-.5; col = mix(s,vec3(dot(s,vec3(.3,.6,.1))),.45)*vec3(1.06,1.,.88)*(.94+.12*hash(ivec2(int(fr),11)))*(1.+(g-.5)*.4*(1.-smoothstep(.002,.006,w)))*(1.-.5*dot(b,b))*tint*I+irr*.012; }
     else if(id==214){ float k = fract(vUV.x-uTime*.8); col = tint*I*(.10+.90*smoothstep(0.,.07,k)*(1.-smoothstep(.55,.68,k))); }
-    else if(id==207) col = vec3(0.);
     else if(id==218){ vec2 b = vUV*2.-1.; float t = texture(uText,vUV).r, ln = .8+.2*sin(vUV.y*200.*3.14159)*(1.-smoothstep(.25,.8,fwidth(vUV.y)*200.)); col = (vec3(.13,1.,.40)*t*1.25+vec3(.0006,.0036,.002))*ln*(1.-.25*dot(b,b)*.5)*tint*I+irr*.007; }
     else if(id==221||id==222){ // paper: its white is not whiter than paper, and its black is ink that somebody may have touched
       vec3 al; if(id==221){ vec2 q = vUV*4.; int r = int(q.x)+4*int(q.y); if(r<12) r = (r+int(uWall.x+.5))%12; else if(r>15) r = (int(uWall.y+.5)+40-r)%12; al = texture(uPhotos,(vec2(r%4,r/4)+fract(q))*.25).rgb; } else { al = texture(uScreen,vUV).rgb*vec3(3.9,3.65,3.35); al = 1.-exp(-al); al = mix(vec3(dot(al,vec3(.3,.59,.11))),al,.72); }
@@ -244,8 +195,6 @@ void main(){
       vec2 q = vUV; float t = uTime, x = (q.x-.62)/.62; float a = texture(uNoise,vec3(q.x*.62,q.y*.38-t*.33,t*.045)).x, c = texture(uNoise,vec3(q.x*1.5+.37,q.y*.8-t*.74,.5+t*.06)).x, d = texture(uNoise,vec3(q.x*3.3+a*.3,q.y*1.7-t*1.35,.2+t*.1)).x, n = a*.46+c*.33+d*.21;
       float v = 1.02-q.y*1.32-.42*x*x*x*x-.30*x*x*q.y+(n-.5)*(1.1+1.5*q.y), e = smoothstep(.0,.62,v);
       col = vec3(1.,.20,.018)*e*e*.55+vec3(1.,.50,.075)*smoothstep(.26,.80,v)*.8+vec3(1.,.86,.46)*smoothstep(.62,1.12,v)*1.05; col *= .84+.32*n; float em = smoothstep(.16,.02,q.y+.05*sin(q.x*23.)+.03*sin(q.x*57.))*(.35+.65*texture(uNoise,vec3(q.x*2.2,q.y*3.,t*.12)).x); col = mix(col,vec3(1.,.22,.03)*.75,em*.7); col = col*tint*I+irr*.012; }
-    else if(id==217){ ink = vC.a*(1.-smoothstep(.1,1.,length(vUV-.5)*2.)); if(ink<.004) discard; col = tint*irr; }
-    else if(id==219){ float w = fwidth(vUV.x)*float(textureSize(uWords,0).x)+fwidth(vUV.y)*float(textureSize(uWords,0).y); ink = min(texture(uWords,vUV,-.4).r*(.92+.42*clamp(w*.5-1.,0.,2.4)),.94); if(ink<.004) discard; col = tint*irr; o1.a = step(.5,ink); }
     else if(id==216){ // it knows how late it is
       vec2 q = vUV*2.-1.; float w = length(vec2(fwidth(q.x),fwidth(q.y)))*.7, l = length(q), t = atan(q.x,q.y)/6.2831853; if(l>1.) discard;
       vec2 e = abs(fract(t*vec2(12.,60.)+.5)-.5)/vec2(12.,60.)*6.2831853*l; e = 1.-smoothstep(vec2(.034,.012)-w,vec2(.034,.012)+w,e); float k = 1.-smoothstep(.055-w,.055+w,l); vec3 c = mix(vec3(.80,.775,.69),vec3(.013),max(max(e.x*smoothstep(.68-w,.68+w,l),e.y*smoothstep(.84-w,.84+w,l))*(1.-smoothstep(.95-w,.95+w,l)),k));
@@ -266,7 +215,62 @@ void main(){
         float X = vUV.x/.019, k = floor(X), a = hash(ivec2(int(k),7)), b = hash(ivec2(int(k),19)), per = .42+.62*b, len = .055+.06*a, w = fwidth(X), c = fract((vUV.y+uTime*(4.4+.9*a))/per+a*7.)*per; ink = (1.-smoothstep(.04,.05+w,abs(fract(X)-.5-(b-.5)*.6)))*smoothstep(0.,.012,c)*(1.-smoothstep(len*.45,len,c))*.52*min(1.,.16/(.05+w)); if(ink<.004) discard; col = irr*vec3(1.02,1.08,1.12)+.004; }
       else { vec2 g = floor(vUV/.115); float v = 0., w = fwidth(vUV.x)+fwidth(vUV.y); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 o = g+vec2(i,j); ivec2 z = ivec2(o); float h = hash(z*3+5), t = uTime*1.9+h*9., f = fract(t); int n = int(floor(t))&1023; vec2 p = (o+.5+.42*(vec2(hash(z+ivec2(n,31)),hash(z+ivec2(77,n)))-.5)*2.)*.115; v += (1.-smoothstep(.0012,.0026+w,abs(length(vUV-p)-.004-f*.05)))*(1.-f)*(1.-f)*step(length(p),.5); }
         ink = min(v,1.)*.5; if(ink<.004) discard; col = irr*vec3(.95,1.,1.03); } }
-    else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }
+    else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }`;
+const surfaces = (all: boolean): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
+in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
+uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak; uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
+// Patterns travel with the player from place to place (uFree). Everything made from fp repeats after 192 m, so that the offset can
+// start again there: a distance that keeps growing runs out of digits after a few hours, and the carpet begins to crumble
+#define PER(s) (floor((s)*192.+.5)/192.)
+vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
+float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v>>16u; v.x += v.y*1664525u; return float((v.x>>8u)&65535u)/65535.; }
+vec3 enc(vec3 c){ c = max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
+vec3 s2l(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
+/* which way a slanted surface pushes what it shows, seen on the screen. By the axes of the room it would change when somebody is put into another one with a turn */
+vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
+/* what a floor reflects. At the foot of a wall half of the picture is empty: there only the other half counts. Where nearly all of it is empty, there is nothing but haze, and one small lamp in it must not fill the whole spot */
+vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
+  vec3 c = mix(r.rgb+(1.-r.a)*enc(uFog.rgb),r.rgb/max(r.a,.001),smoothstep(.15,.5,r.a)); return c/max(1.-max(c.r,max(c.g,c.b)),.002); }
+/* whoever stands in the light of the projector, as it sees them (Renderer.cast). The lamp is not a point: close to it their edge is soft. r: how soft, as a part of how wide the picture is */
+/* the light of the projectors in the air between the eye and what it sees. It gets less with the square of the distance from the lens, so all of it along a line is a difference of two angles. 0: where the lens is, how strong. 1: which way, how far. 2: how wide, how low and how high one metre away */
+uniform vec4 uRay[24]; uniform vec3 uShine;
+void within(inout vec2 s, float a, float b){ if(b>1e-6) s.x = max(s.x,-a/b); else if(b<-1e-6) s.y = min(s.y,-a/b); else if(a<0.) s.y = -1.; }
+vec3 shafts(){
+  vec3 o = vec3(0.); for(int i=0;i<8;i++){
+    vec4 a = uRay[i*3], b = uRay[i*3+1], k = uRay[i*3+2]; if(a.w<=0.) break; vec3 e = uEye-a.xyz, d = vP-uEye; float l = length(d); d /= l;
+    e = vec3(b.y*e.x+b.x*e.z,e.y,b.x*e.x-b.y*e.z); d = vec3(b.y*d.x+b.x*d.z,d.y,b.x*d.x-b.y*d.z); vec2 s = vec2(0.,l); /* to the right, up, and towards the picture */
+    within(s,e.z-.03,d.z); within(s,b.z-e.z,-d.z); within(s,k.x*e.z-e.x,k.x*d.z-d.x); within(s,k.x*e.z+e.x,k.x*d.z+d.x); within(s,k.z*e.z-e.y,k.z*d.z-d.y); within(s,e.y-k.y*e.z,d.y-k.y*d.z); if(s.y<=s.x) continue;
+    float m = -dot(e,d), h = sqrt(max(dot(e,e)-m*m,.0016)), q = (atan((s.y-m)/h)-atan((s.x-m)/h))/h; vec3 c = e+d*mix(s.x,s.y,.5); vec2 w = c.xy/max(c.z,.05)/k.x;
+    float f = -dot(normalize(c),d), n = textureLod(uNoise,vec3(w*vec2(.31,.23)+vec2(.02,.011)*uTime,uTime*.07),0.).r+.6*textureLod(uNoise,vec3(w*vec2(1.1,.8)-vec2(.03,.02)*uTime,uTime*.11+.4),0.).g; o += uShine*(a.w*q*(.25+.95*n)*(.18+f*(.16+.035*f))); /* dust passes on most of it, and sends little back: it is brightest for whoever looks into the lamp */
+  } return o;
+}
+${all ? HELP : ''}void main(){
+  o1 = vec4(0.); if(uClipOn>.5 && vClip.x<0.) discard;
+  if(vM.w>.5 && hash(ivec2(gl_FragCoord.xy))>=uVeil) discard; // people come and go like haze
+  if(uSeenOn>.5 && texelFetch(uSeen,ivec2(floor((vP.xz+vN.xz*step(abs(vN.y),.5)*.1)/1.2)),0).r<.5) discard; // rooms behind the wall must not shine through under it
+  float ink = 1.; int id = int(vM.x+.5), fl = int(vM.z+.5); bool stat = (fl&4)!=0, tri = (fl&2)!=0, vlit = (fl&1)!=0;
+  float dist = length(vP-uEye); vec3 V = (uEye-vP)/dist;
+  vec3 tint = s2l(vC.rgb);
+  vec3 col;
+  vec3 irr;
+  if(vlit) irr = vL.rgb; else { irr = lit(texture(uLM,vLM),uLamp); if(uOldMix>0.){ vec4 o = texture(uOld,vLO); if(o.r>=0.) irr = mix(irr,lit(o,uLampOld),uOldMix); } }
+  vec3 N0 = normalize(vN);
+  vec3 fp = vec3(uFree.x*vP.x-uFree.y*vP.z+uFree.z, vP.y+uFreeY, uFree.y*vP.x+uFree.x*vP.z+uFree.w);
+  if(id>=200){
+    float I = vC.a*16.; if(vM.y>.5) I *= uFlick;
+    if(id==200) col = tint*I;
+    else if(id==201){ // diffuser with two tubes glowing behind prismatic acrylic
+      vec2 q = vUV; float v = q.y; float t = exp(-pow((v-.27)/.13,2.))+exp(-pow((v-.73)/.13,2.)); float e = smoothstep(0.,.05,min(min(q.x,1.-q.x)*1.6,min(q.y,1.-q.y)));
+      float pr = .94+.06*sin(q.x*560.)*sin(q.y*280.); float fade = smoothstep(14.,3.,dist); pr = mix(1.,pr,fade); col = tint*I*(.62+.52*t)*mix(.55,1.,e)*pr;
+    }
+    else if(id==202||id==203){ vec4 a = texture(uAtlas,vUV); if(a.a<.004) discard; ink = min(a.a*1.01,1.); vec3 al = s2l(min(a.rgb/a.a,vec3(1.)))*tint; col = al*(id==202?irr:vec3(I)); o1.a = step(.5,ink); } // blended with what is behind it, so that chalk is chalk and not a scatter of dots
+    else if(id==206){ vec2 q = gl_FragCoord.xy/uRes; col = texture(uMirror,q).rgb; col = col/max(1.-max(col.r,max(col.g,col.b)),.002); col *= mix(vec3(.86,.90,.87),vec3(1.),uClear); }
+    else if(id==208){ float g = vUV.y; col = mix(vec3(.75,.85,.92),vec3(.35,.55,.8),g)*I*tint; }
+    else if(id==207) col = vec3(0.);
+    else if(id==217){ ink = vC.a*(1.-smoothstep(.1,1.,length(vUV-.5)*2.)); if(ink<.004) discard; col = tint*irr; }
+    else if(id==219){ float w = fwidth(vUV.x)*float(textureSize(uWords,0).x)+fwidth(vUV.y)*float(textureSize(uWords,0).y); ink = min(texture(uWords,vUV,-.4).r*(.92+.42*clamp(w*.5-1.,0.,2.4)),.94); if(ink<.004) discard; col = tint*irr; o1.a = step(.5,ink); }${all ? RARE : ''}
     else { // water
       vec2 w = fp.xz; float t = uTime*.55; vec2 g = vec2(0.);
       for(int i=0;i<4;i++){ float f = 2.1*pow(1.83,float(i)), a = float(i)*2.1+.7; vec2 d = vec2(cos(a),sin(a)); vec4 nz = texture(uNoise,vec3(w*PER(f*.045)+d*t*.06*sqrt(f),t*.035+float(i)*.37)); g += (nz.xy-.5)*(1./sqrt(f)); }
@@ -350,7 +354,7 @@ void main(){
     float dp = uWater.x-vP.y; float under = step(0.,dp); col += col*ca*vClip.y*uSoak.w*mix(exp(-max(-dp,0.)*.8)*.16,.30,under);
     if(under>.5){ float path = dp/max(V.y,.18); vec3 ab = exp(-uSoak.rgb*path*.8); if(uEye.y>uWater.x) col = col*ab+uMurk*(1.-ab)*irr; }
   }
-  float paint = 0.; if((fl&8)!=0){ vec3 pic; paint = art(pic); if(paint>0.) col = mix(col,brush(pic,irr,fp,dist),paint); }
+  float paint = 0.;${all ? ` if((fl&8)!=0){ vec3 pic; paint = art(pic); if(paint>0.) col = mix(col,brush(pic,irr,fp,dist),paint); }` : ''}
   // glazed walls and pillars: how strongly, and which way they face. The mirror image itself is looked up in the finished picture (FS_SHINE), so it can show nothing that is not in view
   if(B.x<.27 && abs(N0.y)<.5 && !skirt && paint<.5){ float g = smoothstep(.55,.12,rough)*smoothstep(.984,.998,dot(N,N0))*(.035+.80*pow(1.-max(dot(V,N),0.),4.)); /* the slanted edges of tiles often find something bright on the screen where the tile itself finds nothing, and look like cracks with light behind them */ vec3 a = N.xzy/(abs(N.x)+abs(N.y)+abs(N.z)); /* folded so that the seam lies where nothing faces: straight down. On a wall it would be a scatter of bright lines */ vec2 e = a.z>=0.?a.xy:(1.-abs(a.yx))*vec2(a.x>=0.?1.:-1.,a.y>=0.?1.:-1.); o1 = vec4(e*.5+.5,g*exp(-dist*uFog.a),1.); }
   float f = 1.-exp(-dist*uFog.a)*(1.-smoothstep(uFar.x,uFar.y,dist)); col = mix(col,uFog.rgb,f)+shafts(); // nothing beyond Sheet.far is ever compared, so nothing beyond it may be seen
@@ -360,6 +364,7 @@ void main(){
   }
   o0 = vec4(enc(col*uGain),uWater.w>.5 && uClipOn<.5 && vP.y>uWater.x+.002 ? .5 : 1.);
 }`;
+export const FS_MAIN = surfaces(false), FS_RARE = surfaces(true);
 
 /** what is painted: what is there (uPic, uFar) wherever something else is in the way here (uNear). In the last channel how far away that is, or 0 where there is nothing to paint over */
 export const FS_ART = `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uPic, uFar, uNear; uniform vec4 uProj;

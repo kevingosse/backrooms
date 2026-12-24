@@ -259,6 +259,9 @@ export const noseOf = (floor: number): number => NOSE.get(floor) ?? M.edgeBlack;
 
 /** a ceiling that is meant to be the sky, and one that is switched on */
 /** floors of what is only there to be looked at, or not always to be got at: nobody has to be able to go there */
+/** what the shader for nearly everything knows by itself. All the rest is left to one that knows everything, takes ten times as long to get ready, and is drawn with last: see Renderer.scene */
+const PLAIN = new Set([X_EMIT, X_PANEL, X_ATLAS, X_ATLASE, X_WATER, X_MIRROR, X_VOID, X_SKY, X_SHADE, X_WORD]);
+export const isRare = (m: number): boolean => m >= X_EMIT && !PLAIN.has(m);
 export const apart = (m: number): boolean => m === M.attic || m === M.nothing;
 /** a carpet that glows in black light is not a sky, wherever it has been put */
 export const isSky = (m: number): boolean => MATS[m].glow > 0 && MATS[m].layer === L.cloud, isDay = (m: number): boolean => isSky(m) && MATS[m].glow > 0.2;
