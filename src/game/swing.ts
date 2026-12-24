@@ -34,7 +34,7 @@ export class Swing {
   /** could they see that one? */
   may(o: Leaf): boolean { const G = this.G; if (!o.cells.some((c) => G.vis.has(c))) return false; const dx = o.x + (o.ux * o.w) / 2 - G.P.x, dz = o.z + (o.uz * o.w) / 2 - G.P.z, d = Math.hypot(dx, dz); return d < 1.3 || Math.abs(wrapPi(Math.atan2(dx, -dz) - G.P.yaw)) < Math.atan(G.tanV * G.aspect) + 0.14 + 0.6 / d; }
   inTheWay(): boolean { return this.list(this.G.cur.g).some((o) => !this.quiet(o) && this.may(o)); }
-  moved(_T: Iso, a: Place, b: Place): void { if (a === b) return; this.scene = null; for (const o of this.list(a.g)) { o.b = o.v = 0; o.held = null; o.kept = false; o.side.clear(); } }
+  moved(_T: Iso, a: Place, b: Place): void { if (a === b && a.s!.tile) return; this.scene = null; for (const o of this.list(a.g)) { o.b = o.v = 0; o.held = null; o.kept = false; o.side.clear(); } }
   moves(g: GpuSheet): Moves | undefined { if (this.G.cur.g !== g) return undefined; const m: Moves = new Map(); for (const o of this.list(g)) if (o.b !== 0) m.set(o.i, { pin: [o.x, o.y, o.z], axis: [0, 1, 0], hop: [0, 0, 0], a: [o.b] }); return m.size ? m : undefined; }
 
   /** which way it has to turn so that it opens away from there */
