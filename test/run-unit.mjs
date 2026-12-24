@@ -3,6 +3,7 @@
 //   node test/run-unit.mjs [name]      everything, or the tests whose name contains it
 //   V=1 ...                            print what they say, not only the verdict
 //   PART=0/4 .. PART=3/4 ...           one part only
+//   SHARD=0/4 .. SHARD=3/4 ...         a fair share of everything, for four machines that do it together
 import { build } from 'esbuild';
 import { readdirSync, readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -19,6 +20,8 @@ for (const f of readdirSync('test').filter((f) => f.endsWith('.test.ts') && (!on
   const parts = !readFileSync('test/' + f, 'utf8').includes('env.PART') ? [''] : one ? [one] : Array.from({ length: +(process.env.PARTS ?? 4) }, (_, i) => `${i}/${process.env.PARTS ?? 4}`);
   for (const part of parts) jobs.push({ name: f.replace('.test.ts', '') + (part && ' ' + part), out, part });
 }
+const [share, of] = (process.env.SHARD ?? '0/1').split('/').map(Number); if (!(of > 0 && share >= 0 && share < of)) { console.log(`SHARD=${process.env.SHARD}: shares count from 0, so the last of four is 3/4`); process.exit(2); }
+if (of > 1) jobs.splice(0, jobs.length, ...jobs.filter((_, i) => i % of === share));
 if (!jobs.length) { console.log(`no test called ${only}`); process.exit(2); }
 
 gentle(); let bad = 0; const queue = [...jobs];
