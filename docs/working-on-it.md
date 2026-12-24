@@ -44,7 +44,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 |---|---|
 | `node test/all.mjs` | every check that needs a browser, one after the other |
 | `LONG=420 node test/soak.mjs 1 900 .5` | about an hour of play in 7 minutes; also watches memory and dead ends |
-| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `EYES=1` a wanderer who cannot go past a door with an eye in it, `PAGE=x.html` tests another build |
+| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `EYES=1` a wanderer who cannot go past a door with an eye in it, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
 | `node test/route.mjs 1,2 60 .5` | what a wanderer finds and when: new areas and rooms, the longest wait, how often it was put back or led on. With `LOST=1` it never looks for a way out |
 | `node test/endless.mjs 2,10 out.jpg` | walks across the seams of the endless halls and compares every one |
 | `node test/climb.mjs 1 8 out.jpg` | the same for corridors that climb |
@@ -91,6 +91,7 @@ Those that end in `.ts` ask the generator and need no browser: `node tools/run.m
 | `rooms.mjs out.jpg 0:3`, `tour.mjs out.jpg 0,3,7`, `wide.mjs out 0:7` | every room of a place, random views of an area, large views without writing |
 | `rows.mjs out 1 60` | moves, before and after, as large pictures |
 | `speed.mjs 0:7`, `loud.mjs tv` | how long a picture takes, how loud a sound is |
+| `hear.mjs 12 "S.muzak(o,t,0,.5)"` | the same for a sound that is not in the game yet; `--wav out.wav` to listen to it |
 | `online.mjs https://… out.jpg` | the game at its real address, as a visitor gets it |
 
 Things to add to the address: `#123` starts with seed 123, `#found=…` brings a list of finds along, `?new` starts from the beginning even if you have been here before, and `?manual` does nothing at all until a test tells it to.

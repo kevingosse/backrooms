@@ -2,7 +2,7 @@
  * What they were told about our things, once more. These have been written down by hand, and somebody has gone and made them. Every word
  * is right. The things are in props_told.ts, where they stand in decor_told.ts.
  */
-export interface Told { id: string; /** the thing that came of it */ type: string; t: string; b: string[]; /** what it is called on the list: what somebody said about it */ name: string }
+export interface Told { id: string; /** the thing that came of it */ type: string; t: string; b: string[]; /** what it is called on the list: what somebody said about it */ name: string; /** only once a year */ season?: boolean }
 export const TOLD: readonly Told[] = [
   { id: 'faced', type: 'facedclock', t: 'CLOCK, 2ND ATTEMPT', b: ['IT HAS A FACE', 'AND TWO HANDS.', 'ONE OF THEM', 'IS LONGER.'], name: 'it has a face and two hands' },
   { id: 'bike', type: 'bicycle', t: 'BICYCLE', b: ['TWO WHEELS, A CHAIN,', 'A SADDLE AND A BELL.', 'IT FALLS OVER', 'WHEN IT STOPS.'], name: 'two wheels, a chain, a saddle' },
@@ -34,6 +34,10 @@ export const TOLD: readonly Told[] = [
   { id: 'flowers', type: 'flowerbed', t: 'FLOWER BED', b: ['THE FLOWERS SLEEP', 'IN IT, ALL IN A ROW,', 'UNTIL IT IS SPRING.'], name: 'the flowers sleep in it' },
   { id: 'cat', type: 'ninecat', t: 'CAT', b: ['IT IS SOFT AND', 'HAS WHISKERS.', 'HOWEVER IT FALLS,', 'IT LANDS ON ITS FEET.'], name: 'however it falls, it lands on its feet' },
   { id: 'grand', type: 'grandfather', t: 'GRANDFATHER CLOCK', b: ['IT IS AS TALL AS HE IS.', 'HE STANDS IN THE HALL', 'AND COUNTS, UNTIL', 'HE STOPS.'], name: 'he stands in the hall and counts' },
+  // and what they were told about the end of December, see props_season.ts
+  { id: 'claus', type: 'fireplace', t: 'CHIMNEY', b: ['ONCE A YEAR', 'AN OLD MAN', 'COMES DOWN IT.', 'NOBODY IS WORRIED.'], name: 'an old man comes down it', season: true },
+  { id: 'socks', type: 'sockline', t: 'SOCKS', b: ['THEY HANG THEM UP', 'IN THE EVENING.', 'IN THE MORNING', 'THERE IS SOMETHING', 'IN THEM.'], name: 'in the morning there is something in them', season: true },
+  { id: 'gift', type: 'gift', t: 'PRESENT', b: ['IT IS FROM SOMEBODY.', 'THEY ARE NOT ALLOWED', 'TO SAY WHAT IT IS.', 'IT IS JUST WHAT', 'THEY WANTED.'], name: 'to you', season: true },
 ];
 export const toldOf = (id: string): Told => TOLD.find((q) => q.id === id)!;
 /** six of them went to see one, in the dark. They all said what it was */

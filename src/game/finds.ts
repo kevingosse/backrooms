@@ -23,7 +23,7 @@ import { PULLS } from './pulls.ts';
 import type { Game, SwapRecord } from './game.ts';
 
 /** a line on the list. of: how many versions of it there are */
-export interface Find { id: string; name: string; of?: number }
+export interface Find { id: string; name: string; of?: number; /** there is no line for it for most of the year */ season?: boolean }
 export interface Group { id: string; name: string; /** the area it stands for, -1 for none */ area: number; /** close together, there are many of them */ small?: boolean; finds: Find[] }
 export interface Line { name: string | null; got: number; of: number }
 export interface Section { name: string | null; small: boolean; done: number; lines: Line[] }
@@ -62,7 +62,7 @@ type Rule = { id: string; name: string; group: string; type: string; near: numbe
 const num = (p: PropInst, k: string, d = 0): number => (typeof p.p[k] === 'number' ? (p.p[k] as number) : d), area = (b: number) => (_p: PropInst, _s: Sheet, biome: number): boolean => biome === b;
 /** things that count wherever they stand */
 /** how close they have to be to see what is wrong with it (m) */
-const REACH: Record<string, number> = { faced: 5.5, bike: 5, piano: 3.4, chess: 2.8, die: 4.2, laid: 4, signal: 9, days: 3.4, fire: 8, eyes: 4.2, ears: 3.6, xmas: 8, snow: 7, policeman: 5, zebra: 6.5, manhole: 4.5, fork: 8, palm: 5, coat: 5, books: 2.8, computer: 3, people: 3.6, winter: 4.4, fan: 4.5, rain: 5.5, taps: 3.2, flowers: 4.2, cat: 3.4, grand: 5.5 };
+const REACH: Record<string, number> = { faced: 5.5, bike: 5, piano: 3.4, chess: 2.8, die: 4.2, laid: 4, signal: 9, days: 3.4, fire: 8, eyes: 4.2, ears: 3.6, xmas: 8, snow: 7, policeman: 5, zebra: 6.5, manhole: 4.5, fork: 8, palm: 5, coat: 5, books: 2.8, computer: 3, people: 3.6, winter: 4.4, fan: 4.5, rain: 5.5, taps: 3.2, flowers: 4.2, cat: 3.4, grand: 5.5, claus: 5, socks: 4, gift: 3 };
 const THINGS: Rule[] = [
   { id: 'in-water', name: 'something that should not be in the water', group: 'a' + POOLS, type: '*', near: 11, sec: 0.8, when: (p, s, b) => b === POOLS && ['chair', 'guardchair', 'floorlamp', 'door', 'bed', 'crt', 'wardrobe', 'lamppost', 'parasol', 'stopsign', 'plant'].includes(p.type) && s.wet[at(s, p.x, p.z)] > 0 },
   { id: 'lift', name: 'a lift that has not quite closed', group: 'a' + HOTEL, type: 'elevator', near: 6, when: (p) => num(p, 'gap') > 0 },
@@ -114,7 +114,7 @@ const THINGS: Rule[] = [
   { id: 'clock', name: '', group: '', type: 'clock', near: 7, sec: 1.5, when: (p) => isRight(p.p) }, { id: 'clock', name: '', group: '', type: 'stationclock', near: 12, sec: 1.5, when: (p) => isRight(p.p) || isRight(p.p, p.p.b, p.p.b2) },
   { id: 'otherside', name: '', group: '', type: 'word', near: 4.2, sec: 0.9, when: (p) => num(p, 'mir') > 0, yet: (_p, G) => G.flip },
   // what came of the descriptions, by what was said
-  ...TOLD.map((q): Rule => ({ id: 'made-' + q.id, name: q.name, group: 'made', type: q.type, near: REACH[q.id] ?? 5, sec: 0.8 })), { id: 'thawed', name: 'he has gone by himself', group: 'made', type: 'snowman', near: 6, sec: 0.8, when: (p) => p.p.v === 2, yet: (_p, G) => !!G.cur.s!.tags.thaw }, { id: 'awake', name: 'it was asleep', group: 'made', type: 'facedclock', near: 4.5, sec: 0.8, when: (p) => !!p.p.o },
+  ...TOLD.map((q): Rule => ({ id: 'made-' + q.id, name: q.name, group: q.season ? 'season' : 'made', type: q.type, near: REACH[q.id] ?? 5, sec: 0.8, ...(q.id === 'claus' ? { when: (p: PropInst): boolean => p.p.legs === 1 } : {}) })), { id: 'unpacked', name: 'from here', group: 'season', type: 'gift', near: 2.6, sec: 0.8, when: (p) => !!p.p.v }, { id: 'gotdown', name: 'he is in the house', group: 'season', type: 'fireplace', near: 5, sec: 0.8, when: (p) => p.p.legs === 2 }, { id: 'thawed', name: 'he has gone by himself', group: 'made', type: 'snowman', near: 6, sec: 0.8, when: (p) => p.p.v === 2, yet: (_p, G) => !!G.cur.s!.tags.thaw }, { id: 'awake', name: 'it was asleep', group: 'made', type: 'facedclock', near: 4.5, sec: 0.8, when: (p) => !!p.p.o },
   { id: 'worn', name: 'now somebody else does', group: 'made', type: 'coatstand', near: 5, sec: 0.8, when: (p) => !!p.p.v }, { id: 'nobody', name: 'there was nobody in it', group: 'made', type: 'coatstand', near: 3.4, sec: 0.7, when: (p) => !!p.p.back }, { id: 'climbed', name: 'the man has come out', group: 'made', type: 'manhole', near: 4.5, sec: 0.8, when: (p) => !!p.p.v && !!p.p.lid },
   { id: 'stray', name: 'one of them, by itself', group: 'made', type: 'bodychair', near: 7, sec: 0.9, when: (_p, s) => s.tags.attractor !== 'parts' }, ...['bodytable', 'footlamp'].map((type): Rule => ({ id: 'stray', name: '', group: '', type, near: 7, sec: 0.9, when: (_p, s) => s.tags.attractor !== 'parts' })),
   ...NOTES.map((n, i): Rule => ({ id: 'note' + i, name: n.t, group: 'told', type: 'note', near: 2.5, sec: 0.7, when: (p) => num(p, 'i', -1) === i })),
@@ -136,6 +136,7 @@ export const GROUPS: Group[] = [
   { id: 'between', name: 'In between', area: -1, finds: BETWEEN.map(([id, name]) => ({ id, name })) },
   { id: 'wrong', name: 'Not quite right', area: -1, finds: MISTAKES.map(([k, name]) => ({ id: 'odd-' + k, name })) },
   { id: 'made', name: 'As it was described', area: -1, finds: THINGS.filter((t) => t.group === 'made').map(({ id, name }) => ({ id, name })) },
+  { id: 'season', name: 'Once a year', area: -1, finds: THINGS.filter((t) => t.group === 'season').map(({ id, name }) => ({ id, name, season: true })) },
   { id: 'told', name: 'What they were told', area: -1, small: true, finds: THINGS.filter((t) => t.group === 'told').map(({ id, name }) => ({ id, name })) },
 ];
 const ALL = new Map(GROUPS.flatMap((g) => g.finds.map((f) => [f.id, { f, g }] as const)));
@@ -149,6 +150,8 @@ export class Finds {
   /** what has been found: one bit for every version of it that has been seen */
   got = new Map<string, number>(); private spots = new WeakMap<Sheet, Spot[]>(); private looked = new Map<string, number>(); private wait = 0;
   private roomId = -1; private stay = 0; private back = ''; private led = -1; private G!: Game; private D!: Director;
+  /** it is the end of December */ season = false;
+  private on(f: Find): boolean { return !f.season || this.season || this.has(f.id); }
   /** something new on the list */
   onFind: (f: Find, first: boolean, g: Group) => void = () => {};
 
@@ -168,12 +171,12 @@ export class Finds {
 
   has(id: string): boolean { return this.got.has(id); }
   /** what is still missing of the lines that begin like this: the rest of their names */
-  missing(start: string): string[] { return [...ALL.keys()].filter((id) => id.startsWith(start) && !this.has(id)).map((id) => id.slice(start.length)); }
+  missing(start: string): string[] { return [...ALL].filter(([id, { f }]) => id.startsWith(start) && !this.has(id) && this.on(f)).map(([id]) => id.slice(start.length)); }
   get count(): number { let n = 0; for (const id of this.got.keys()) if (ALL.has(id)) n++; return n; }
-  get total(): number { return ALL.size; }
+  get total(): number { let n = 0; for (const { f } of ALL.values()) if (this.on(f)) n++; return n; }
   /** how it is written down: what is not known yet has no name */
   sheet(): Section[] {
-    return GROUPS.map((g) => { const lines = g.finds.map((f): Line => ({ name: this.has(f.id) ? f.name : null, got: bits(this.got.get(f.id) ?? 0), of: f.of ?? 1 })), done = lines.filter((l) => l.name).length; return { name: done || this.has(g.id) ? g.name : null, small: !!g.small, done, lines }; });
+    return GROUPS.filter((g) => g.finds.some((f) => this.on(f))).map((g) => { const lines = g.finds.filter((f) => this.on(f)).map((f): Line => ({ name: this.has(f.id) ? f.name : null, got: bits(this.got.get(f.id) ?? 0), of: f.of ?? 1 })), done = lines.filter((l) => l.name).length; return { name: done || this.has(g.id) ? g.name : null, small: !!g.small, done, lines }; });
   }
   private note(id: string, bit = 0): void {
     const e = ALL.get(id), old = this.got.get(id) ?? 0, nu = old | (1 << Math.max(0, Math.min(30, bit))); if (nu === old) return; this.got.set(id, nu); this.save(); if (e) this.onFind(e.f, !old, e.g);

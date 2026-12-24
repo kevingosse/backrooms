@@ -9,8 +9,9 @@ import type { MB } from '../build/mb.ts';
 import { cap, ell, rbox, smin } from './props_odd.ts';
 import { CHALK, GRAPHITE, RED, scrawl } from './props_drawn.ts';
 import { round } from './props_others.ts';
-import { defProp, num } from './registry.ts';
+import { PROPS, defProp, num } from './registry.ts';
 import { TOLD } from './told.ts';
+import { legs } from './props_season.ts';
 
 const LEFT: V3 = [-1, 0, 0], HIGH: V3 = [0, 1, 0], SKIN = 0xc79f78, sq = (v: number): number => v * v, clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v)), step = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const hump = (x: number, y: number, cx: number, cy: number, sx: number, sy: number): number => Math.exp(-(sq((x - cx) / sx) + sq((y - cy) / sy)));
@@ -71,7 +72,7 @@ defProp('calendar', (b, p, r) => {
   b.pop();
 });
 /** FIREPLACE. There is a fire, and a picture above it */
-defProp('fireplace', (b, p) => {
+defProp('fireplace', (b, p, r) => {
   const c = num(p, 'c', 0xd8d2c4), brick = M.brickWall; b.tess = 0.35; b.mat(brick).tri(); b.box(0, 0.045, -0.3, 1.5, 0.09, 0.6, { b: 0.006 }); // the hearth, and what it stands in
   for (const s of [-1, 1]) b.box(s * 0.55, 0.6, -0.1, 0.24, 1.02, 0.2, { b: 0.005 }); b.box(0, 0.99, -0.1, 0.86, 0.24, 0.2, { b: 0.005 }); b.mat(M.pPlastic, 0x14110f).quad([0.44, 0.09, -0.006], [-0.44, 0.09, -0.006], [-0.44, 0.88, -0.006], [0.44, 0.88, -0.006]); for (const s of [-1, 1]) b.quad(...((s > 0 ? [[0.43, 0.09, -0.2], [0.43, 0.09, 0], [0.43, 0.88, 0], [0.43, 0.88, -0.2]] : [[-0.43, 0.09, 0], [-0.43, 0.09, -0.2], [-0.43, 0.88, -0.2], [-0.43, 0.88, 0]]) as [V3, V3, V3, V3]));
   b.mat(M.pPaint, c).box(0, 1.14, -0.16, 1.62, 0.05, 0.34, { b: 0.01 }).box(0, 1.085, -0.13, 1.5, 0.06, 0.27, { b: 0.012 }); for (const s of [-1, 1]) b.box(s * 0.7, 0.58, -0.12, 0.1, 0.98, 0.25, { b: 0.01 });
@@ -80,6 +81,9 @@ defProp('fireplace', (b, p) => {
   b.emit(X_FLAME, 0xffffff, 6.5).quad([w / 2, Y - h / 2, -0.014], [-w / 2, Y - h / 2, -0.014], [-w / 2, Y + h / 2, -0.014], [w / 2, Y + h / 2, -0.014], [0, 0, w / h, 1]); b.lightRect([0, Y - 0.08, -0.06], [-w * 0.36, 0, 0], [0, h * 0.32, 0], [15, 5.6, 1.5], 1, 9);
   for (const [x, t] of [[-0.55, 0.16], [0.5, 0.11], [0.62, 0.2]] as const) { b.mat(M.pPlastic, 0xe9e2cf).cyl([x, 1.165, -0.19], [x, 1.165 + t, -0.19], 0.017, 0.016, 14); b.mat(M.pPlastic, 0x201a14).cyl([x, 1.165 + t, -0.19], [x + 0.002, 1.18 + t, -0.19], 0.0014, 0.001, 5); }
   b.occBox(0, 0.6, -0.13, 1.5, 1.2, 0.26).occBox(0, 0.045, -0.3, 1.5, 0.09, 0.6);
+  if (num(p, 'legs', 0) === 1) legs(b, 0.335, 0.9, -0.125); // once a year somebody comes down it. And then he is in the room
+  if (num(p, 'legs', 0)) for (const [x, y, z, a, s] of [[-0.2, 0.0935, -0.36, 0, 0.6], [0.16, 0.0935, -0.31, 40, 0.5], [0.02, 0.0938, -0.42, 80, 0.44], [0.3, 0.0941, -0.45, 10, 0.3], [-0.04, 0.0944, -0.27, 4, 0.7]] as const) { b.push(x, y, z, a); b.emit(X_SHADE, 0x070605, 14).quad([-s / 2, 0, s / 3], [s / 2, 0, s / 3], [s / 2, 0, -s / 3], [-s / 2, 0, -s / 3], [0, 0, 1, 1]); b.pop(); }
+  if (num(p, 'legs', 0) === 2) { b.push(0, 0, -0.36, 180); PROPS.tracks(b, { n: 5, k: 1, c: 0x0b0a09, d: 13, e: 0.45 }, r); b.pop(); }
 });
 /** PIANO. 52 white keys and 36 black ones */
 defProp('piano', (b, p, r) => {

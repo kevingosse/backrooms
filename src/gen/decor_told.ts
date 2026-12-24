@@ -39,16 +39,16 @@ const SKIN = [0xc79f78, 0xd8b592, 0x8a5e40, 0xb98a63] as const, PAINT = [0x7d232
 const tall = (D: Deco, c: number): number => D.cy(c) - D.fy(c);
 /** nobody finds anything in the dark. How far from a lamp there still is light on the floor (m), if it hangs where lamps usually hang. A spotlight lights a picture and nothing else */
 const SHINE: Record<string, number> = { downlight: 2.3, dome: 3.5, floorlamp: 2.6, lamp: 1.9, pendant: 2.6, lamppost: 6, moonlamp: 6, spotlight: 0 };
-const bright = (D: Deco, R: Room): ((c: number) => boolean) => {
+export const bright = (D: Deco, R: Room): ((c: number) => boolean) => {
   const g = D.g, s = g.s; if (R.cells.some((c) => isSky(s.cMat[c]))) return () => true; const l = s.props.filter((p) => p.p.on === 1 && !p.p.qu && SHINE[p.type] !== 0 && s.room[Math.floor(p.z / CELL) * g.W + Math.floor(p.x / CELL)] === R.id);
   return (c) => { const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL; return l.some((p) => Math.hypot(p.x - x, p.z - z) < (SHINE[p.type] ?? 3) + Math.max(0, p.y - D.fy(c) - 2.6) * 0.5 + (typeof p.p.l === 'number' ? Math.min(1, p.p.l * 0.3) : 0)); };
 };
 /** a piece of wall n cells long that one can stand in front of, where nothing is */
-const wall = (D: Deco, R: Room, n: number, deep: boolean, high = 2.2): Run | null => {
+export const wall = (D: Deco, R: Room, n: number, deep: boolean, high = 2.2): Run | null => {
   const s = D.g.s, ok = bright(D, R); for (let i = 0; i < 3; i++) { const q = D.run(R, n, deep, (c) => tall(D, c) > high && ok(c) && !D.doorway(c) && s.floorH[c] === R.floor && !s.tilt[c] && D.taken[c] < 2 && !s.wet[c]); if (!q) return null; if (q.cells.every((c) => D.taken[c] < 2 && !D.doorway(c) && tall(D, c) > high && !s.wet[c] && !s.tilt[c])) return q; } return null;
 };
 /** a free spot on the floor with nothing hanging down to where the top of it will be */
-const floor = (D: Deco, R: Room, rad: number, top: number): number => {
+export const floor = (D: Deco, R: Room, rad: number, top: number): number => {
   const g = D.g, s = g.s, ok = bright(D, R); return D.spot(R, rad, (c) => { if (tall(D, c) < top + 0.05 || !ok(c) || s.wet[c] || s.tilt[c] || R.clear?.has(c)) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); return !s.props.some((p) => { const d = Math.hypot(p.x - x, p.z - z), low = p.y - f - (typeof p.p.drop === 'number' ? p.p.drop : 0) - 0.25; return d < 1.1 && p.y - f > 1.2 && low < top; }); });
 };
 /** what one drives on */
@@ -84,7 +84,7 @@ export function fans(D: Deco, plain: Room[], spec: SheetSpec): void {
 const quarter = (r: RNG, off = 0): number => (r.int(4) * 90 + (off ? r.irange(-off, off) : 0) + 360) % 360;
 
 type Make = (D: Deco, R: Room, r: RNG, spec: SheetSpec) => PropInst | null;
-const MAKE: Record<string, Make> = {
+export const MAKE: Record<string, Make> = {
   faced: (D, R, r) => { const q = wall(D, R, 1, false, 2.15); if (!q) return null; const a = r.int(12) * 30 + r.irange(0, 29); D.use(q); return D.on(q, 'facedclock', { d: 0.58, a, a2: Math.round((r.int(12) * 30 + a / 12) % 360), c: r.pick(SKIN), g: r.chance(0.7) ? 0x1b1918 : 0xe6e2d8 }, 1.72, r.range(-0.1, 0.1)); },
   eyes: (D, R, r) => {
     const n = r.chance(0.3) ? 3 : 1, q = wall(D, R, n, false, 2.2) ?? wall(D, R, 1, false, 2.2); if (!q) return null; D.use(q); const bg = r.pick([0x4a3a26, 0x3a2d24, 0x2f3a33, 0x4a2a26]), c = r.pick([0xa8843e, 0x3a2a1c, 0x8c8f92]); let p: PropInst | null = null;
@@ -155,7 +155,7 @@ function stray(D: Deco, R: Room, r: RNG): PropInst | null {
 }
 
 /** what they were told, on the wall next to it. If there is none near enough, it lies in front of it */
-function slip(D: Deco, R: Room, r: RNG, id: string, p: PropInst): void {
+export function slip(D: Deco, R: Room, r: RNG, id: string, p: PropInst): void {
   const g = D.g, s = g.s, i = TOLD.findIndex((q) => q.id === id); let best = -1, near = 3.3; for (const c of R.cells) if (!s.frozen[c] && D.taken[c] < 2 && !D.doorway(c) && !s.wet[c] && !s.tilt[c] && Math.abs(s.floorH[c] - R.floor) < 35 && tall(D, c) > 2) for (let d = 0; d < 4; d++) { if (D.wall[c * 4 + d] || !D.isWall(c, d)) continue; const l = Math.hypot((g.X(c) + 0.5 + DX[d] * 0.43) * CELL - p.x, (g.Z(c) + 0.5 + DZ[d] * 0.43) * CELL - p.z); if (l < near) { near = l; best = c * 4 + d; } }
   if (best >= 0) { const q = D.at([best >> 2], best & 3); D.on(q, 'slip', { i, tilt: r.irange(-5, 5) }, r.range(1.46, 1.56), r.range(-0.12, 0.12)); D.use(q); return; }
   const a = (p.yaw * Math.PI) / 180, f = id === 'zebra' ? 0.8 * +(p.p.k ?? 3) + 0.25 : AHEAD[id] ?? 0.95, x = p.x + Math.sin(a) * f, z = p.z - Math.cos(a) * f, c = Math.floor(z / CELL) * g.W + Math.floor(x / CELL); if (!R.cells.includes(c) || s.frozen[c] || s.wet[c] || s.tilt[c] || Math.abs(s.floorH[c] / 100 - p.y) > 0.01) return;

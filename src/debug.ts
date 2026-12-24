@@ -51,7 +51,7 @@ export function debugApi(G: Game): Record<string, unknown> {
     const n = items.length, W = 14, H = n * BAY + 4, s = newSheet(W, H, 1);
     for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const c = z * W + x; s.open[c] = 1; s.room[c] = 1; s.wMat[c] = M.paintWhite; s.fMat[c] = M.carpetTileG; s.cMat[c] = M.ceilW; s.ceilH[c] = 540; }
     for (let i = 0; i < n; i++) { for (let x = 1; x < W - 1; x++) s.eN[(i * BAY + 1) * W + x] = 1; for (const x of [3.5, 7, 10.5]) addProp(s, 'square', x * CELL, 5.4, (i * BAY + 5) * CELL, 0, { l: 1.2, i: 16 }); }
-    items.forEach((it, i) => { const wall = wallKind.has(it.t); addProp(s, it.t, 7 * CELL, it.t === 'exitsign' && it.p.hang ? 2.4 : mid[it.t] ?? 0, wall ? (i * BAY + 1) * CELL + 0.08 : (i * BAY + 3.4) * CELL, wall ? 180 : 180, it.p); });
+    items.forEach((it, i) => { const wall = wallKind.has(it.t) || !!it.p.atwall; /* atwall=1, aty=1.5: for things that are not in these lists */ addProp(s, it.t, 7 * CELL, it.t === 'exitsign' && it.p.hang ? 2.4 : typeof it.p.aty === 'number' ? it.p.aty : mid[it.t] ?? 0, wall ? (i * BAY + 1) * CELL + 0.08 : (i * BAY + 3.4) * CELL, wall ? 180 : 180, it.p); });
     return G.W.adopt({ seed: 1, biome: 1, exits: 0, weird: 0 }, G.R.upload(finishSheet(s, 0)));
   };
   const galleryLook = (p: Place, i: number, it: { t: string }): void => {

@@ -10,6 +10,7 @@ import { museum, snapshot, unfinished } from './decor_museum.ts';
 import { backstage, dress, studio } from './decor_studio.ts';
 import { beyond, fronts } from './decor_beyond.ts';
 import { described, fans } from './decor_told.ts';
+import { seasonal } from './decor_season.ts';
 import { Gen, Room } from './gen.ts';
 import { Hall, Item, PIT, bag, items, level, wallAt } from './halls.ts';
 import type { SheetSpec } from './make.ts';
@@ -111,7 +112,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;
   // the larger mistakes
   const big = plain.filter((R) => R.cells.length > 11); let k = Math.round(spec.weird * 5 + r.next() * 1.5); for (let i = 0; i < 40 && k > 0 && big.length; i++) { const R = big[(i * 7) % big.length], n = s.props.length; D.hole = -1; if (!mistake(D, R)) continue; k--; const l = s.props.slice(n); if (D.hole >= 0) s.odd.push({ id: D.did, x: (g.X(D.hole) + 0.5) * CELL, z: (g.Z(D.hole) + 0.5) * CELL }); else if (l.length) s.odd.push({ id: D.did, x: l.reduce((a, p) => a + p.x, 0) / l.length, z: l.reduce((a, p) => a + p.z, 0) / l.length }); }
-  aim(g); if (!g.torus && !spec.raw) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); }
+  aim(g); if (!g.torus && !spec.raw) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); }
 }
 /** What there is of the other side. A mirror that goes down to the floor, where there is no other one: only on dull floors, for what a floor shows is not to be seen in it. And what somebody has written for those who come out of it */
 function otherwise(D: Deco, rooms: Room[], sure: boolean): void {
