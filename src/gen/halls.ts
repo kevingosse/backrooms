@@ -9,7 +9,7 @@ import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoMul, isoPX, isoPZ } from '../core
 import { RNG, hashInts } from '../core/rng.ts';
 import { BILLS, EXITS, PICTURES } from '../world/atlas.ts';
 import { M, isDay } from '../world/mats.ts';
-import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, addProp, getEdge, isOpen, ledge, onFoot, setEdge, slope } from '../world/sheet.ts';
+import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, addProp, deeper, getEdge, isOpen, ledge, onFoot, setEdge, slope } from '../world/sheet.ts';
 import { below } from '../world/sun.ts';
 import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
 import { EARLIER, EXHIBITS, LATEST, VISITOR } from './museum.ts';
@@ -635,7 +635,7 @@ function sink(g: Gen, R: Room, h: Hall): boolean {
   let best: [number, number, number, number] | null = null, bs = 0; const most = Math.min(R.cells.length * 0.5, 240);
   for (const x0 of xs) for (const z0 of zs) for (const x1 of xs) for (const z1 of zs) { const w = x1 - x0, l = z1 - z0; if (Math.min(w, l) < 6 || Math.max(w, l) < n + 4 || w * l > most || bad(x0 - ring, z0 - ring, x1 + ring, z1 + ring)) continue; const sc = w * l * (0.75 + r.next() * 0.5); if (sc > bs) { bs = sc; best = [x0, z0, x1, z1]; } }
   if (!best) return false; const [x0, z0, x1, z1] = best, w = x1 - x0, l = z1 - z0, inside = (c: number): boolean => g.X(c) >= x0 && g.X(c) < x1 && g.Z(c) >= z0 && g.Z(c) < z1;
-  const C = g.room('hall', R.biome, { dye: R.dye, wm: R.wm, fm: R.fm, cm: R.cm, floor: R.floor - deep, ceil: R.ceil + (h.low ? 0 : deep), style: 'hall', hall: { ...h, sunk: 0 }, light: R.light }), Q = g.room('stairs', R.biome, { wm: R.wm, fm: R.fm, cm: R.cm, floor: R.floor, ceil: R.ceil, light: h.low ? null : R.light, quiet: true, sealed: true });
+  const C = g.room('hall', R.biome, { dye: deeper(R.dye, deep), wm: R.wm, fm: R.fm, cm: R.cm, floor: R.floor - deep, ceil: R.ceil + (h.low ? 0 : deep), style: 'hall', hall: { ...h, sunk: 0 }, light: R.light }), Q = g.room('stairs', R.biome, { wm: R.wm, fm: R.fm, cm: R.cm, floor: R.floor, ceil: R.ceil, light: h.low ? null : R.light, quiet: true, sealed: true });
   C.clear = new Set(); R.clear = new Set(R.clear); for (const c of R.cells) if (inside(c)) { s.room[c] = C.id; C.cells.push(c); s.floorH[c] = C.floor; if (h.low) s.ceilH[c] = C.floor + C.ceil; } R.cells = R.cells.filter((c) => s.room[c] === R.id); g.join(R.id, Q.id); g.join(Q.id, C.id);
   for (const c of C.cells) for (let d = 0; d < 4; d++) if (!inside(c + o[d])) setEdge(s, g.X(c), g.Z(c), d, E_LOWHALF);
   // the way down: a flight in the middle of one side, or that side is nothing but steps. If there is room for it, the same on the other side

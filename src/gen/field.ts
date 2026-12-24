@@ -14,7 +14,7 @@ import { Gen, HingeX, Room } from './gen.ts';
 import { MOODS, column, fieldHall, layHall, moveHall, settle, wallAt } from './halls.ts';
 import { annotate } from './notes.ts';
 import { blend, leaveBare } from './raw.ts';
-import { Retry, SheetSpec, corners, flight, info, layEntry, makeWay, nextDoor, prune, rotLight, stranded } from './make.ts';
+import { Retry, SheetSpec, corners, even, flight, info, layEntry, level, makeWay, nextDoor, prune, rotLight, steep, stranded } from './make.ts';
 
 /** cells along one side of the block. All patterns fit into it: bays of 2, 3, 4, 6 and 9 */
 export const TILE = 36;
@@ -72,7 +72,7 @@ export function fieldSheet(spec: SheetSpec, seed: number): Sheet {
   // room to walk around the walls and in and out of the doors
   R.clear = new Set([...lanes, ...near]); for (const c of R.cells) { const x = g.X(c), z = g.Z(c); if (boxes.some((b) => x >= b[0] - 1 && x <= b[2] + 1 && z >= b[1] - 1 && z <= b[3] + 1)) R.clear.add(c); }
   for (const p of g.ports) { let x = p.x, z = p.z; for (let i = 0; i < 9; i++) { x += DX[p.d]; z += DZ[p.d]; if (x < 0 || z < 0 || x >= TILE || z >= TILE) break; if (i > 3 && !lanes.has(g.c(x, z))) break; R.clear.add(g.c(x, z)); } }
-  g.rim = (x, z, d) => wallAt(H.hall!, x, z, d); layHall(g, R); must.push(R.id); s.tags.rims = `${rims.length} ${corners(g, rims)}`; const start = prune(g, must); for (const Q of g.rooms) if (Q === R || Q.kind === 'hall' || Q.kind === 'stairs') g.lights(Q); decorate(g, spec); makeWay(g, start); if (spec.raw) { leaveBare(g, spec.raw, hashInts(seed, 91)); annotate(g, hashInts(seed, 92)); }
+  g.rim = (x, z, d) => wallAt(H.hall!, x, z, d); layHall(g, R); must.push(R.id); s.tags.rims = `${rims.length} ${corners(g, rims)}`; const start = prune(g, must); for (const Q of g.rooms) if (Q === R || Q.kind === 'hall' || Q.kind === 'stairs') g.lights(Q); even(g); decorate(g, spec); makeWay(g, start); steep(s); level(s); if (spec.raw) { leaveBare(g, spec.raw, hashInts(seed, 91)); annotate(g, hashInts(seed, 92)); }
   for (const Q of g.rooms) if (Q.cells.length) s.rooms.push(info(g, Q));
   const p = g.ports.find((q) => g.rooms[q.room - 1].kind === 'hinge')!; s.spawn = { x: (p.x + DX[p.d] * 2 + 0.5) * CELL, z: (p.z + DZ[p.d] * 2 + 0.5) * CELL, yaw: (p.d * Math.PI) / 2 };
   Object.assign(s.tags, { field: 1, loopRoom: R.id, fog: (MOODS[R.hall!.kind]?.fog ?? B.fog)[3] * THIN });
@@ -83,7 +83,7 @@ export function fieldSheet(spec: SheetSpec, seed: number): Sheet {
 export function repeat(a: Sheet, R: Room): Sheet {
   const N = a.w, M = a.h, X0 = N * RINGS, Z0 = M * RINGS, s = newSheet(N + 2 * X0, M + 2 * Z0, a.seed), h = R.hall!, by = { k: 0, tx: X0, tz: Z0, ty: 0 };
   for (let z = 0; z < s.h; z++) for (let x = 0; x < s.w; x++) {
-    const c = z * s.w + x, q = (z % M) * N + (x % N); for (const k of ['open', 'room', 'floorH', 'ceilH', 'tilt', 'fMat', 'cMat', 'wMat', 'ident', 'frozen', 'wet'] as const) s[k][c] = a[k][q];
+    const c = z * s.w + x, q = (z % M) * N + (x % N); for (const k of ['open', 'room', 'floorH', 'ceilH', 'tilt', 'fMat', 'cMat', 'wMat', 'ident', 'frozen', 'wet', 'dye'] as const) s[k][c] = a[k][q];
     s.eN[c] = a.eN[q]; s.eW[z * (s.w + 1) + x] = a.eW[(z % M) * (N + 1) + (x % N)];
   }
   // walls of the pattern that stand where two blocks meet
@@ -93,7 +93,7 @@ export function repeat(a: Sheet, R: Room): Sheet {
   // and its columns
   const I = isoInv(h.L); if (h.col) for (let v = 0; v < M; v++) for (let u = 0; u < N; u++) {
     if ((u && v) || isoPX(I, u, v) % h.px || isoPZ(I, u, v) % h.pz) continue; const x = X0 + u, z = Z0 + v, at: [number, number][] = [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]; if (!at.every(([i, j]) => mine(i, j)) || getEdge(s, x, z, 0) !== E_OPEN || getEdge(s, x, z, 3) !== E_OPEN || getEdge(s, x - 1, z - 1, 1) !== E_OPEN || getEdge(s, x - 1, z - 1, 2) !== E_OPEN) continue;
-    const c = at.map(([i, j]) => j * s.w + i), lo = Math.min(...c.map((q) => s.floorH[q])), hi = Math.min(...c.map((q) => s.ceilH[q])); addProp(s, h.col, x * CELL, lo / 100, z * CELL, 0, column(h, R, lo, hi));
+    const c = at.map(([i, j]) => j * s.w + i), lo = Math.min(...c.map((q) => s.floorH[q])), hi = Math.min(...c.map((q) => s.ceilH[q])); addProp(s, h.col, x * CELL, lo / 100, z * CELL, 0, { ...column(h, R, lo, hi), ...(R.dye ? { dye: Math.min(3, R.dye) } : {}) });
   }
   const to = (c: number): number => (((c / N) | 0) + Z0) * s.w + (c % N) + X0, end = (p: { c: number; d: number; k: number }): { c: number; d: number; k: number } => ({ ...p, c: to(p.c) });
   s.hinges = (a.hinges as (HingeX & { T?: typeof IDENT })[]).map((q) => ({ ...q, cells: q.cells.map(to), closed: q.closed.map(to), inP: q.inP.map(end), outP: q.outP.map(end), ...(q.T ? { T: isoMul(by, q.T) } : {}) }));

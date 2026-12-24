@@ -128,5 +128,10 @@ And then it got stranger:
 - **Lights out.** In the end the lights go off, floor by floor, from far away to here. The room opposite is the last one. What is left on the glass is the room you are in, and somebody sits in the chair. Turn round, and nobody does.
 - **Small windows** to the same yard are in other places. Look out of one for a while, and a light goes off over there. When it comes on again somebody stands at the window. Go closer, and it is dark.
 - **Ceiling fans** of the ordinary kind turn in hotels, homes and schools. They are there so that you stop looking up.
+- **Nobody has turned it off.** Some of the large halls are under water: offices up to the ankles with everybody's chairs still in it, a departure lounge, the platform of a metro station with a canal where the track was. It is a hall like any other, and it reflects the lamps.
+- **Rings.** Every step you take makes some. Stand still in the water for a while and there are rings that you have not made, and splashing steps to go with them, coming nearer. Look down: somebody stands in front of you, but only in the water.
+- **What has floated up.** Paper, a shoe, a hat, a duck, the popcorn from the cinema, petals, a pillow.
+- **It was up to here.** Rooms that are dry now have a line round the walls, over doors and lockers and whatever else stood in the way. It is at the same height everywhere in there, sometimes at the ankles, sometimes far above your head. Then there may be a boat on the carpet, a heap of chairs in a corner, weed hanging in the doorways, and sheets of paper that still stick to the ceiling.
+- **Six things from the sea, from hearsay.** A sea horse. A mermaid, half a woman and half a fish. A ship in a bottle, a swordfish, a shell in which you can hear the sea. And a lighthouse, which is a house that has to be held down with ropes. Leave it alone for a while and look up.
 
 No monsters, no jump scares.

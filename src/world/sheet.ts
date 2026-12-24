@@ -50,6 +50,8 @@ export interface PropInst {
 export interface LightPattern { px: number; pz: number; ox: number; oz: number; type: string; rot: number; int: number; col: number }
 
 /** what a room is made of, whatever its shape */
+/** the mark that water has left (see Sheet.dye), where the floor is lower by that much (cm) */
+export const deeper = (dye: number | undefined, by: number): number | undefined => { if (!dye || dye < 8) return dye; const d = dye + Math.round(by / 4); return d > 9 ? d : 0; };
 export interface Fabric { biome: number; wm: number; fm: number; cm: number; /** see Sheet.dye */ dye?: number; ceil: number; floor: number; light: LightPattern | null; hall: Hall | null }
 export interface RoomInfo extends Fabric {
   id: number; kind: string;

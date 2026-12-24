@@ -68,9 +68,9 @@ const NEVER = new Set<number>([STREET, NIGHT, POOLS]);
 /** where the water has been */
 function tide(D: Deco, spec: SheetSpec): void {
   const g = D.g, s = g.s, r = new RNG(hashInts(s.seed, 947, spec.biome)), some = r.next(), h = r.weighted(HEIGHTS), c0 = s.dye.findIndex((d) => d >= 8); let L = spec.tide ?? h;
-  if (spec.tide === undefined) { if (c0 >= 0) { if (some > 0.5) return; L = s.floorH[c0] + (s.dye[c0] - 8) * 4; } else if (some > 0.075 || NEVER.has(spec.biome)) return; }
+  if (c0 >= 0) { if (spec.tide === undefined && some > 0.5) return; L = s.floorH[c0] + (s.dye[c0] - 8) * 4; } else if (spec.tide === undefined && (some > 0.075 || NEVER.has(spec.biome))) return; /* what one can already see of it says how high */
   const rooms = g.rooms.filter((R) => R.cells.length && !['hinge', 'attractor', 'stairs', 'set'].includes(R.kind) && !R.dye && !NEVER.has(R.biome) && !['screen', 'stalls', 'stage', 'takes'].includes(R.hall?.kind ?? '') && !isSky(R.cm) && L - R.floor >= 12 && !R.cells.some((c) => s.frozen[c] || s.dye[c])); if (!rooms.length) return;
-  const mark = (h: number): number => 8 + Math.round((L - h) / 4); for (const R of rooms) { R.dye = mark(R.floor); for (const c of R.cells) if (L - s.floorH[c] >= 8) s.dye[c] = mark(s.floorH[c]); } s.tags.tide = L / 100; if (c0 >= 0 && spec.tide === undefined) s.tags.tide = (s.floorH[c0] + (s.dye[c0] - 8) * 4) / 100;
+  const mark = (h: number): number => 8 + Math.round((L - h) / 4); for (const R of rooms) { R.dye = mark(R.floor); for (const c of R.cells) if (L - s.floorH[c] >= 8) s.dye[c] = mark(s.floorH[c]); } s.tags.tide = L / 100;
   const deep = (R: Room): number => (L - R.floor) / 100, l = r.shuffle(rooms.filter((R) => R.cells.length > 5 && !R.hall?.water)), used = new Set<Room>();
   // a boat came in, and could not get out again
   if (r.chance(0.55)) for (const R of l) { if (deep(R) < 0.35) continue; const q = crossing(D, R, r, 3, 2, 2) ?? crossing(D, R, r, 3, 1, 2); if (!q) continue; for (const c of around(D, q, 1.3, 0.5)) D.taken[c] = 2; put(D, q, 'boat', q.yaw + 90 + r.int(2) * 180 + r.irange(-8, 8), { k: r.int(4), heel: r.sign() * r.irange(9, 16), ...(r.chance(0.3) ? { empty: 1 } : {}) }); used.add(R); break; }
