@@ -106,7 +106,8 @@ export class VisibleSet {
     let lo = mn, hi = mx, rl = 1, rh = 0, re = 0, any = false;
     for (let g = 0; g < 300; g++) {
       let t: number, e: number; const from = c;
-      if (!flat && s.gloss[c]) {
+      if (!flat && s.gloss[c] & 2 && eye + hi * Math.min(tx, tz) > s.ceilH[c] / 100 - 0.1) any = true; // there is all of it in a ceiling like that, as far as the next wall
+      if (!flat && s.gloss[c] & 1) {
         const q = Math.min(tx, tz), f = surface(s, c) / 100 + 0.02;
         if (eye + lo * q < f) { const a = Math.max(0, (eye - f) / q) - 0.05, b = 0.05 - lo; /* what is reflected is a little blurred and wavy */ if (rl > rh) { rl = a; rh = b; re = 2 * f - eye; } else if (Math.abs(2 * f - eye - re) < 1e-6) { rl = Math.min(rl, a); rh = Math.max(rh, b); } else any = true; }
       }

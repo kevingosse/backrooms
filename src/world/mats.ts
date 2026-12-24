@@ -264,6 +264,7 @@ export const X_SUDS = 233;     // the glass of a washing machine, and what stand
 export const X_DRUM = 234;     // what goes round in a small one. uv: how far round, and how deep (1 to 2: the back of it). How strongly it glows says how fast
 export const isInk = (m: number): boolean => m === X_SUDS || m === X_ATLAS || m === X_ATLASE || m === X_CLOCK || m === X_SHADE || m === X_WORD || m === X_ART || m === X_GAP || m === X_ZEBRA || m === X_DROPS;
 export const X_PANE = 236;     // milky glass with a pattern etched into it, see gen/props_rotor.ts. uv: metres, from its lower corner that is closer to the middle
+export const X_FOIL = 237;     // mirror foil, see render/foil.ts
 export const X_VIEW = 235;     // a window that one can look out of, see render/yard.ts. uv: metres, to the right of the middle for those who look out, and up from the floor. 1: the room that is there on every floor
 export const X_RUSH = 212;     // what goes by outside the window of a train. How strongly it glows says which way: 1 or 2
 export const X_OUT = 211;      // an apron as large as the horizon, a floor below. Black: at night
@@ -279,7 +280,7 @@ export const noseOf = (floor: number): number => NOSE.get(floor) ?? M.edgeBlack;
 const PLAIN = new Set([X_EMIT, X_PANEL, X_ATLAS, X_ATLASE, X_WATER, X_MIRROR, X_VOID, X_SKY, X_SHADE, X_WORD]);
 export const isRare = (m: number): boolean => m >= X_EMIT && !isSight(m) && !PLAIN.has(m);
 /** it has a program of its own, see render/yard.ts and render/pane.ts */
-export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE;
+export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE || m === X_FOIL;
 export const apart = (m: number): boolean => m === M.attic || m === M.nothing;
 /** a carpet that glows in black light is not a sky, wherever it has been put */
 export const isSky = (m: number): boolean => MATS[m].glow > 0 && MATS[m].layer === L.cloud, isDay = (m: number): boolean => isSky(m) && MATS[m].glow > 0.2;

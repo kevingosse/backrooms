@@ -65,6 +65,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/shore.mjs out.jpg [seeds]` | walks along the water and looks back, twice, stands still, and goes to see who is in the huts: is there somebody else, does nothing ever appear while it is being looked at, and is nobody there in the end? |
 | `node test/left.mjs out.jpg [chair,door,…]` | comes in while something is still moving, for each of the things that can: does it come to rest exactly the way it was built, and is nobody put anywhere else while they could see it move? Also walks through a door that swings, and watches the seats of a cinema until the film is over |
 | `node test/rain.mjs out.jpg [bound,step,spot,red,baro,thunder,cloud] [seed]` | stands in the rain and walks in it: does it stop with them, go up again, fall into step, and does whoever comes to see them stay out of reach of every exchange of places? Then the barometer, the thunder, and the cloud from three sides |
+| `node test/sun.mjs out.jpg [seed]` | looks up and down in the hall with half a sun: is there somebody in the ceiling, nobody on the floor, do they only move while nobody looks, and does it end the way it should? |
 | `node test/early.mjs out.jpg [seed]` | goes in at once, before everything can be drawn: does what is missing stay away while it is looked at, and is it there the next time? |
 | `node test/wake.mjs out.jpg [area:seed]` | stands still in shallow water until somebody comes: are there rings where nobody is, do they only show in the water, do they stop in front of the player and go on past them, and is nobody there afterwards? |
 | `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |
@@ -98,7 +99,7 @@ Those that end in `.ts` ask the generator and need no browser: `node tools/run.m
 | `land.mjs out.jpg dog 0,1,2`, `stand.mjs` | a room with an identity, all versions (`1p`, `1b`: version 1 after it has been washed), or from chosen places |
 | `rooms.mjs out.jpg 0:3`, `tour.mjs out.jpg 0,3,7`, `wide.mjs out 0:7` | every room of a place, random views of an area, large views without writing |
 | `rows.mjs out 1 60` | moves, before and after, as large pictures |
-| `speed.mjs 0:7`, `loud.mjs tv` | how long a picture takes, how loud a sound is |
+| `speed.mjs 0:7`, `loud.mjs tv` | how long a picture takes (`PITCH=0.9`: looking up), how loud a sound is |
 | `hear.mjs 12 "S.muzak(o,t,0,.5)"` | the same for a sound that is not in the game yet; `--wav out.wav` to listen to it |
 | `online.mjs https://… out.jpg` | the game at its real address, as a visitor gets it |
 

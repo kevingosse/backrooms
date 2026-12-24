@@ -1,4 +1,5 @@
 import { uvOf } from '../world/atlas.ts';
+import { GLOW } from './foil.ts';
 import { COATS, M } from '../world/mats.ts';
 
 export const VS_MAIN = `precision highp float; precision highp int;
@@ -12,6 +13,10 @@ const vec3 COAT[${COATS.length}] = vec3[${COATS.length}](${COATS.map((c) => 'vec
 vec3 bend(vec3 p, float y, float a){ float c = cos(a), s = sin(a); p.y -= y; return vec3(p.x,c*p.y-s*p.z+y,s*p.y+c*p.z); }
 /* the same to the side, about a point. g: which side is outwards */
 vec3 aside(vec3 p, vec2 o, float a){ float c = cos(a), s = sin(a); p.xy -= o; return vec3(c*p.x-s*p.y+o.x,s*p.x+c*p.y+o.y,p.z); }
+/* those who lie on the floor and look up are not all the same person. k: which one, and what they have on: eight things for above, four for below */
+const vec3 DRESS[12] = vec3[12](${[0x8f8a7c, 0x7d332a, 0x44566a, 0xc4bdae, 0x55603f, 0xd9d4c6, 0x6a5440, 0x34363c, 0x2c3440, 0x5b5f66, 0x77694f, 0x1f2023].map((c) => 'vec3(' + [16, 8, 0].map((s) => (((c >> s) & 255) / 255).toFixed(3)).join(',') + ')').join(',')}), HAIR[4] = vec3[4](vec3(.165,.129,.106),vec3(.36,.25,.16),vec3(.62,.50,.33),vec3(.58,.57,.55));
+vec3 dressed(vec3 c, int k, bool legs){ if(distance(c,vec3(.1686,.1804,.2235))<.02) return legs?DRESS[8+(k*5+1)%4]:DRESS[k%8]; if(distance(c,vec3(.902,.886,.839))<.02||distance(c,vec3(.549,.106,.122))<.02) return DRESS[k%8]; return distance(c,vec3(.165,.129,.106))<.02?HAIR[(k*3+k/5)%4]:c; }
+uniform vec4 uSun; /* see render/foil.ts */
 /* the last channel is light that is not steady: a bad tube, or a film. The place one has just left may have had the other kind */
 vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
 out vec3 vP; out vec3 vN; out vec2 vUV; out vec2 vLM; out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
@@ -23,16 +28,20 @@ void main(){
     if(uOldMix>0.){ vec4 o = texelFetch(uOld, ivec2(t), 0); if(o.r>=0.) vL.rgb = mix(vL.rgb,lit(o,uLampOld),uOldMix); }
   }
   if(uManA.w>.5){ // hips, knees, shoulders and elbows
-    int part = int(aM.w+.5); vec3 p = vP, n = vN; bool worn = part>10; if(worn){ part -= 10; if(uManL.w<.5) p = vec3(0.); else if(part!=5) vC.rgb *= COAT[int(uManL.w-.5)]; } float f = uManC.x, A = uManC.y, S = uManD.x, W = min(uManD.y,1.), T = max(uManD.y-1.,0.), far = 1.-smoothstep(.85,1.3,p.y), back = .13*S-.5*sin(3.14159265*S);
+    int part = int(aM.w+.5); vec3 p = vP, n = vN; bool worn = part>10; if(worn){ part -= 10; if(uManL.w<.5) p = vec3(0.); else if(part!=5) vC.rgb *= COAT[int(uManL.w-.5)]; } else if(uManL.w<-.5) vC.rgb = dressed(vC.rgb,int(-uManL.w+.5),part==1||part==2);
+    bool lie = uManD.x<-.5; /* on their back. C.x: how far their arms are spread, C.y: their legs */ float f = lie?0.:uManC.x, A = lie?0.:uManC.y, S = max(uManD.x,0.), W = min(uManD.y,1.), T = max(uManD.y-1.,0.), far = 1.-smoothstep(.85,1.3,p.y), back = .13*S-.5*sin(3.14159265*S);
     if(part==10){ if(W<.02) p = vec3(0.); p.y += .1*T; }
     if(worn&&part==9&&p.y<.91) p.z += sign(p.z)*smoothstep(0.,.09,abs(p.z))*A*abs(sin(f))*(.91-p.y)*.95; /* it opens with every step */
-    if(part==1||part==2){ float q = f+(part==2?3.14159265:0.), k = (pow(max(0.,cos(q+.45)),1.6)*A*2.1+1.396*S)*smoothstep(.57,.41,p.y), h = (A*sin(q)+1.396*S)*smoothstep(.99,.84,p.y); p = bend(p,.49,-k); n = bend(n,0.,-k); p = bend(p,.91,h); n = bend(n,0.,h); }
-    else if(part==3||part==4){ float q = f+(part==3?3.14159265:0.), raise = part==3?uManC.w:-uManC.w, g = part==3?-1.:1., side = clamp(raise-1.,0.,1.), up = raise>1.?0.:max(0.,raise), k = mix(mix(.12+A*(.55+.25*sin(q))+S*.92,1.32,up),part==3?1.53:1.645,W)*smoothstep(1.22,1.05,p.y), h = mix(mix(A*.72*sin(q)+S*.27,.86,up),(part==3?1.15:.25)+.16*T,W); p.x += (part==3?.2:-.2)*W*far; if(side>0.){ float y = p.y, e = -.3*side*smoothstep(.91,.84,y)*g; p = aside(p,vec2(.238*g,.87),e); n = aside(n,vec2(0.),e); e = 1.35*side*smoothstep(1.2,1.06,y)*g; p = aside(p,vec2(.228*g,1.13),e); n = aside(n,vec2(0.),e); e = .885*side*g; p = aside(p,vec2(.18*g,1.4),e); n = aside(n,vec2(0.),e); } else { p = bend(p,1.13,k); n = bend(n,0.,k); } p = bend(p,1.4,h*(1.-side)); n = bend(n,0.,h*(1.-side)); }
+    if(part==1||part==2){ float q = f+(part==2?3.14159265:0.), k = (pow(max(0.,cos(q+.45)),1.6)*A*2.1+1.396*S)*smoothstep(.57,.41,p.y), h = (A*sin(q)+1.396*S)*smoothstep(.99,.84,p.y); p = bend(p,.49,-k); n = bend(n,0.,-k); p = bend(p,.91,h); n = bend(n,0.,h); if(lie){ float g = part==1?-1.:1., e = uManC.y*g*smoothstep(1.,.82,p.y); p = aside(p,vec2(.09*g,.91),e); n = aside(n,vec2(0.),e); } }
+    else if(part==3||part==4){ float q = f+(part==3?3.14159265:0.), raise = part==3?uManC.w:-uManC.w, g = part==3?-1.:1., side = clamp(raise-1.,0.,1.), up = raise>1.?0.:max(0.,raise), k = mix(mix(.12+A*(.55+.25*sin(q))+S*.92,1.32,up),part==3?1.53:1.645,W)*smoothstep(1.22,1.05,p.y), h = mix(mix(A*.72*sin(q)+S*.27,.86,up),(part==3?1.15:.25)+.16*T,W); if(lie){ k = mix(.10,.28,up)*smoothstep(1.22,1.05,p.y); h = 2.95*up; } p.x += (part==3?.2:-.2)*W*far; if(side>0.){ float y = p.y, e = -.3*side*smoothstep(.91,.84,y)*g; p = aside(p,vec2(.238*g,.87),e); n = aside(n,vec2(0.),e); e = 1.35*side*smoothstep(1.2,1.06,y)*g; p = aside(p,vec2(.228*g,1.13),e); n = aside(n,vec2(0.),e); e = .885*side*g; p = aside(p,vec2(.18*g,1.4),e); n = aside(n,vec2(0.),e); } else { p = bend(p,1.13,k); n = bend(n,0.,k); } p = bend(p,1.4,h*(1.-side)); n = bend(n,0.,h*(1.-side)); if(lie){ float e = uManC.x*g*(1.-.85*up); p = aside(p,vec2(.18*g,1.4),e); n = aside(n,vec2(0.),e); } }
     if(part==5){ float a = uManC.z-back; p = bend(p,1.5,a); n = bend(n,0.,a); vec2 e = vec2(sin(uManB.w),cos(uManB.w)); p.xz = vec2(e.y*p.x-e.x*p.z,e.x*p.x+e.y*p.z); n.xz = vec2(e.y*n.x-e.x*n.z,e.x*n.x+e.y*n.z); }
     if(part!=1&&part!=2&&part!=8&&part!=10){ p = bend(p,.91,back); n = bend(n,0.,back); }
     if(part!=8&&part!=10){ float s = sin(f); p.y -= .62*(1.-cos(A*s))+.42*(1.-cos(1.396*S)); p.x += .014*A*s; p.z -= .09*A*A*max(p.y-.4,0.); }
+    if(lie){ if(part==8) p *= vec3(1.5,1.,2.6); else { p = vec3(p.x,.135-p.z,p.y-.9); n = vec3(n.x,-n.z,n.y); } }
     p.xy *= uManD.z; n.xy *= uManD.z; n = normalize(n); vec2 y = uManB.xy; vP = uManA.xyz+uManB.z*vec3(y.y*p.x-y.x*p.z,p.y,y.x*p.x+y.y*p.z); vN = vec3(y.y*n.x-y.x*n.z,n.y,y.x*n.x+y.y*n.z);
     vL.rgb = uManL.rgb*mix(.30,1.,smoothstep(-1.,1.,n.y*uManD.w))*(part==1||part==2?mix(.55,1.,smoothstep(.86,.5,p.y)):1.);
+    if(uSun.w>0.){ /* there it comes from one side, and so the shadows are long */ vec3 e = uSun.xyz-vP; float l = length(e.xz), h = 1.72*uManB.z; if(part==8){ vec2 a = -e.xz/max(l,.1); if(lie) vP.xz += a*min(.02*l,.34); else { a = uManA.xz-uSun.xz; l = max(length(a),.1); a /= l; l = min(h*l/max(uSun.y-uManA.y-h,1.),8.); vP.xz = uManA.xz+a*mix(-.3,l,p.z>0.?1.:0.)+vec2(a.y,-a.x)*p.x*.9; } }
+      e = normalize(e); vL.rgb = uManL.rgb*(.22+.13*vN.y+.86*max(dot(e,vN),0.)/max(e.y,.3)); }
   }
   if(aM.w>19.5&&aM.w<20.5){ /* a fan. The line it goes round is in the uv, in steps of 5 cm, and what is left of them is the uv */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float a = uTime*(aM.y-128.)*.05, c = cos(a), s = sin(a); vP.xz += vec2(c*d.x-s*d.y,s*d.x+c*d.y)-d; vN.xz = vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z); vUV = aUV-g*8.-4.; vM.yw = vec2(0.); }
   if(aM.w>20.5&&aM.w<21.5){ /* something that floats. Which way it leans must not depend on which way the place has been turned */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float b = floor(aM.y/32.), h = (aM.y-b*32.)*.61, a = (b<.5?1.:b<1.5?.7:.05)*(.30*sin(uTime*.16+h)+.10*sin(uTime*.41+h*2.3)), c = cos(a), s = sin(a);
@@ -242,7 +251,7 @@ const RARE = `
       else { vec2 g = floor(vUV/.115); float v = 0., w = fwidth(vUV.x)+fwidth(vUV.y); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 o = g+vec2(i,j); ivec2 z = ivec2(o); float h = hash(z*3+5), t = uTime*1.9+h*9., f = fract(t); int n = int(floor(t))&1023; vec2 p = (o+.5+.42*(vec2(hash(z+ivec2(n,31)),hash(z+ivec2(77,n)))-.5)*2.)*.115; v += (1.-smoothstep(.0012,.0026+w,abs(length(vUV-p)-.004-f*.05)))*(1.-f)*(1.-f)*step(length(p),.5); }
         ink = min(v,1.)*.5; if(ink<.004) discard; col = irr*vec3(.95,1.,1.03); } }
     else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }`;
-const surfaces = (all: boolean, sea = false, wet = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
+const surfaces = (all: boolean, sea = false, wet = false, sun = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
 in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
@@ -274,7 +283,7 @@ uniform float uTide; uniform vec2 uDye; vec3 washed(vec3 a, bool red){ float l =
 /* whoever stands in the light of the projector, as it sees them (Renderer.cast). The lamp is not a point: close to it their edge is soft. r: how soft, as a part of how wide the picture is */
 /* the light of the projectors in the air between the eye and what it sees. It gets less with the square of the distance from the lens, so all of it along a line is a difference of two angles. 0: where the lens is, how strong. 1: which way, how far. 2: how wide, how low and how high one metre away */
 uniform vec4 uRay[24]; uniform vec3 uShine;
-void within(inout vec2 s, float a, float b){ if(b>1e-6) s.x = max(s.x,-a/b); else if(b<-1e-6) s.y = min(s.y,-a/b); else if(a<0.) s.y = -1.; }
+${sun ? GLOW : ''}void within(inout vec2 s, float a, float b){ if(b>1e-6) s.x = max(s.x,-a/b); else if(b<-1e-6) s.y = min(s.y,-a/b); else if(a<0.) s.y = -1.; }
 vec3 shafts(){
   vec3 o = vec3(0.); for(int i=0;i<8;i++){
     vec4 a = uRay[i*3], b = uRay[i*3+1], k = uRay[i*3+2]; if(a.w<=0.) break; vec3 e = uEye-a.xyz, d = vP-uEye; float l = length(d); d /= l;
@@ -282,7 +291,7 @@ vec3 shafts(){
     within(s,e.z-.03,d.z); within(s,b.z-e.z,-d.z); within(s,k.x*e.z-e.x,k.x*d.z-d.x); within(s,k.x*e.z+e.x,k.x*d.z+d.x); within(s,k.z*e.z-e.y,k.z*d.z-d.y); within(s,e.y-k.y*e.z,d.y-k.y*d.z); if(s.y<=s.x) continue;
     float m = -dot(e,d), h = sqrt(max(dot(e,e)-m*m,.0016)), q = (atan((s.y-m)/h)-atan((s.x-m)/h))/h; vec3 c = e+d*mix(s.x,s.y,.5); vec2 w = c.xy/max(c.z,.05)/k.x;
     float f = -dot(normalize(c),d), n = textureLod(uNoise,vec3(w*vec2(.31,.23)+vec2(.02,.011)*uTime,uTime*.07),0.).r+.6*textureLod(uNoise,vec3(w*vec2(1.1,.8)-vec2(.03,.02)*uTime,uTime*.11+.4),0.).g; o += uShine*(a.w*q*(.25+.95*n)*(.18+f*(.16+.035*f))); /* dust passes on most of it, and sends little back: it is brightest for whoever looks into the lamp */
-  } return o;
+  } return o${sun ? '+glow(vP)' : ''};
 }
 ${all ? HELP : ''}void main(){
   o1 = vec4(0.); if(uClipOn>.5 && vClip.x<0.) discard;
@@ -430,8 +439,8 @@ ${wet ? `  float film = 0.; if(id==${M.rainFloor} && stat && N0.y>.5 && vC.a<.5)
   o0 = vec4(enc(col*uGain),uWater.w>.5 && uClipOn<.5 && vP.y>uWater.x+.002 ? .5 : 1.);
 }`;
 /** the same as the first one, and the sea. For places that have one, see Renderer.can() */
-export const FS_MAIN = surfaces(false), FS_RARE = surfaces(true), FS_SEA = surfaces(false, true), FS_WET = surfaces(false, false, true);
-/** for whole places: 1 those by the sea, 2 those where it rains, 3 both */ export const HALLS: readonly [string, string][] = [[FS_MAIN, 'main'], [FS_SEA, 'sea'], [FS_WET, 'wet'], [surfaces(false, true, true), 'both']];
+export const FS_MAIN = surfaces(false), FS_RARE = surfaces(true);
+/** for whole places: 1 those by the sea, 2 those where it rains, 4 those with a sun, and all that can come together */ export const HALLS: readonly [string, string][] = ['main', 'sea', 'wet', 'both', 'sun', 'sun and sea', 'sun and rain', 'everything'].map((n, k) => [k ? surfaces(false, !!(k & 1), !!(k & 2), !!(k & 4)) : FS_MAIN, n]);
 
 /** what is painted: what is there (uPic, uFar) wherever something else is in the way here (uNear). In the last channel how far away that is, or 0 where there is nothing to paint over */
 export const FS_ART = `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uPic, uFar, uNear; uniform vec4 uProj;

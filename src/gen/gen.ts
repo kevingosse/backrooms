@@ -14,7 +14,7 @@ import { AIRPORT, BIOMES, Biome, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO
 import { M, isDay, isSky } from '../world/mats.ts';
 import type { Deco } from './decor.ts';
 import type { Stage } from './studio.ts';
-import { Hall, enclosed, fall, goesOn, layHall, level } from './halls.ts';
+import { Hall, enclosed, fall, goesOn, layHall, level, shut } from './halls.ts';
 
 export interface Room {
   id: number; kind: string; biome: number; cells: number[];
@@ -152,7 +152,7 @@ export class Gen {
       for (let d = 0; d < 4; d++) {
         const nx = x + DX[d], nz = z + DZ[d]; if (!isOpen(s, nx, nz)) continue;
         const n = this.c(nx, nz), q = s.room[n]; if (q === a.id || s.frozen[n] || this.rooms[q - 1].sealed || (only && q !== only) || getEdge(s, x, z, d) !== E_WALL) continue;
-        if (Math.abs(ledge(s, c, d)) > 32 || fall(a.hall, x, z) > 32 || fall(this.rooms[q - 1].hall, nx, nz) > 32) continue; // into an auditorium one comes from behind
+        if (Math.abs(ledge(s, c, d)) > 32 || shut(a.hall, x, z) || shut(this.rooms[q - 1].hall, nx, nz)) continue;
         const l = m.get(q); if (l) l.push({ c, d }); else m.set(q, [{ c, d }]);
       }
     }

@@ -73,6 +73,8 @@ export const NOISES: Record<string, { near: number; y: number; f: (S: Synth, o: 
   // each of them has its own
   rainshelf: { near: 2.3, y: 1.1, f: (S, o, t) => { const r = S.r; S.air(o, t, { type: 'highpass', f: 4200, q: 0.5, g: 0.004 }, 0.9); for (let i = 0, n = 5 + r.int(7); i < n; i++) { const q = t + r.next() * 0.9; S.noise(o, q, { f: r.range(3200, 7200), q: 7, g: r.range(0.02, 0.07), a: 0.0006, d: r.range(0.004, 0.012) }); if (r.chance(0.25)) S.tone(o, q, { f: r.range(2300, 3900), g: 0.008, a: 0.001, d: 0.05 }); } return 0.9; } },
   // where all of it goes
+  /** lamps like that are never quiet, and there are a great many of them */
+  bigsun: { near: 34, y: 8.6, f: (S, o, t) => { for (const [f, g] of [[100, 0.014], [200, 0.0095], [300, 0.0036], [400, 0.0048], [600, 0.002]]) S.hum(o, t, { f, g }, 2.6); S.air(o, t, { type: 'highpass', f: 5200, q: 0.5, g: 0.0014 }, 2.6); if (S.r.chance(0.3)) { const q = t + S.r.range(0.3, 2.2); S.noise(o, q, { f: S.r.range(1800, 3600), q: 3, g: 0.022, a: 0.0008, d: 0.02 }); S.tone(o, q, { f: S.r.range(420, 900), g: 0.01, a: 0.001, d: 0.09 }); } return 2.6; } },
   gully: { near: 2.4, y: 0, f: (S, o, t) => { const r = S.r; for (let i = 0, n = 1 + r.int(4); i < n; i++) { const f = r.range(260, 620); S.tone(o, t + r.next() * 0.7, { f, f2: f * r.range(1.3, 1.9), g: r.range(0.015, 0.05), a: 0.008, d: r.range(0.03, 0.08) }); } S.noise(o, t, { f: 420, q: 1.1, g: 0.018, a: 0.3, d: 0.5 }); return r.range(0.5, 0.9); } },
   hotcold: { near: 2.8, y: 0.9, f: (S, o, t) => { S.noise(o, t, { type: 'highpass', f: 3200, g: 0.07, a: 0.004, d: S.r.range(0.2, 0.6) }); return S.r.range(2.2, 6); } },
   peoplebox: { near: 2.8, y: 1.05, f: (S, o, t) => { const r = S.r; return S.speak(o, t, r.pick(['a.mo e', 'o i.a', 'e.a u', 'i o.a mo', 'u a', 'a.e i o', 'em', 'a a']), r.pick([410, 540, 480]), 0.05, { rate: 0.075, breath: 0.1 }) + r.range(0.1, 1.6); } },
@@ -195,7 +197,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -271,6 +273,14 @@ export class Sound {
   /** somebody has shaken it, or nobody has */
   private shaken(t: number): void {
     const G = this.G, S = this.S; for (const e of G.pressure.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y), d = Math.hypot(e.x - G.P.x, e.z - G.P.z), o = sp.in, los = clear(G.cur, [G.P.x, G.P.eye, G.P.z], [e.x, e.y + 0.3, e.z]); sp.until = G.time + 9; o.gain.value = clamp(1.5 / (1 + d * 0.16), 0.2, 1) * e.k; sp.lp.frequency.value = los ? 3400 : 620; sp.send.gain.value = 0.7; thunder(S, o, t + 0.02, 1.9, 0.42); }
+  }
+  private crowd: Spot | null = null; private nextTalk = 0; private nextBreath = 0;
+  /** the ones who lie on the ceiling, so to speak. They are twice as far away as it is, and talk quietly. Until they have all turned to whoever is looking */
+  private overhead(t: number): void {
+    const G = this.G, S = this.S, A = G.above, r = S.r, k = Math.max(A.loud, A.hush); if (k <= 0) { if (this.crowd) { this.to(this.crowd.in.gain, 0, 0.06); this.crowd.until = G.time + 1; this.crowd = null; } return; }
+    if (!this.crowd || !this.spots.has(this.crowd)) { this.crowd = this.spot(G.P.x, G.P.z, 15); this.crowd.in.gain.value = 0; this.crowd.lp.frequency.value = 1500; this.crowd.send.gain.value = 0.9; this.nextTalk = this.nextBreath = t; } const sp = this.crowd, o = sp.in; sp.x = G.P.x - Math.sin(G.P.yaw) * 0.5; sp.z = G.P.z + Math.cos(G.P.yaw) * 0.5; sp.until = G.time + 2; this.to(o.gain, k, 0.06);
+    if (A.loud > 0.01) for (let i = 0; i < 4 && this.nextTalk < t + 0.3; i++) { const q = Math.max(this.nextTalk, t + 0.02); let w = ''; for (let j = 2 + r.int(6); j > 0; j--) w += r.pick(['a', 'e', 'o', 'i', 'u', 'm', 'a', 'e']) + r.pick(['.', '.', ' ', '']); S.speak(o, q, w, r.pick([96, 108, 121, 134, 176, 198, 221]), r.range(0.038, 0.094), { rate: r.range(0.1, 0.15), breath: 0.25, fall: r.range(0.05, 0.3) }); if (r.chance(0.03)) for (const a of [0, 0.3]) S.noise(o, q + a, { f: 620, q: 0.8, g: 0.06, a: 0.004, d: 0.13 }); this.nextTalk = q + r.range(0.12, 0.42); }
+    if (A.hush > 0.01 && this.nextBreath < t + 0.3) { const q = Math.max(this.nextBreath, t + 0.02); S.noise(o, q, { f: 700, f2: 1250, q: 0.8, g: 0.05, a: 1.5, d: 0.4 }); S.noise(o, q + 2.2, { f: 1050, f2: 420, q: 0.7, g: 0.07, a: 0.4, d: 2 }); this.nextBreath = q + 5; }
   }
   private brush: Spot | null = null; private nextBrush = 0;
   /** the door that goes round: brushes along its wall, a wing that comes to the edge of it, and somebody else in there */

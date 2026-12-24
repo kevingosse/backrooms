@@ -15,7 +15,7 @@ import { dropped, swinging } from './decor_left.ts';
 import { sea } from './decor_sea.ts';
 import { seasonal } from './decor_season.ts';
 import { Gen, Room } from './gen.ts';
-import { Hall, Item, PIT, bag, isSoaked, items, level, wallAt } from './halls.ts';
+import { Hall, Item, PIT, bag, isSoaked, items, level, pure, wallAt } from './halls.ts';
 import type { SheetSpec } from './make.ts';
 import { CHALK, GRAPHITE, fitted } from './props_drawn.ts';
 import { picture, ray } from './props_cinema.ts';
@@ -99,6 +99,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (const R of g.rooms) {
     if (!R.cells.length || R.kind === 'attractor') continue; const B = BIOMES[R.biome], n = R.cells.length, area = n * 1.44, hinge = R.kind === 'hinge' || R.kind === 'stairs'; if (hinge) continue;
     if (g.stage && R.hall?.kind === 'stage') { vast(D, R, R.hall); backstage(D, R, g.stage); fittings(D, R); continue; } if (R.kind === 'set') { const q = g.stage?.sets.find((t) => t.room === R.id); if (q) dress(D, R, q); continue; }
+    if (pure(R.hall)) { vast(D, R, R.hall!); continue; }
     fittings(D, R);
     if (R.style === 'cubicles') cubicles(D, R);
     const pass = R.kind === 'passage' || R.kind === 'corridor'; if (R.hall && R.hall.kind !== 'bath') { if (R.biome === AIRPORT && !g.torus && R.hall.kind !== 'runway') panes(D, R, r.chance(0.5) ? [0, 2] : [1, 3]); if (R.hall.kind === 'platform' || R.hall.kind === 'tunnel') mouths(D, R, R.hall); vast(D, R, R.hall); if (R.biome === MALL && !g.torus) shops(D, R, 0.9); if (R.biome === PARKING && !g.torus) pipes(D, R, 3); if (R.hall.kind === 'gym' && !g.torus) bars(D, R); continue; }
@@ -109,7 +110,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
     void B; void area;
   }
   // something to read, and marks somebody left, spread over the sheet
-  const plain = r.shuffle(g.rooms.filter((R) => R.cells.length > 5 && !['hinge', 'attractor', 'stairs'].includes(R.kind))); let notes = 3 + r.int(4);
+  const plain = r.shuffle(g.rooms.filter((R) => R.cells.length > 5 && !['hinge', 'attractor', 'stairs'].includes(R.kind) && !pure(R.hall))); let notes = 3 + r.int(4);
   for (const R of plain) { if (notes <= 0) break; const q = D.run(R, 1, false, (c, d) => !D.doorway(c) && D.cy(c) - D.fy(c) > 2.1 && lit(D, c, d)); if (!q) continue; D.on(q, 'note', note(r), 1.5); D.use(q); notes--; }
   for (const R of plain.slice(0, 3)) { const q = D.run(R, 1); if (q) { const k = r.weighted([['kid', 4], ['tally', 2], ['arrow', 2]] as const); if (k === 'kid') D.on(q, 'paper', { i: 'kid' + r.int(DRAWINGS), w: 0.36, h: 0.283, tilt: r.irange(-5, 5) }, r.pick([0.75, 0.9, 1.3])); else if (k === 'tally') D.on(q, 'paper', { i: 'tally', w: 0.7, h: 0.3 }, r.pick([0.5, 1.2, 1.45])); else D.on(q, 'paper', { i: 'arrow', w: 0.5, h: 0.25, tilt: r.pick([0, 0, 180, 90, 12]) }, r.pick([1.3, 1.5, 0.3])); D.use(q); } }
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;
@@ -218,6 +219,7 @@ function vast(D: Deco, R: Room, h: Hall): void {
     if (q.solid) for (const a of steps(f * 0.9)) for (const b of steps(e * 0.9)) D.taken[at(u + a, v + b)] = 2; return true;
   };
   for (let V = Math.floor(v0 / h.pz); V <= Math.floor(v1 / h.pz); V++) for (let U = Math.floor(u0 / h.px); U <= Math.floor(u1 / h.px); U++) { const l = items(h, new RNG(hashInts(h.seed, U, V)), U, V); for (let n = 0; n < l.length; n++) if (!set(l[n], U, V, n) && l[n].or) l.push(l[n].or!); }
+  if (pure(h)) return;
   const high = (type: string, p: PropParams, y: number): void => { const l = R.cells.flatMap((c) => (s.frozen[c] ? [] : [0, 1, 2, 3].filter((d) => D.isWall(c, d) && !D.wall[c * 4 + d]).map((d): [number, number] => [c, d]))); if (!l.length) return; const [c, d] = r.pick(l), q = D.at([c], d); D.on(q, type, p, R.floor / 100 + y - D.fy(c)); D.wall[c * 4 + d] = 1; };
   if (r.chance(0.6)) high('clock', { i: r.int(CLOCKS), a: r.int(360), a2: r.int(360), d: r.pick([0.4, 0.6, 0.9]), hands: r.chance(D.weird * 0.4) ? r.pick([0, 1, 3]) : 2 }, Math.min(R.ceil / 100 - 0.6, 2.6));
   if (h.water && r.chance(0.5)) high('exitsign', { i: r.int(EXITS) }, 2.4);

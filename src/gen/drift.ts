@@ -5,6 +5,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { DRAWINGS } from '../world/atlas.ts';
+import { M } from '../world/mats.ts';
 import { CELL, E_CRAWL, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, PropInst, getEdge, isOpen, ledge, propHash, setEdge } from '../world/sheet.ts';
 import { CINEMA, CLINIC, HOME, HOTEL, MUSEUM, NIGHT, OFFICE, POOLS, STREET, WEATHER } from './biomes.ts';
 import { Deco } from './decor.ts';
@@ -40,7 +41,7 @@ function addChair(biome: number, x: number, y: number, z: number, yaw: number): 
 
 export function applyDrift(g: Gen, d: DriftSpec): string[] {
   const s = g.s, r = new RNG(d.seed), own = new Set(d.cells), log: string[] = [];
-  const at = (p: PropInst) => Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL), frozen = (c: number) => !!s.frozen[c] || !!s.tilt[c];
+  const at = (p: PropInst) => Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL), frozen = (c: number) => !!s.frozen[c] || !!s.tilt[c] || s.cMat[c] === M.foilCeil; // under a mirror one sees all of it
   // things leaning on a wall sit right at its face, so step back a little before asking which cell they are in
   const cellOf = (p: PropInst) => { const a = (p.yaw * Math.PI) / 180; return Math.floor((p.z - Math.cos(a) * 0.1) / CELL) * s.w + Math.floor((p.x + Math.sin(a) * 0.1) / CELL); };
   const near = s.props.filter((p) => !p.ident && (own.has(at(p)) || own.has(cellOf(p))) && !frozen(at(p)) && !frozen(cellOf(p)) && !p.p.qu), pickOf = (t: Set<string>) => { const l = near.filter((p) => t.has(p.type)); return l.length ? r.pick(l) : null; };

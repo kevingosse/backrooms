@@ -8,7 +8,7 @@
 import { wrapPi } from '../core/math.ts';
 import { DX, DZ } from '../core/iso.ts';
 import { Anchor, CELL, EYE, Sheet, floorAt, isFull } from '../world/sheet.ts';
-import { apart } from '../world/mats.ts';
+import { M, apart } from '../world/mats.ts';
 import { beams } from '../world/sun.ts';
 import { VisibleSet } from '../world/visible.ts';
 import { inFront } from './cabin.ts';
@@ -32,7 +32,7 @@ export function computeAnchors(s: Sheet, room: number, mark: Uint8Array = s.iden
     V.compute360(s, x, z, 40, 360); let sees = 0; for (const q of id) if (V.has(q)) sees++; if (!sees) continue;
     for (let k = 0; k < NY; k++) {
       const yaw = (k / NY) * Math.PI * 2; V.compute(s, x, z, eye, yaw, 0, tanV, asp, 60, 0.05);
-      let ok = V.n < 150; const cells: number[] = []; for (let i = 0; i < V.n && ok; i++) { const q = V.list[i]; if (mark[q] || q === door || s.room[q] === round || (s.tags.flick && s.tags.flickRoom === s.room[q])) ok = false; cells.push(q); }
+      let ok = V.n < 150; const cells: number[] = []; for (let i = 0; i < V.n && ok; i++) { const q = V.list[i]; if (mark[q] || q === door || s.room[q] === round || s.cMat[q] === M.foilCeil || (s.tags.flick && s.tags.flickRoom === s.room[q])) ok = false; cells.push(q); }
       if (!ok) continue;
       const p: P = { x, z, yaw, cells, sees, reveal: Math.abs(wrapPi(Math.atan2(mx - x, -(mz - z)) - yaw)) }; plain.set(c + '|' + k, p); list.push(p);
     }
@@ -55,7 +55,7 @@ export function computeAnchors(s: Sheet, room: number, mark: Uint8Array = s.iden
     const set = new Set(a.cells);
     for (const dx of [-0.6, -0.3, 0, 0.3, 0.6]) for (const dz of [-0.6, -0.3, 0, 0.3, 0.6]) for (let q = -3; q <= 3; q++) {
       const x = a.x + dx, z = a.z + dz, c = Math.floor(z / CELL) * s.w + Math.floor(x / CELL); if (!s.open[c] || s.room[c] !== room || mark[c] || apart(s.fMat[c])) continue;
-      V.compute(s, x, z, floorAt(s, c, x, z) / 100 + EYE, a.yaw + q * 0.11, 0, tanV, asp, 60, 0.05); let ok = true; for (let i = 0; i < V.n && ok; i++) if (mark[V.list[i]] || s.room[V.list[i]] === round) ok = false; if (ok) for (let i = 0; i < V.n; i++) set.add(V.list[i]);
+      V.compute(s, x, z, floorAt(s, c, x, z) / 100 + EYE, a.yaw + q * 0.11, 0, tanV, asp, 60, 0.05); let ok = true; for (let i = 0; i < V.n && ok; i++) if (mark[V.list[i]] || s.room[V.list[i]] === round || s.cMat[V.list[i]] === M.foilCeil) ok = false; if (ok) for (let i = 0; i < V.n; i++) set.add(V.list[i]);
     }
     // a view that fails, fails by a cell or two at the rim: take in the unremarkable neighbours as well
     const mine = own.filter((c) => !mark[c]).length; let front = [...set].filter((c) => s.room[c] === room);

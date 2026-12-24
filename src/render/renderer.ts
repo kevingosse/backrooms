@@ -17,6 +17,7 @@ import * as SH from './shaders.ts';
 import { MatTextures, makeMaterials, materialPrograms } from './texgen.ts';
 import { paintAtlas } from './atlas.ts';
 import { FS_PANE } from './pane.ts';
+import { FS_FOIL } from './foil.ts';
 import { FS_TUB, FS_YARD } from './yard.ts';
 import { surf } from '../world/surf.ts';
 import { FS_SOLE, VS_SOLE, solesVao } from './soles.ts';
@@ -31,6 +32,8 @@ export const NEAR = 0.07;
 
 /** in cells: after how much all patterns repeat, see PER in shaders.ts */
 const WRAP = 160;
+/** how brightly the haze in front of the sun shines */
+const SUNLIT = 0.72;
 
 export interface GpuSheet {
   b: Built; vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer; lm: WebGLTexture; h: number;
@@ -43,7 +46,7 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 /** things that are not where they have been put, by their number: how much further (x, z). null: not there at all */
 /** a lift that is somewhere else */
 /** which one of the shaders in yard.ts draws what is behind this window */
-const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].type === 'rotorwing' ? 2 : s.props[m.prop].p.st === 5 ? 1 : 0), SIGHTS: [string, string][] = [[FS_YARD, 'yard'], [FS_TUB, 'tub'], [FS_PANE, 'pane']];
+const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].type === 'foil' ? 3 : s.props[m.prop].type === 'rotorwing' ? 2 : s.props[m.prop].p.st === 5 ? 1 : 0), SIGHTS: [string, string][] = [[FS_YARD, 'yard'], [FS_TUB, 'tub'], [FS_PANE, 'pane'], [FS_FOIL, 'foil']], KINDS = [0, 1, 2, 3];
 const OFF = [-1, 0, -1, 0, 0, 0, 0, 1], DRY = [-1, 0, 0, 0], /** nobody at any of the windows out there, and all is lit that is usually lit */ NOBODY = [...new Array<number>(20).fill(0), ...YARD.chair, 0, 0, 0, 0, 0, 0], /** no room is being washed */ STILL = new Array<number>(24).fill(0);
 export type Moves = Map<number, [number, number] | Turn | null>;
 /** something has been set moving, or the loose parts of it have (MB.loose): about a line through a point, each of them by its own angle (rad, a right-hand screw). all: it is not only its loose parts. In metres and directions of the place, like everything there */
@@ -53,7 +56,7 @@ type Item = [number, number, PropMesh[], Turn?];
 /** somebody who is not part of the place, see game/others.ts */
 export interface Body {
   x: number; y: number; z: number; yaw: number; size: number; /** where in the step they are: half a turn for every foot. And how far the legs go */ phase: number; step: number; /** how far up they look */ nod?: number; /** they have raised one hand, 0..1. Below 0: the other one */ arm?: number;
-  /** how far they have sat down, 0..1. How far round they look */ sit?: number; turn?: number; /** both hands hold a broom up, 0..1, and beyond that they push with it */ tool?: number; /** what they wear over it: which one of COATS, 0 is none */ coat?: number; /** they stand on the ceiling: y is how high that is */ hang?: boolean; /** the light they stand in comes from below */ low?: boolean;
+  /** how far they have sat down, 0..1. How far round they look */ sit?: number; turn?: number; /** both hands hold a broom up, 0..1, and beyond that they push with it */ tool?: number; /** what they wear over it: which one of COATS, 0 is none */ coat?: number; /** they stand on the ceiling: y is how high that is */ hang?: boolean; /** the light they stand in comes from below */ low?: boolean; /** they lie on their back, x and z is where their hips are, and they face away from where their head is: how far their arms and legs are spread (rad) */ lie?: [number, number]; /** what they have on, from 1. 0: what everybody has on */ dress?: number;
   /** how much of them there is, 0..1 */ veil: number; light: number[]; /** 1: they are there. 2: they are in what floors and water show */ on: number;
 }
 
@@ -70,7 +73,7 @@ export interface FrameOpts {
   oldMix: number; flick: number; /** what lamps that are not steady add to the light, as a colour: a bad tube, or a film. Then the same for the light that came along from the last place */ lamp: number[]; time: number; dt: number;
   fog: [number, number, number, number];
   /** planar reflection height, or null */
-  reflY: number | null; reflK?: number; waterY: number | null; soak: number[];
+  reflY: number | null; reflK?: number; waterY: number | null; soak: number[]; /** how high up there is a mirror that they look into, and who is to be seen in nothing but that */ foil?: number | null; above?: Body[];
   mirror?: { move?: Moves; g: GpuSheet; pose: Pose; plane: [number, number, number, number]; free: Iso; vis?: VisibleSet | null; lamp?: number[]; /** who is to be seen in it */ folk?: Body[]; /** they are close to it: as sharp as everything else */ fine?: boolean; /** what is up in it is down here: how high up two things are together that change places. Left stays left then, so it is no mirror at all */ turn?: number; /** how much of its colour it has lost, 0..1. Right in front of one there is no glass */ clear?: number } | null;
   /** things that are somewhere else than where they were built, or nowhere: by how much, or null */ move?: Moves; /** what the lamps of the lift show, see gen/props_cabin.ts */ lift?: number[] | null;
   screen?: { g: GpuSheet; pose: Pose; free: Iso; vis?: VisibleSet | null; lamp?: number[]; /** a wide one: what it sees, up from the middle and across */ wide?: [number, number]; /** the same for one that is not */ tan?: number; /** it is looked at closely, and it may be in the picture itself */ fine?: boolean; move?: Moves; folk?: Body[] } | null;
@@ -90,7 +93,7 @@ export interface FrameOpts {
 }
 
 /** which of the programs for whole places this one needs, see HALLS */
-const like = (s: Sheet): number => (s.tags.sea ? 1 : 0) | (s.tags.rain ? 2 : 0);
+const like = (s: Sheet): number => (s.tags.sea ? 1 : 0) | (s.tags.rain ? 2 : 0) | (s.sun ? 4 : 0);
 /** is it in view where it is now? It may have gone further than from one cell to the next */
 /** could it be in view, wherever it has swung to? */
 /** somebody walks about with it */ const roams = (t: Turn): boolean => Math.hypot(t.hop[0], t.hop[2]) > 1;
@@ -101,14 +104,14 @@ export interface Piece { g: GpuSheet; m: M4; eye: V3; k: number; free: Iso; /** 
 
 export class Renderer {
   gl: GL; mats!: MatTextures; matTex: WebGLTexture; atlas!: WebGLTexture; private paint: Prog[];
-  /** for almost every place. */ private plain: Prog; /** the same for places by the sea and for those where it rains, made when the first one of them is there: see HALLS */ private halls: (Prog | null)[] = [null, null, null, null]; /** the one of them for the place that is being drawn */ private main: Prog; /** the rain itself */ private drip: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array } | null = null; /** what light the rain was in where they have just been, for the cells of the place they are in now */ private shone = new Map<number, number[]>(); /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
+  /** for almost every place. */ private plain: Prog; /** the same for places by the sea and for those where it rains, made when the first one of them is there: see HALLS */ private halls: (Prog | null)[] = SH.HALLS.map(() => null); /** the one of them for the place that is being drawn */ private main: Prog; /** the rain itself */ private drip: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array } | null = null; /** what light the rain was in where they have just been, for the cells of the place they are in now */ private shone = new Map<number, number[]>(); /** knows everything the first one knows, and all that is rarely seen. It takes a few seconds longer, and nobody has to wait for it before they go in */ private rare: Prog; /** what is outside, see yard.ts: the yard, and the drum. They are made as soon as there is a window to look out of */ private sights: (Prog | null)[] = [null, null]; private copy: Prog; private ssao: Prog; private shine: Prog; private aoBlur: Prog; private down: Prog; private up: Prog; private expo: Prog; private post: Prog; private diff: Prog; private blit: Prog; private easel: Prog; private ground: Prog;
   private empty: WebGLVertexArrayObject; private black: WebGLTexture; /** footprints: made when there are any for the first time */ private sole: { p: Prog; vao: WebGLVertexArrayObject; buf: WebGLBuffer; l: Float32Array | null } | null = null;
   old: RT; private copyVao: WebGLVertexArrayObject; private copyBuf: WebGLBuffer;
   private ms: { fb: WebGLFramebuffer; c: WebGLRenderbuffer; n: WebGLRenderbuffer; d: WebGLRenderbuffer } | null = null;
   /** which way glazed surfaces face and how much they shine; and what they mirror */
   private face!: WebGLTexture; private glint!: RT;
   private hdr!: RT; private ao1!: RT; private ao2!: RT; private bloom: RT[] = []; private bloomUp: RT[] = []; private exp: [RT, RT]; private expI = 0;
-  private refl: RT | null = null; private under: RT | null = null; private mir: RT | null = null; private scr: RT; private big: RT | null = null; private duo: [RT, RT] | null = null; private photos: WebGLTexture | null = null; private wall: [number, number] = [0, 0]; /** which of the two is on */ private shown: WebGLTexture;
+  private refl: RT | null = null; /** what a mirror overhead shows */ private over: RT | null = null; private under: RT | null = null; private mir: RT | null = null; private scr: RT; private big: RT | null = null; private duo: [RT, RT] | null = null; private photos: WebGLTexture | null = null; private wall: [number, number] = [0, 0]; /** which of the two is on */ private shown: WebGLTexture;
   w = 0; h = 0; samples = 4; scale = 1; firstExpo = true;
   P: M4 = m4(); V: M4 = m4(); VP: M4 = m4();
   /** what somebody looks like */ man: GpuSheet | null = null; private now = [0, 0, 0];
@@ -162,7 +165,7 @@ export class Renderer {
   settle(g: GpuSheet, vis: VisibleSet): boolean { const l = this.odd(g, vis); if (!this.whole()) { for (const m of l) this.missing.add(m); return false; } const now = new Set(l); for (const m of this.missing) if (!now.has(m)) this.missing.delete(m); return !this.missing.size; }
   private by(g: GpuSheet): Prog { return (this.main = this.halls[like(g.b.sheet)]!); }
   /** is everything there that is needed to draw this place? If not, it is being made */
-  can(b: Built): boolean { const k = like(b.sheet), a = (this.halls[k] ??= new Prog(this.gl, SH.VS_MAIN, SH.HALLS[k][0], SH.HALLS[k][1])).done(), c = !b.rain || (this.drip ??= { p: new Prog(this.gl, VS_RAIN, FS_RAIN, 'rain'), ...rainVao(this.gl), l: new Float32Array(0) }).p.done(); const e = !b.cloud || (this.nimbus ??= { p: new Prog(this.gl, VS_CLOUD, FS_CLOUD, 'cloud'), vao: this.gl.createVertexArray()! }).p.done(); return (!b.sheet.rotor || this.through(2).done()) && a && c && e; }
+  can(b: Built): boolean { const k = like(b.sheet), a = (this.halls[k] ??= new Prog(this.gl, SH.VS_MAIN, SH.HALLS[k][0], SH.HALLS[k][1])).done(), c = !b.rain || (this.drip ??= { p: new Prog(this.gl, VS_RAIN, FS_RAIN, 'rain'), ...rainVao(this.gl), l: new Float32Array(0) }).p.done(); const e = !b.cloud || (this.nimbus ??= { p: new Prog(this.gl, VS_CLOUD, FS_CLOUD, 'cloud'), vao: this.gl.createVertexArray()! }).p.done(); const f = !b.sheet.sun || this.through(3).done(); return (!b.sheet.rotor || this.through(2).done()) && a && c && e && f; }
   private nimbus: { p: Prog; vao: WebGLVertexArrayObject } | null = null;
   /** what hangs in the air. Its far side is drawn, so it is there for those who are inside it as well */
   private cloudy(g: GpuSheet, vp: M4, eye: Pose, vis: VisibleSet | null, c: Cloudy, o: { fog: number[]; time: number; gain?: number }): void {
@@ -183,8 +186,8 @@ export class Renderer {
     if (w === this.w && h === this.h) return;
     const gl = this.gl; this.w = w; this.h = h;
     if (this.ms) { gl.deleteFramebuffer(this.ms.fb); gl.deleteRenderbuffer(this.ms.c); gl.deleteRenderbuffer(this.ms.n); gl.deleteRenderbuffer(this.ms.d); this.ms = null; } if (this.face) gl.deleteTexture(this.face);
-    for (const r of [this.hdr, this.glint, this.ao1, this.ao2, this.refl, this.under, this.mir, ...this.bloom, ...this.bloomUp]) freeRT(gl, r);
-    this.refl = this.under = this.mir = null;
+    for (const r of [this.hdr, this.glint, this.ao1, this.ao2, this.refl, this.over, this.under, this.mir, ...this.bloom, ...this.bloomUp]) freeRT(gl, r);
+    this.refl = this.over = this.under = this.mir = null;
     if (this.samples > 1) {
       const c = gl.createRenderbuffer()!, n = gl.createRenderbuffer()!, d = gl.createRenderbuffer()!, fb = gl.createFramebuffer()!;
       gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA16F, w, h);
@@ -311,7 +314,7 @@ export class Renderer {
   /** how the lamps that are not steady were in the last picture */ private lately: number[] = [0, 0, 0];
   /** opaque geometry of one sheet into the bound framebuffer */
   /** what the lamps of the lift show */ private lit: number[] = OFF; /** what is on the glass of the washing machine */ private suds: number[] = DRY; /** who is at the windows over there */ private yard: number[] = NOBODY; private tub: number[] = STILL;
-  private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; /** only the things, not the room they are in */ bare?: boolean; /** see uDye */ dye?: [number, number]; /** what else is drawn before everything that one can see through */ inner?: () => void; folk?: Body[]; /** see Body.on */ pass?: number; /** see game/soles.ts */ soles?: Float32Array | null; /** how it rains, and whether the drops are drawn as well or only what they do to the floor */ rain?: Rainfall; drops?: boolean; /** the cloud, if there is one */ cloud?: Cloudy | null }): void {
+  private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; /** only the things, not the room they are in */ bare?: boolean; /** see uDye */ dye?: [number, number]; /** what else is drawn before everything that one can see through */ inner?: () => void; folk?: Body[]; /** see Body.on */ pass?: number; /** see game/soles.ts */ soles?: Float32Array | null; /** how it rains, and whether the drops are drawn as well or only what they do to the floor */ rain?: Rainfall; drops?: boolean; /** the cloud, if there is one */ cloud?: Cloudy | null; /** what is to be seen in the mirror overhead */ over?: RT | null }): void {
     const q = o.soak, gl = this.gl, b = g.b, s = b.sheet, t = s.tile, rays = this.shafts(g, vis, eye, o.time, !!o.clip);
     const hung = this.hung?.g === g ? this.hung : null, clear = !hung && this.glazed?.g === g ? this.glazed : null, cast = !hung && !clear && this.thrown?.g === g ? this.thrown : null, cs = [1, 0, -1, 0][free.k], sn = [0, 1, 0, -1][free.k], near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL;
     /** what a shader has to know about this view */
@@ -320,13 +323,13 @@ export class Renderer {
       .f2('uLMSize', ATLAS_W, g.h).f4('uFree', cs, sn, near(free.tx), near(free.tz)).f('uFreeY', near((free.ty ?? 0) / CELL / 100)).f3('uEye', eye.x, eye.y, eye.z).f2('uYaw', Math.cos(eye.yaw), Math.sin(eye.yaw)).f4('uPin', 0, 0, 0, 0).f4('uTurn', s.rotor?.x ?? 0, s.rotor?.z ?? 0, s.rotor ? Math.sin(this.spin) : 0, s.rotor ? Math.cos(this.spin) : 0).f('uOldMix', o.oldMix).f('uFlick', o.flick).f3('uLamp', o.lamp[0], o.lamp[1], o.lamp[2]).f3('uLampOld', o.lamp[3], o.lamp[4], o.lamp[5]).f('uTime', o.time)
       .f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]).f2('uRes', o.w, o.h).f('uReflY', o.reflY ?? 0).f('uReflOn', o.reflY != null ? 1 : 0).f('uReflK', o.reflK ?? 1).f('uZoom', Math.hypot(vp[1], vp[5], vp[9]) / 2).f('uGain', o.gain ?? 1).f2('uDye', o.dye?.[0] ?? 0, o.dye?.[1] ?? 0).f4('uSuds', this.suds[0], this.suds[1], this.suds[2], this.suds[3])
       .f4('uWater', o.waterY ?? 0, Math.min(12, this.rings.length >> 2), 0, o.waterY != null ? 1 : 0).f('uTide', +(g.b.sheet.tags.tide ?? -99)).f4('uShore', ...surf(o.time)).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip ? 1 : 0).f4('uClip', ...((o.clip ?? [0, 0, 0, 1]) as [number, number, number, number]));
-    rays(p); if (s.tags.rain) { const r = o.rain ?? DROUGHT; p.f4('uDrip', r.clock[0], r.clock[1], r.clock[2], r.clock[3]).v4('uDry[0]', new Float32Array(r.dry)); } if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
+    rays(p); if (s.tags.rain) { const r = o.rain ?? DROUGHT; p.f4('uDrip', r.clock[0], r.clock[1], r.clock[2], r.clock[3]).v4('uDry[0]', new Float32Array(r.dry)); } if (s.sun) p.f4('uSun', s.sun.x, s.sun.y, s.sun.z, SUNLIT).f4('uHall', ...s.sun.box); else p.f4('uSun', 0, 0, 0, 0); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
-    const prints: Item[] = [], rest: Item[] = [], views: Item[][] = [[], [], []], late = (x: number, z: number, l: PropMesh[], t?: Turn): void => { const a = l.filter((m) => m.rCount && !this.missing.has(m)), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length) for (const k of [0, 1, 2]) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w, t]); } if (a.length && able) rest.push([x, z, a, t]); if (c.length) prints.push([x, z, c, t]); };
+    const prints: Item[] = [], rest: Item[] = [], views: Item[][] = KINDS.map(() => []), late = (x: number, z: number, l: PropMesh[], t?: Turn): void => { const a = l.filter((m) => m.rCount && !this.missing.has(m)), c = l.filter((m) => m.pCount || m.qCount), v = l.filter((m) => m.wCount); if (v.length) for (const k of KINDS) { const w = v.filter((m) => sight(s, m) === k); if (w.length && this.sights[k]?.done()) views[k].push([x, z, w, t]); } if (a.length && able) rest.push([x, z, a, t]); if (c.length) prints.push([x, z, c, t]); };
     const draw = (st: number, n: number) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, st * 4); this.stats.draws++; this.stats.tris += n / 3; };
     let from = 0, till = 0; const more = (st: number, n: number) => { if (st === till) { till += n; return; } if (till > from) draw(from, till - from); from = st; till = st + n; }, done = () => { if (till > from) draw(from, till - from); from = till = 0; }; // things that lie side by side in the buffer go out together
-    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l, t] of rest) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.rStart, m.rCount); done(); if (t) this.swung(r); } this.main.use(); } for (const k of [0, 1, 2]) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k === 2 ? [] : k ? this.tub : this.yard, q = this.behind; if (k === 2) r.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l, t] of views[k]) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.wStart, m.wCount); done(); if (t) this.swung(r); } this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); if (g.cloud) { const c = o.cloud?.of === g ? o.cloud : filmed(b, eye.x, eye.z, o.time, o.lamp); if (c) this.cloudy(g, vp, eye, vis, c, o); } if (o.drops && b.rain) this.pour(g, vp, eye, vis, o.rain ?? DROUGHT, [cs, sn, near(free.tx), near(free.tz)], o); };
+    const finish = (): void => { if (o.soles) this.feetOf(g, vp, eye, o.soles, o.fog, [cs, sn, near(free.tx), near(free.tz)], o.time, vis); this.people(g, o.folk, o.pass ?? 1); if (rest.length) { const r = odd(); for (const [x, z, l, t] of rest) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.rStart, m.rCount); done(); if (t) this.swung(r); } this.main.use(); } for (const k of KINDS) if (views[k].length) { const r = tell(this.sights[k]!), n = k ? 'uTub' : 'uYard', l = k > 1 ? [] : k ? this.tub : this.yard, q = this.behind; if (k === 3) r.tex('uRefl', 9, o.over ? o.over.tex : this.black).f4('uFoil', o.over ? 1 : 0, s.sun ? s.sun.y - (s.floorH[views[k][0][2][0].cells[0]] ?? 0) / 100 : 9, 0, 0); if (k === 2) r.f3('uGlow[0]', q[0], q[1], q[2]).f3('uGlow[1]', q[3], q[4], q[5]).f4('uWho', q[6], q[7], q[8], q[9]).f4('uLeft', q[10], q[11], q[12], q[13]); for (let i = 0; i < l.length; i += 4) r.f4(`${n}[${i / 4}]`, l[i], l[i + 1], l[i + 2], l[i + 3]); for (const [x, z, l, t] of views[k]) { r.f2('uShift', x, z); if (t) this.swung(r, t); for (const m of l) more(m.wStart, m.wCount); done(); if (t) this.swung(r); } if (k === 3) r.tex('uRefl', 9, o.reflY != null && this.refl ? this.refl.tex : this.black); this.main.use(); } if (o.inner) { o.inner(); told = false; tell(this.by(g)); gl.bindVertexArray(g.vao); } this.prints(prints, more, done, able ? odd : null); if (g.cloud) { const c = o.cloud?.of === g ? o.cloud : filmed(b, eye.x, eye.z, o.time, o.lamp); if (c) this.cloudy(g, vp, eye, vis, c, o); } if (o.drops && b.rain) this.pour(g, vp, eye, vis, o.rain ?? DROUGHT, [cs, sn, near(free.tx), near(free.tz)], o); };
     if (t) { // the same block again and again, as far as one can see
       const px = eye.x / CELL, pz = eye.z / CELL, o0 = o.move;
       for (const [i, j, cells] of this.blocks(s, vis)) {
@@ -369,9 +372,9 @@ export class Renderer {
   }
   private people(g: GpuSheet, l: Body[] | undefined, pass: number): void {
     const gl = this.gl, p = this.main, q = this.man; if (!q || !l || !l.some((b) => b.on & pass)) return; const m = q.b.propMeshes[0], o = q.b.sheet.props[0]; gl.bindVertexArray(q.vao); p.f2('uShift', -o.x, -o.z);
-    for (const shade of pass === 1 ? [false, true] : [false]) {
+    const all = pass === 1 || !!g.b.sheet.sun; for (const shade of all ? [false, true] : [false]) {
       if (shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); }
-      for (const b of l) if (b.on & pass) { p.f4('uManA', b.x, b.y, b.z, 1).f4('uManB', Math.sin(b.yaw), Math.cos(b.yaw), b.size, (b.turn ?? 0) * (b.hang ? -1 : 1)).f4('uManD', b.sit ?? 0, b.tool ?? 0, b.hang ? -1 : 1, b.low ? -1 : 1).f4('uManC', b.phase, b.step, Math.max(-0.8, Math.min(0.75, b.nod ?? 0)), b.arm ?? 0).f4('uManL', b.light[0], b.light[1], b.light[2], b.coat ?? 0).f('uVeil', b.veil < 1 ? b.veil : 2); /* one number in 65536 is exactly 1 */ const n = shade ? m.pCount : m.iCount; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, (shade ? m.pStart : m.iStart) * 4); this.stats.draws++; this.stats.tris += n / 3; }
+      for (const b of l) if (b.on & pass) { p.f4('uManA', b.x, b.y, b.z, 1).f4('uManB', Math.sin(b.yaw), Math.cos(b.yaw), b.size, (b.turn ?? 0) * (b.hang ? -1 : 1)).f4('uManD', b.lie ? -1 : b.sit ?? 0, b.tool ?? 0, b.hang ? -1 : 1, b.low ? -1 : 1).f4('uManC', b.lie ? b.lie[0] : b.phase, b.lie ? b.lie[1] : b.step, Math.max(-0.8, Math.min(0.75, b.nod ?? 0)), b.arm ?? 0).f4('uManL', b.light[0], b.light[1], b.light[2], b.coat || -(b.dress ?? 0)).f('uVeil', b.veil < 1 ? b.veil : 2); /* one number in 65536 is exactly 1 */ const n = shade ? m.pCount : m.iCount; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, (shade ? m.pStart : m.iStart) * 4); this.stats.draws++; this.stats.tris += n / 3; }
       if (shade) { gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); }
     }
     p.f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f2('uShift', 0, 0); gl.bindVertexArray(g.vao);
@@ -425,11 +428,11 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.seenTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.w, s.h, gl.RED, gl.UNSIGNED_BYTE, b); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); return this.seenTex;
   }
   /** the scene upside down below y = ry, into this.refl. Only what is in view: the visible set follows the light over glossy floors, too */
-  private reflect(g: GpuSheet, q: Pose, vp: M4, ry: number, free: Iso, vis: VisibleSet | null, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; folk?: Body[]; move?: Moves; rain?: Rainfall; cloud?: Cloudy | null }): void {
-    const gl = this.gl, r = this.refl!, VP = m4mul(m4(), vp, reflect([0, 1, 0, -ry])), seen = vis ? this.seen(g.b.sheet, vis) : null;
+  private reflect(g: GpuSheet, q: Pose, vp: M4, ry: number, free: Iso, vis: VisibleSet | null, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; folk?: Body[]; move?: Moves; rain?: Rainfall; cloud?: Cloudy | null }, /** what is below ry instead, for a mirror overhead */ over?: RT): void {
+    const gl = this.gl, r = over ?? this.refl!, VP = m4mul(m4(), vp, reflect([0, 1, 0, -ry])), seen = vis ? this.seen(g.b.sheet, vis) : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, r.fb); gl.viewport(0, 0, r.w, r.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW);
-    this.scene(g, VP, { ...q, y: 2 * ry - q.y }, free, vis, { ...com, w: r.w, h: r.h, clip: [0, 1, 0, -ry - 0.002], reflY: null, seen, pass: 2 });
-    gl.frontFace(gl.CCW); gl.bindTexture(gl.TEXTURE_2D, r.tex); gl.generateMipmap(gl.TEXTURE_2D);
+    this.scene(g, VP, { ...q, y: 2 * ry - q.y }, free, vis, { ...com, w: r.w, h: r.h, clip: over ? [0, -1, 0, ry - 0.002] : [0, 1, 0, -ry - 0.002], reflY: null, seen, pass: 2 });
+    gl.frontFace(gl.CCW); if (over) return; gl.bindTexture(gl.TEXTURE_2D, r.tex); gl.generateMipmap(gl.TEXTURE_2D);
   }
 
   /** a picture that is right from one place: what is there, and what is in the way here. hung: it is to be seen in g */
@@ -533,10 +536,11 @@ export class Renderer {
       if (!this.refl) this.refl = this.makeRefl(rw, rh);
       this.reflect(o.g, q, this.VP, ry, o.free, o.vis, { ...com, folk: o.folk, move: o.move });
     }
+    if (o.foil != null) this.reflect(o.g, q, this.VP, o.foil, o.free, o.vis, { ...com, folk: [...(o.folk ?? []), ...(o.above ?? [])], move: o.move }, (this.over ??= this.makeRefl(w, h)));
 
     // --- main view
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(o.fog); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
-    this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: o.move, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
+    this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: o.move, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
     if (this.ms) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hdr.fb); const [c0, c1] = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
       gl.readBuffer(c0); gl.drawBuffers([c0, gl.NONE]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c1); gl.drawBuffers([gl.NONE, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c0); gl.drawBuffers([c0, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
@@ -574,14 +578,15 @@ export class Renderer {
    * Proof of a swap: render the player's camera in the sheet they are leaving (before the light is captured)
    * and in the one they enter (after), and compare. No culling, no post, so nothing can hide a difference.
    */
-  private snapRT: RT | null = null; private snapRefl: RT | null = null;
-  snap(q: { g: GpuSheet; pose: Pose; free: Iso; oldMix: number; vis: VisibleSet; art?: FrameOpts['art']; move?: Moves; beam?: FrameOpts['beam'] }, tanV: number, asp: number, com: { flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; rain?: Rainfall; cloud?: Cloudy | null }, W = 480): Float32Array {
+  private snapRT: RT | null = null; private snapRefl: RT | null = null; private snapOver: RT | null = null;
+  snap(q: { g: GpuSheet; pose: Pose; free: Iso; oldMix: number; vis: VisibleSet; art?: FrameOpts['art']; move?: Moves; beam?: FrameOpts['beam'] }, tanV: number, asp: number, com: { flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; foil?: number | null; above?: Body[]; rain?: Rainfall; cloud?: Cloudy | null }, W = 480): Float32Array {
     const gl = this.gl, H = Math.round(W / asp);
-    if (!this.snapRT || this.snapRT.w !== W || this.snapRT.h !== H) { freeRT(gl, this.snapRT); freeRT(gl, this.snapRefl); this.snapRT = makeRT(gl, W, H, gl.RGBA16F, gl.NEAREST, true); this.snapRefl = this.makeRefl(W * 2, H * 2); /* finer than in play: a lamp's glint must not hang on one pixel */ }
+    if (!this.snapRT || this.snapRT.w !== W || this.snapRT.h !== H) { freeRT(gl, this.snapRT); freeRT(gl, this.snapRefl); freeRT(gl, this.snapOver); this.snapOver = null; this.snapRT = makeRT(gl, W, H, gl.RGBA16F, gl.NEAREST, true); this.snapRefl = this.makeRefl(W * 2, H * 2); /* finer than in play: a lamp's glint must not hang on one pixel */ }
     const P = m4persp(m4(), tanV, asp, NEAR, 140), p = q.pose, VP = m4mul(m4(), P, m4view(m4(), p.x, p.y, p.z, p.yaw, p.pitch, p.roll)), ry = com.waterY ?? com.reflY ?? null, keep = this.refl; this.state3d(); this.hung = this.glazed = this.thrown = null; if (q.beam) this.cast(q.g, q.beam); if (q.art) this.fresco(q.g, q.art, q.free, tanV, { ...com, oldMix: q.oldMix }); this.refl = this.snapRefl;
     if (ry != null) this.reflect(q.g, p, VP, ry, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, rain: com.rain, cloud: com.cloud, move: q.move });
+    if (com.foil != null) this.reflect(q.g, p, VP, com.foil, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, folk: com.above, move: q.move }, (this.snapOver ??= this.makeRefl(W * 2, H * 2)));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.snapRT.fb); gl.viewport(0, 0, W, H); this.clear(com.fog);
-    this.scene(q.g, VP, p, q.free, null, { ...com, drops: true, reflY: ry, oldMix: q.oldMix, w: W, h: H, move: q.move });
+    this.scene(q.g, VP, p, q.free, null, { ...com, drops: true, reflY: ry, over: com.foil != null ? this.snapOver : null, oldMix: q.oldMix, w: W, h: H, move: q.move });
     if (ry != null && com.waterY != null) { // the water sheet itself, over black: what it reflects is what matters here
       const m = this.by(q.g).use(); m.tex('uScreen', 7, this.black).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(q.g.vao); gl.disable(gl.CULL_FACE); this.pond(q.g, null); gl.enable(gl.CULL_FACE);
     }

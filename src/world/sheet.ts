@@ -11,7 +11,7 @@
 import { DX, DZ, Iso, isoCX, isoCZ, isoPX, isoPZ } from '../core/iso.ts';
 import { hashInts, hashStr, mix32 } from '../core/rng.ts';
 import type { Hall } from '../gen/halls.ts';
-import { GLOSSY, L, MATS } from './mats.ts';
+import { GLOSSY, L, M, MATS } from './mats.ts';
 import { rimOfFloor, type Spiral } from './spiral.ts';
 import { beams } from './sun.ts';
 
@@ -141,6 +141,8 @@ export interface Sheet {
   cabin?: import('../gen/cabin.ts').Cabin;
   /** the door that goes round, if it is in one of the walls here */
   rotor?: import('../gen/rotor.ts').Rotor;
+  /** half a sun under a mirror: where its middle is, how large it is, and from where to where its hall goes (all in m: x, z, x, z) */
+  sun?: { x: number; y: number; z: number; r: number; box: [number, number, number, number] };
   /** the round staircase, if it comes through the ceiling or the floor of this place */
   spiral?: Spiral;
   /** what was cut out of the room somebody was standing in, see SheetSpec.lift */
@@ -319,7 +321,7 @@ export function computeDescriptors(s: Sheet): void {
   let mn = 1e9, mx = -1e9;
   for (let z = 0; z < s.h; z++) for (let x = 0; x < s.w; x++) {
     const c = z * s.w + x;
-    s.gloss[c] = s.open[c] && (s.wet[c] || damp(s, c) || (!s.tilt[c] && (MATS[s.fMat[c]]?.rough ?? 1) <= GLOSSY)) ? 1 : 0;
+    s.gloss[c] = s.open[c] && (s.wet[c] || damp(s, c) || (!s.tilt[c] && (MATS[s.fMat[c]]?.rough ?? 1) <= GLOSSY)) ? 1 : 0; if (s.open[c] && s.cMat[c] === M.foilCeil) s.gloss[c] |= 2;
     if (!s.open[c]) continue;
     if (s.floorH[c] < mn) mn = s.floorH[c];
     if (ceilTop(s, c) > mx) mx = ceilTop(s, c);

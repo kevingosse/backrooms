@@ -42,11 +42,16 @@ export interface Hall {
 }
 export const moveHall = (h: Hall | null, T: Iso): Hall | null => h && { ...h, L: isoMul(T, h.L) };
 /** Halls go on for as long as there is room for them. A room where a film is shown does not: it is as wide as its screen, and as long as it takes to look at that. Such a hall is all of one bay */
-export function enclosed(h: Pick<Hall, 'kind'> | null | undefined): boolean { return h?.kind === 'screen'; }
+export function enclosed(h: Pick<Hall, 'kind'> | null | undefined): boolean { return h?.kind === 'screen' || pure(h); }
+/** there is nothing in it but what it has been built for. Nobody has put a chair there, or a note on the wall */
+export function pure(h: Pick<Hall, 'kind'> | null | undefined): boolean { return h?.kind === 'sun'; }
 /** is this cell of the sheet a part of it? */
 export function goesOn(h: Hall | null, x: number, z: number): boolean { if (!enclosed(h)) return true; const i = isoInv(h!.L), u = isoCX(i, x, z), v = isoCZ(i, x, z); return u >= 0 && v >= 0 && u < h!.px && v < h!.pz; }
 /** how much lower the floor is there than where one comes in (cm): twelve rows, and every one of them can see over the one in front */
-export function fall(h: Hall | null, x: number, z: number): number { return enclosed(h) ? 16 * Math.max(0, Math.min(12, 16 - isoCZ(isoInv(h!.L), x, z))) : 0; }
+export function fall(h: Hall | null, x: number, z: number): number { return h?.kind === 'screen' ? 16 * Math.max(0, Math.min(12, 16 - isoCZ(isoInv(h!.L), x, z))) : 0; }
+
+/** no doors there: into an auditorium one comes from behind, and nobody walks out of the sun */
+export function shut(h: Hall | null, x: number, z: number): boolean { return h?.kind === 'sun' ? isoCZ(isoInv(h.L), x, z) < 3 : fall(h, x, z) > 32; }
 
 type Idea = Omit<Hall, 'L' | 'seed'> & { ceil: number; fm?: number; wm?: number; cm?: number };
 interface Plan { w: [number, number]; h: [number, number]; /** instead of w and h: which parts of the pattern may be cut out, from u0, v0 to u1, v1 */ cut?: readonly (readonly [number, number, number, number])[]; make(r: RNG): Idea; lamp: { type: string; px: number; pz: number; int: [number, number] } }
@@ -226,7 +231,10 @@ const PLANS: Partial<Record<number, readonly (readonly [Plan, number])[]>> = {
   [WEATHER]: [[{ // it comes out of the ceiling, and nobody gets wet. See game/rain.ts
     w: [18, 36], h: [18, 36], lamp: { type: 'batten', px: 3, pz: 6, int: [22, 26] },
     make(r) { return { ...DRY, kind: 'rain', ceil: r.pick([390, 390, 450]), px: 6, pz: 6, wm: M.rainWall, fm: M.rainFloor, cm: M.rainCeil }; },
-  }, 3]],
+  }, 3], [{ // half a sun, and a ceiling that has the other half. See render/foil.ts and game/above.ts
+    w: [0, 0], h: [0, 0], lamp: { type: 'none', px: 6, pz: 6, int: [7, 8] }, cut: [[0, 0, 14, 30], [0, 0, 14, 27], [0, 0, 14, 24]],
+    make() { return { ...DRY, kind: 'sun', ceil: 900, px: 14, pz: 30, wm: M.sunWall, fm: M.sunFloor, cm: M.foilCeil }; },
+  }, 1.5]],
 };
 /** what was not right about it. No two of them next to each other are wrong in the same way */
 const WRONG = ['two', 'up', 'big', 'small', 'back', 'in', 'door', 'pics', 'many', 'none', 'who', 'dog', 'lying', 'low', 'high', 'swap', 'dark', 'clay', 'paper', 'right'] as const;
@@ -256,6 +264,7 @@ export function tunnels(g: Gen, R: Room): void {
 export const MOODS: Record<string, { fog: [number, number, number, number]; bright: number; /** where there is no end to it: how bright it is there, compared with the rest */ end?: number; water: readonly [number, number, number, number, number, number, number] }> = {
   beach: { fog: [0.62, 0.7, 0.7, 0.006], bright: 1.35, water: [1.1, 0.2, 0.12, 0.8, 0.05, 0.2, 0.2] },
   rain: { fog: [0.2, 0.235, 0.25, 0.014], bright: 1.2, water: CLEAR },
+  sun: { fog: [0.17, 0.068, 0.007, 0.0075], bright: 1.05, water: CLEAR },
   rings: { fog: [0.05, 0.085, 0.06, 0.03], bright: 1.1, end: 0.07, water: [0.95, 0.1, 0.3, 1, 0.02, 0.12, 0.065] },
   runway: { fog: [0.010, 0.016, 0.034, 0.007], bright: 1.7, water: CLEAR },
   walk: { fog: [0.95, 1.16, 1.12, 0.018], bright: 1.85, water: [0.5, 0.075, 0.06, 0.8, 0.04, 0.15, 0.15] },
@@ -392,6 +401,11 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
   if (h.kind === 'collection') { // one light for each of them
     const i = mod(U, 4) + 4 * mod(V, 3), order = all.shuffle(EXHIBITS.map((_, k) => k).filter((k) => k !== VISITOR)), k = i === 5 ? VISITOR : order[i], e = EXHIBITS[k], t = q.int(4), W = e.w ?? 1.1, L = e.l ?? W, a = Math.min(2.4, L / 2 / CELL + 0.45), b = Math.min(2.4, W / 2 / CELL + 0.45);
     o.push({ t: 'exhibit', u: 3, v: 3, yaw: t * 90, p: { k }, r: t & 1 ? b : a, ru: t & 1 ? a : b, solid: true, off: true });
+  }
+  if (h.kind === 'sun') { // the sun, the mirror, and what people had their heads on
+    const W = h.px, L = h.pz; o.push({ t: 'bigsun', u: W / 2, v: w, yaw: 180, full: true, top: true, r: 0.02, ru: 3.6, wall: 0 }, { t: 'slip', u: W / 2 + 1.35, v: w, yaw: 180, y: 1.44, p: { t: 'THE SUN|PLEASE LEAVE IT ON.|IT TAKES A WHILE|TO COME BACK.', tilt: -2 }, wall: 0, r: 0.05 });
+    for (let v = 0; v < L; v += 3) for (let u = 0; u < W; u += 2) o.push({ t: 'foil', u: u + 1, v: v + 1.5, yaw: 0, top: true, hang: true, r: 1.3, ru: 0.8 });
+    const at: [number, number][] = []; for (let i = 0; i < 60 && at.length < 7; i++) { const u = all.range(1.6, W - 1.6), v = all.range(5, L - 4); if (at.some((p) => Math.hypot(p[0] - u, p[1] - v) < 2.6)) continue; at.push([u, v]); o.push({ t: 'rolled', u, v, yaw: all.irange(0, 359), p: { c: all.pick([0x3a4a5c, 0x5c4a38, 0x7a3128, 0x2c2e33, 0x6c6b52, 0x8a8578]) }, r: 0.3, off: true }); }
   }
   if (h.kind === 'rain') { // whatever is out there in it, it was there before
     const what = rained(h), n = mod(U, 6) + 6 * mod(V, 6); o.push({ t: 'gully', u: 0, v: 3, yaw: 0, r: 0.2 });
@@ -691,7 +705,7 @@ export function layHall(g: Gen, R: Room): void {
   const h = R.hall!, s = g.s, inv = isoInv(h.L), own = new Set(R.cells), U = (c: number): number => isoCX(inv, g.X(c), g.Z(c)), V = (c: number): number => isoCZ(inv, g.X(c), g.Z(c));
   if (h.kind === 'beach') beach(g, R, h, V); else if (h.water && h.water !== 'canal') { basins(g, R, h, own, U, V); stairways(g, R, h, own); }
   if (h.kind === 'street') street(g, R, h, own, U, V); if (h.kind === 'runway') for (const c of R.cells) if (!s.frozen[c]) s.fMat[c] = mod(U(c), h.px) < 12 ? M.roadWet : M.lawn;
-  if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') { tracks(g, R, h, own, U, V); if (h.water) for (const c of R.cells) if (!s.frozen[c] && s.floorH[c] < R.floor) s.wet[c] = 255; } if (enclosed(h)) for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
+  if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') { tracks(g, R, h, own, U, V); if (h.water) for (const c of R.cells) if (!s.frozen[c] && s.floorH[c] < R.floor) s.wet[c] = 255; } if (h.kind === 'screen') for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
   const o = DX.map((x, d) => x + DZ[d] * g.W); let low = false;
   for (const c of R.cells) { if (s.frozen[c]) continue; for (const e of [0, 3]) { const k = edgeOf(h, U(c), V(c), e), d = (e + h.L.k) & 3, n = c + o[d]; if (k === E_OPEN || !own.has(n) || s.frozen[n] || getEdge(s, g.X(c), g.Z(c), d) !== E_OPEN || R.clear?.has(c) || R.clear?.has(n)) continue; setEdge(s, g.X(c), g.Z(c), d, k); if (k === E_HALF) low = true; } }
   if (low) for (let again = true; again; ) { // a cubicle whose way in has ended up against a wall

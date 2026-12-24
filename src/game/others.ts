@@ -58,7 +58,7 @@ export class Others {
     for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) { const o = b.col[b.colList[i]]; if (o.y1 < f + 0.1 || o.y0 > f + 1.8) continue; const a = (o.yaw * Math.PI) / 180, u = x - o.x, v = z - o.z, lx = u * Math.cos(a) + v * Math.sin(a), lz = v * Math.cos(a) - u * Math.sin(a); if (o.t === 1 ? Math.hypot(u, v) < o.hx + 0.3 : Math.abs(lx) < o.hx + 0.3 && Math.abs(lz) < o.hz + 0.3) return false; } return true;
   }
   /** is there room for somebody? */
-  fits(x: number, z: number): boolean { const s = this.G.cur.s!, c = this.at(x, z); return c >= 0 && s.open[c] === 1 && !s.wet[c] && s.room[c] !== s.cabin?.room && s.room[c] !== s.rotor?.room && this.bare(x, z) && reached(this.G.cur.g!.b.way, s.w, x, z) && Math.abs(floorAt(s, c, x, z) / 100 - this.G.P.y) < 0.6; }
+  fits(x: number, z: number): boolean { const s = this.G.cur.s!, c = this.at(x, z); return c >= 0 && s.open[c] === 1 && !s.wet[c] && s.room[c] !== s.cabin?.room && s.room[c] !== s.rotor?.room && !(s.sun && s.cMat[c] === M.foilCeil) /* see above.ts */ && this.bare(x, z) && reached(this.G.cur.g!.b.way, s.w, x, z) && Math.abs(floorAt(s, c, x, z) / 100 - this.G.P.y) < 0.6; }
   /** a place somewhere around them, so and so far away, from which one can see them */
   private beside(r0: number, r1: number, l: { x: number; z: number }[], ok: (x: number, z: number) => boolean): [number, number] | null {
     const P = this.G.P, r = this.r; for (let i = 0; i < 14; i++) { const a = r.next() * Math.PI * 2, d = r.range(r0, r1), x = P.x + Math.sin(a) * d, z = P.z - Math.cos(a) * d, c = this.at(x, z); if (c < 0 || !this.V.has(c) || !this.fits(x, z) || l.some((o) => Math.hypot(o.x - x, o.z - z) < 0.82) || !ok(x, z)) continue; return [x, z]; } return null;
@@ -161,7 +161,7 @@ export class Others {
     if (T < this.next || (this.scan -= dt) > 0) return []; this.scan = 0.4; const s = G.cur.s!, b = G.cur.g!.b, f0 = P.y * 100; if (s.tags.loop) return [];
     for (let i = 0; i < 14; i++) {
       const a = P.yaw + (this.r.chance(0.5) ? 1 : -1) * this.r.range(1, 2.9), d = this.r.range(7, 19), x = P.x + Math.sin(a) * d, z = P.z - Math.cos(a) * d, c = this.at(x, z); if (c < 0 || !s.open[c] || s.wet[c] || s.tilt[c] || G.vis.has(c) || !reached(b.way, s.w, x, z)) continue; const y = floorAt(s, c, x, z); if (Math.abs(y - f0) > 60) continue;
-      let wet = 0, dry = 0; for (const u of [0.45, 0.58, 0.7, 0.8, 0.88, 0.94]) { const q = this.at(P.x + (x - P.x) * u, P.z + (z - P.z) * u); if (q < 0 || !s.open[q]) { wet = dry = -9; break; } if (s.wet[q]) wet++; else if (s.gloss[q] && s.floorH[q] === y) dry++; }
+      let wet = 0, dry = 0; for (const u of [0.45, 0.58, 0.7, 0.8, 0.88, 0.94]) { const q = this.at(P.x + (x - P.x) * u, P.z + (z - P.z) * u); if (q < 0 || !s.open[q]) { wet = dry = -9; break; } if (s.wet[q]) wet++; else if (s.gloss[q] & 1 && s.floorH[q] === y) dry++; }
       if (wet < 4 && (dry < 6 || this.r.chance(0.8))) continue; if (wet >= 4 && y < WATER) continue;
       this.V.compute(s, P.x, P.z, P.eye, a, -0.1, 0.3, 1); if (![-0.7, 0, 0.7].every((k) => { const e = this.at(x + Math.cos(a) * k, z + Math.sin(a) * k); return e >= 0 && s.open[e] && this.V.has(e); })) continue; // all of them, not an arm behind a corner
       const q: One = { ...this.like('water', 'w', x, y / 100, z, 2), yaw: Math.atan2(P.x - x, -(P.z - z)), size: 1, step: 0, phase: 0, veil: 1, age: 0, seen: 0, light: [] }; return [q];
