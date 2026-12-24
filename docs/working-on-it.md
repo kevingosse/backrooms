@@ -25,7 +25,7 @@ Whatever is pushed to `master` is built and [put online](https://kevingosse.gith
 | | |
 |---|---|
 | `src/core/`, `src/world/` | cells, fingerprints, what is visible, the search for identical views |
-| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-three rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `decor*.ts` what stands where, `props_*.ts` the objects |
+| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-five rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `decor*.ts` what stands where, `props_*.ts` the objects |
 | `src/build/` | meshes and baked light, in background threads |
 | `src/render/` | WebGL2 renderer and generated textures |
 | `src/game/director.ts` | decides **when** you are moved. All the pacing is here |
@@ -44,7 +44,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 |---|---|
 | `node test/all.mjs` | every check that needs a browser, one after the other |
 | `LONG=420 node test/soak.mjs 1 900 .5` | about an hour of play in 7 minutes; also watches memory and dead ends |
-| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `EYES=1` a wanderer who cannot go past a door with an eye in it, `WET=1` puts water into every hall, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
+| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `EYES=1` a wanderer who cannot go past a door with an eye in it, `WET=1` puts water into every hall, `SEA=1` with `AREA=2` makes them beaches, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
 | `node test/route.mjs 1,2 60 .5` | what a wanderer finds and when: new areas and rooms, the longest wait, how often it was put back or led on. With `LOST=1` it never looks for a way out |
 | `node test/endless.mjs 2,10 out.jpg` | walks across the seams of the endless halls and compares every one |
 | `node test/climb.mjs 1 8 out.jpg` | the same for corridors that climb |
@@ -61,6 +61,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/below.mjs out.jpg [versions]` | walks about over the heads of the people downstairs until one of them has had enough: do they get up, find the broom, knock right next to the feet, and sit down again once it is quiet? |
 | `node test/laundry.mjs out.jpg [versions]` | stands in front of the machine until it is done: is a room they know in it, does it turn round four times and rest, and is that room found afterwards the way it came out, but not before? |
 | `node test/yard.mjs out.jpg [versions]` | looks out of the large window until everything has happened that can happen out there, and turns round now and then: does the one opposite do what they do, is everybody gone when they look, and is what has been moved really in the way where it is now? Version 9: the small windows in other places |
+| `node test/shore.mjs out.jpg [seeds]` | walks along the water and looks back, twice, stands still, and goes to see who is in the huts: is there somebody else, does nothing ever appear while it is being looked at, and is nobody there in the end? |
 | `node test/wake.mjs out.jpg [area:seed]` | stands still in shallow water until somebody comes: are there rings where nobody is, do they only show in the water, do they stop in front of the player and go on past them, and is nobody there afterwards? |
 | `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |
 | `node test/where.mjs 1 1` | when a swap is not clean: which walls and floors the differing pixels belong to, and why. `EVIDENCE=2e-4 node test/soak.mjs …` keeps a picture of the worst swap even if it is that small |

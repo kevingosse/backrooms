@@ -33,6 +33,7 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 - `emit()` is for what gives light itself. Pictures that are lit by the room use `b.mat(…).quad(…)`.
 - `b.turning(from, x, z, w)` makes everything built since `from` go round an upright axis. It must stay inside its cell and cannot throw a shadow.
 - `b.afloat(from, x, z, n, big)` makes everything built since `from` bob and turn as if it lay on water, `qf: 1` to `3` as a parameter does the same with any thing (3 for something as large as a boat).
+- `qk: M.sand` makes any thing of sand, `qk` with another material of that.
 - Lamps that look right (parameter `i`): panel 6.5 to 10, slot 7 to 11, batten 17 to 34, downlight 32 to 92, dome 42 to 170, spotlight 1300 to 1700. A lamp that is lit has `on: 1`. High halls multiply by `(ceiling / 270) ** 1.1`.
 - Things made from hearsay need a bright place, or nobody sees what is wrong with them: `bright(D, R)` in `src/gen/decor_told.ts`.
 
@@ -44,6 +45,8 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 - `Sheet.dye` is a value per cell: 1 for something red that was in with it, 2 for far too much bleach. It changes the colour of everything in there, including the light that comes back from it. A room with an identity gets it through `spec.attractor.dye`, keeps its layout, and is a different room for the comparison.
 - From 8 up `Sheet.dye` says how high the water stood in that cell: 8 + (height above its floor) / 4 cm. `s.tags.tide` is the same level in metres and the same for the whole place, so the line runs straight through over steps, doors and things. Two places whose levels differ are never exchanged for each other.
 - Whether a hall is under water is up to `SOAK` in `src/gen/halls.ts`. A request with `want: ['flooded']` always gets one, with `tide: 172` a place that has been under water up to 1.72 m.
+- The beach (`beach()` in `src/gen/halls.ts`) has its water towards +v of the pattern. `Sheet.wave` says for each of its cells how far out it is and which way the sea lies, `offshore()` turns that into metres, and the mesher hands both on to the shaders in the vertex colours of floors, walls and water, with an alpha of 0 as the sign. `src/world/surf.ts` has the waves, for the shaders, the sound and the footprints alike.
+- What is only known when the whole place is there, like the plan made of sand, is filled in afterwards: push a closure to `g.after`, and recompute the `id` of the thing.
 - The mesher leaves out things that are not `fixed` and touch cells copied from another place.
 - A new area needs an entry in each of these: `world/mats.ts`, `gen/biomes.ts`, `gen/gen.ts`, `gen/make.ts`, `gen/halls.ts`, `gen/decor.ts`, `gen/drift.ts`, `gen/decor_told.ts`, `gen/decor_beyond.ts`, `gen/decor_season.ts`, `gen/decor_sea.ts`, `audio/sound.ts`, `game/scribe.ts`, `game/finds.ts`. Without an entry in `PLANS` (`halls.ts`) its endless places cannot be built. And run `npm run check` early: esbuild says nothing about a missing import, and then every place fails.
 - New materials go to the end of `M`. The ids must stay below 200.
@@ -61,7 +64,9 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 
 - GLSL is compiled in the browser, so `npm run check` says nothing about it. After a change look at one picture, or run `node test/boot.mjs`.
 - Water reflects next to nothing from close up: about a third of what is there at a distance of 7 m, half at 12 m. Whatever should be seen in it has to be that far away.
-- There are two versions of the main shader, made from the same text by `surfaces()`. The small one knows what is everywhere, and nobody gets in before it is ready. The large one also knows what is rarely seen, and draws only that. It is compiled in the background and takes seconds longer. So the branch of a rare surface goes into `RARE`, its helpers into `HELP`, and its id must not be in `PLAIN` (`src/world/mats.ts`).
+- There are three versions of the main shader, made from the same text by `surfaces()`. The small one knows what is everywhere, and nobody gets in before it is ready. The large one also knows what is rarely seen, and draws only that. It is compiled in the background and takes seconds longer. So the branch of a rare surface goes into `RARE`, its helpers into `HELP`, and its id must not be in `PLAIN` (`src/world/mats.ts`).
+- A third version, `FS_SEA`, is the small one with the sand, the waves and the painted sea. Places with `tags.sea` are drawn with it instead of the small one (`Renderer.by`). It is made when the first of them has been built, and that place is not handed over before it is ready (`Renderer.can`). Whatever only one kind of hall needs is best kept out of the other two like that: it had cost everybody a second at the start.
+- Footprints (`src/render/soles.ts`) are small pieces of ground that add light and take it away, blended with `ONE, SRC_ALPHA`. Where they are and who has left them is in `src/game/soles.ts`.
 - The loop over the eight beams in `shafts()` costs about 2 s of compiling. Measure before adding more loops.
 - All 16 texture units are taken. A pass must bind every sampler its program knows, or WebGL reports two types in one unit.
 - Special surfaces have ids from 200 (`X_…` in `src/world/mats.ts`), the next free one is 236. Those that are blended over the rest are listed in `isInk`. The last branch in the main shader is water, so a new one needs its own `else if` before it.

@@ -133,5 +133,14 @@ And then it got stranger:
 - **What has floated up.** Paper, a shoe, a hat, a duck, the popcorn from the cinema, petals, a pillow.
 - **It was up to here.** Rooms that are dry now have a line round the walls, over doors and lockers and whatever else stood in the way. It is at the same height everywhere in there, sometimes at the ankles, sometimes far above your head. Then there may be a boat on the carpet, a heap of chairs in a corner, weed hanging in the doorways, and sheets of paper that still stick to the ceiling.
 - **Six things from the sea, from hearsay.** A sea horse. A mermaid, half a woman and half a fish. A ship in a bottle, a swordfish, a shell in which you can hear the sea. And a lighthouse, which is a house that has to be held down with ropes. Leave it alone for a while and look up.
+- **The sea.** One of the halls in the baths is a beach, with the same lamps in the ceiling as in all the others. The sand is real and so are the waves. The rest of the sea is painted on the wall.
+- **Everybody is on their towel.** At least what they had on is. The further along the row, the longer they have been there, and the redder it is. The last towel is empty. Footprints lead from it into the water.
+- **They sit in rows and look at it.** All the deck chairs are taken, one can see it from the cloth. In every row there is one that looks the other way, and that one is free.
+- **What they have at home,** made of sand: a sofa, a car, a toilet, the dog. A castle, or an office block. Or a plan of all the rooms around you, with a small flag where you are. It is correct.
+- **Somewhere to change.** The doors of the huts end a hand's breadth above the floor, and behind one of them somebody stands with their toes towards you. Come closer and they go back into the dark, one step and another. There is not more room than that in there, and still nobody is in it when you get to the door. Stay in front of the door for a while and there is a knock. It comes from the inside.
+- **You have left footprints.** Walk along the water and look back. There are two tracks. The other one is barefoot, comes out of the sea and goes on beside yours. Walk on and look back once more: now there is only one, and it is not yours.
+- **Stand still and look at the sea.** After a while look down. Somebody stands next to you.
+- **Somebody has got out,** in one of the other pools. Wet feet lead from the edge across the floor and into a wall. They dry as soon as they have been seen.
+- **The sun goes down in the sea.** It is a lamp, and somebody has put it up halfway down.
 
 No monsters, no jump scares.
