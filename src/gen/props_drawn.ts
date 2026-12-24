@@ -42,6 +42,8 @@ defProp('word', (b, p, r) => {
   const h = num(p, 'h', 0.09), c = num(p, 'c', GRAPHITE); if (num(p, 'fl', 0)) { onFloor(b, r, text(p), 0, 0, h, c); return; } if (num(p, 'cl', 0)) { scrawl(b, r, text(p), [0, -0.004, 0], RIGHT, AWAY, h, c); return; }
   b.push(0, 0, 0, 0, 0, num(p, 'tilt', 0)); scrawl(b, r, text(p), [0, 0, -0.003], LEFT, HIGH, h, c, num(p, 'mir', 0) > 0); b.pop();
 });
+/** somebody is to stand here */
+defProp('outline', (b, p) => { const k = num(p, 'k', 1), h = (1.8 * FIGURE.h) / 500 * k, w = ((FIGURE.w / FIGURE.h) * h) / 2; put(b, FIGURE, [[w, 0, -0.003], [-w, 0, -0.003], [-w, h, -0.003], [w, h, -0.003]], num(p, 'c', GRAPHITE)); });
 /** the walls of a home, in metres from the middle of it: x0, z0, x1, z1, and which stretches of them are open. The front door is at the bottom */
 const WALLS: [number, number, number, number, ...[number, number][]][] = [
   [-6, -4.8, 6, -4.8], [-6, 4.8, 6, 4.8, [5.5, 6.5]], [-6, -4.8, -6, 4.8], [6, -4.8, 6, 4.8],
