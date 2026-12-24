@@ -178,7 +178,7 @@ export class Sound {
   update(dt: number, D: Director): void {
     if (!this.on) return; const G = this.G, s = G.cur.s!, c = this.ctx, t = c.currentTime, S = this.S; this.listen(); this.laps = D.laps;
     // --- the room itself
-    this.draw(dt); this.boxed += (G.lift.closed - this.boxed) * Math.min(1, dt * 3.5); const still = (1 - 0.95 * this.blank) * (1 - 0.72 * this.boxed), goal = TONE[G.roomBiome()] ?? TONE[0], tone = this.tone; for (let i = 0; i < 5; i++) tone[i] += (goal[i] - tone[i]) * Math.min(1, dt * 0.55); const T = tone.map((v) => v * still); const light = Math.sqrt(clamp((G.cur.g!.b.cellLight[G.cell] ?? 0.2) * 1.4, 0, 1.4)), fl = G.flick < 0.5 ? 0.22 : 1; this.lit += (light - this.lit) * Math.min(1, dt * 1.2);
+    this.draw(dt); this.boxed += (Math.max(G.lift.closed, 0.85 * G.rotor.closed) - this.boxed) * Math.min(1, dt * (G.rotor.inside ? 11 : 3.5)); const still = (1 - 0.95 * this.blank) * (1 - 0.72 * this.boxed), goal = TONE[G.roomBiome()] ?? TONE[0], tone = this.tone; for (let i = 0; i < 5; i++) tone[i] += (goal[i] - tone[i]) * Math.min(1, dt * 0.55); const T = tone.map((v) => v * still); const light = Math.sqrt(clamp((G.cur.g!.b.cellLight[G.cell] ?? 0.2) * 1.4, 0, 1.4)), fl = G.flick < 0.5 ? 0.22 : 1; this.lit += (light - this.lit) * Math.min(1, dt * 1.2);
     this.to(this.hum.gain, 0.1 * T[0] * (0.35 + 0.8 * this.lit) * fl, fl < 1 ? 0.006 : 0.03); this.to(this.hiss.gain, 0.014 * T[0] * (0.3 + 0.8 * this.lit) * fl, 0.02); if (fl < 1 !== this.dim) { this.dim = fl < 1; S.noise(this.near, t, { f: 3400, q: 2, g: 0.02 * T[0], d: 0.012 }); }
     const slow = Math.sin(G.time * 0.21) * 0.5 + Math.sin(G.time * 0.083 + 1) * 0.5; this.to(this.beds[0].g.gain, 0.1 * T[1] * (1 + slow * 0.2), 1.5); this.to(this.beds[1].g.gain, 0.2 * T[2] * (0.6 + 0.4 * Math.sin(G.time * 0.7) * Math.sin(G.time * 0.31)) * (s.tags.water != null ? 1 : 0.35), 0.8); this.to(this.beds[1].f.frequency, 620 + 240 * Math.sin(G.time * 0.43), 0.5); this.to(this.beds[2].g.gain, 0.3 * T[3] * (0.75 + 0.25 * Math.sin(G.time * 2.6)), 0.4); this.to(this.fridge.gain, 0.03 * T[4] * (Math.sin(G.time * 0.09) > -0.35 ? 1 : 0), 1.2);
     const day = G.W.today, eve = !!day?.[2] && day[0] > 17 && day[0] < 27, b0 = G.roomBiome(); /* a few days a year there is music in the next room, wherever that is */ this.music += ((G.lift.inside ? 0.8 : Math.max(MUSIC[b0] ?? 0, eve && ![STREET, NIGHT, UTILITY, CINEMA].includes(b0) ? 0.1 : 0)) - this.music) * Math.min(1, dt * 0.3); if (this.music > 0.01) { this.to(this.tune.gain, 0.34 * (G.lift.inside ? 0.8 : still) * this.music * (0.8 + 0.2 * Math.sin(G.time * 0.13)), 0.6); if (this.nextBar < t + 0.4) { if (this.nextBar < t - 1) this.nextBar = t + 0.2; this.nextBar += eve ? S.carol(this.tune, this.nextBar, this.bar++, 0.5, G.cur.spec.field ? 1.25 : 1.08) : S.muzak(this.tune, this.nextBar, this.bar++, 0.5, G.cur.spec.field ? 1.25 : 1.06); if (S.r.chance(0.035)) { this.nextBar += S.r.range(1.5, 5); this.bar = 0; } } }
@@ -195,7 +195,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05 && this.blank < 0.4) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8) * (1 - 0.88 * this.blank), 1.1 - 0.8 * this.blank));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -244,6 +244,20 @@ export class Sound {
       const sp = this.spot(x - e[1] * e[0] + e[2] * i * 8, z - e[2] * e[0] - e[1] * i * 8, G.P.y), o = sp.in, a = t + 0.02 + Math.abs(i) * 0.24 + S.r.range(0, 0.12), g = k * (i ? 0.55 : 1), far = Math.abs(e[0]); sp.until = G.time + 8; o.gain.value = clamp(1.5 / (1 + far * 0.09), 0.3, 1) / (1 + out * 0.3) * (inside ? 1 : 0.6); sp.lp.frequency.value = inside ? 7000 : 520; sp.send.gain.value = inside ? 0.45 : 0.25;
       S.noise(o, a, { type: 'lowpass', f: 380, q: 0.6, g: 0.2 * g, a: 0.4, d: 1.3 }); S.noise(o, a + 0.25, { f: 620, f2: 1400, q: 0.5, g: 0.085 * g, a: 0.75, d: 1.5 }); S.noise(o, a + 1.3, { f: 1800, f2: 2900, q: 0.5, g: 0.036 * g, a: 0.8, d: 1.4 }); S.noise(o, a + 3.0, { f: 2900, f2: 1300, q: 0.6, g: 0.022 * g, a: 0.7, d: 1.9 });
     }
+  }
+  private brush: Spot | null = null; private nextBrush = 0;
+  /** the door that goes round: brushes along its wall, a wing that comes to the edge of it, and somebody else in there */
+  private mill(t: number): void {
+    const G = this.G, S = this.S, R = G.rotor, m = G.cur.s!.rotor; for (const e of R.heard.splice(0)) {
+      const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 2.5; o.gain.value = clamp(1.4 / (1 + d * 0.35), 0.1, 0.9) * e.v; sp.lp.frequency.value = 2600; sp.send.gain.value = R.inside ? 0.07 : 0.32;
+      if (e.k === 'beat') { S.noise(o, t + 0.01, { type: 'lowpass', f: 165, q: 0.8, g: 0.3, a: 0.007, d: 0.14 }); S.noise(o, t + 0.012, { f: 820, q: 0.9, g: 0.055, a: 0.005, d: 0.07 }); S.noise(o, t + 0.04, { f: 2300, f2: 1500, q: 0.7, g: 0.02, a: 0.03, d: 0.16 }); }
+      else if (e.k === 'rest') { S.noise(o, t + 0.01, { type: 'lowpass', f: 210, q: 0.8, g: 0.16, a: 0.012, d: 0.16 }); S.creak(o, t + 0.04, 0.012, 96); }
+      else if (e.k === 'palm') { sp.lp.frequency.value = 1900; S.noise(o, t + 0.01 + (1 - e.v) * 0.5, { type: 'lowpass', f: 300, q: 1, g: 0.3, a: 0.002, d: 0.08 }); S.tone(o, t + 0.01 + (1 - e.v) * 0.5, { f: 138, f2: 116, g: 0.17, a: 0.002, d: 0.17 }); S.noise(o, t + 0.09, { f: 1700, q: 5, g: 0.022, a: 0.03, d: 0.1 }); }
+      else { sp.lp.frequency.value = 1000; S.step(o, t + 0.01, 'soft', 1.1); }
+    }
+    if (!m || R.speed < 0.03 || this.blank > 0.4) { if (this.brush) { this.to(this.brush.in.gain, 0, 0.12); this.brush.until = G.time + 1; this.brush = null; } return; }
+    let o = this.brush; if (!o || !this.spots.has(o)) { o = this.brush = this.spot(m.x, m.z, G.P.y + 1.1); o.in.gain.value = 0; o.lp.frequency.value = 5600; o.send.gain.value = 0.16; this.nextBrush = 0; } o.x = m.x; o.z = m.z; o.until = G.time + 1.5; this.to(o.in.gain, clamp(1.25 / (1 + Math.hypot(m.x - G.P.x, m.z - G.P.z) * 0.3), 0.05, 0.9), 0.12);
+    if (this.nextBrush < t + 0.1) { const q = Math.max(this.nextBrush, t + 0.02), v = Math.min(1.35, R.speed / 1.5); this.nextBrush = q + 0.15; S.noise(o.in, q, { f: 1300 + 1000 * v + S.r.range(-120, 120), q: 0.55, g: 0.05 * v * S.r.range(0.8, 1.15), a: 0.08, d: 0.2 }); S.noise(o.in, q, { type: 'lowpass', f: 150, q: 0.7, g: 0.1 * v, a: 0.08, d: 0.2 }); }
   }
   /** knocks, steps behind them, and steps on the other side of a door */
   private doors(t: number): void {

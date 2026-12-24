@@ -18,6 +18,7 @@ import { DriftSpec, applyDrift } from './drift.ts';
 import { fieldSheet } from './field.ts';
 import { DIM, Gen, HingeX, Port, Room, SKY, lean } from './gen.ts';
 import { CabinStyle, glow, inFront, layCabin } from './cabin.ts';
+import { RotorStyle, keep, layRotor } from './rotor.ts';
 import { WellStyle, layWell } from './well.ts';
 import { layHead } from './wind.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
@@ -66,6 +67,8 @@ export interface SheetSpec {
   loop?: boolean;
   /** the lift that works stops here, see cabin.ts */
   cabin?: CabinStyle;
+  /** the door that goes round is in one of its walls, see rotor.ts */
+  rotor?: RotorStyle;
   /** it has this stairwell, see well.ts */
   well?: WellStyle;
   /** the staircase that goes round comes out of the floor here, see wind.ts */
@@ -140,7 +143,7 @@ export function vacate(s: Sheet, target: number): KinSpec | null {
 }
 /** bad light stays where it is, and so do stairs, and what there is somebody behind. No use asking for a copy of such a room */
 export function bound(s: Sheet, room: number): boolean {
-  if (s.tags.flickRoom === room || (s.cabin && (s.cabin.room === room || s.room[inFront(s, s.cabin)] === room)) || s.props.some((p) => (p.type === 'frosted' || p.p.glim) && s.room[p.cells[0]] === room)) return true; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room && s.tilt[c]) return true; return false;
+  if (s.tags.flickRoom === room || (s.cabin && (s.cabin.room === room || s.room[inFront(s, s.cabin)] === room)) || s.rotor?.room === room || s.props.some((p) => (p.type === 'frosted' || p.p.glim) && s.room[p.cells[0]] === room)) return true; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room && s.tilt[c]) return true; return false;
 }
 /** the four cells in front of the door that was copied, the nearest one first */
 function ahead(k: KinSpec, T: Iso): [number, number][] { const x = Math.floor(isoPX(T, k.x / CELL, k.z / CELL)), z = Math.floor(isoPZ(T, k.x / CELL, k.z / CELL)), a = -Math.round(Math.sin(k.yaw)), b = Math.round(Math.cos(k.yaw)), dx = rotVX(T.k, a, b), dz = rotVZ(T.k, a, b); return [1, 2, 3, 4].map((i) => [x + Math.round(dx) * i, z + Math.round(dz) * i]); }
@@ -148,7 +151,7 @@ function ahead(k: KinSpec, T: Iso): [number, number][] { const x = Math.floor(is
 export function cutDoor(s: Sheet, id: number, x: number, z: number, yaw: number): KinSpec[] {
   const at = (a: number, b: number): number => { const X = Math.floor(a / CELL), Z = Math.floor(b / CELL); return isOpen(s, X, Z) ? Z * s.w + X : -1; }, c0 = at(x, z); if (c0 < 0 || s.tile) return []; const room = s.room[c0], fx = Math.sin(yaw), fz = -Math.cos(yaw), V = new VisibleSet(), set = new Set<number>([c0]);
   for (const back of [-0.06, 0, 0.08]) for (const side of [-0.1, 0, 0.1]) { const X = x - fx * back - fz * side, Z = z - fz * back + fx * side, c = at(X, Z); if (c < 0 || s.room[c] !== room) continue; for (const q of [-0.12, 0, 0.12]) { V.compute(s, X, Z, floorAt(s, c, X, Z) / 100 + EYE, yaw + q, -0.15, Math.tan((61 / 2) * (Math.PI / 180)), 1.85, 60, 0.05); for (let i = 0; i < V.n; i++) set.add(V.list[i]); } }
-  const still = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim || p.type === 'crt' || p.type === 'mirror').flatMap((p) => p.cells)); for (const c of set) if (s.ident[c] || s.tilt[c] || still.has(c) || (s.tags.flick && s.tags.flickRoom === s.room[c]) || (s.cabin && (s.cabin.room === s.room[c] || c === inFront(s, s.cabin)))) return [];
+  const still = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim || p.type === 'crt' || p.type === 'mirror').flatMap((p) => p.cells)); for (const c of set) if (s.ident[c] || s.tilt[c] || still.has(c) || (s.tags.flick && s.tags.flickRoom === s.room[c]) || (s.cabin && (s.cabin.room === s.room[c] || c === inFront(s, s.cabin))) || s.rotor?.room === s.room[c]) return [];
   return set.size > 70 ? [] : [{ stamp: extractStamp(s, [...set], room), target: id, anchor: 0, x, z, yaw, lead: true, eye: true }];
 }
 /** parts of an ordinary room, to be built somewhere else: whoever sees nothing but them might as well be there */
@@ -160,7 +163,7 @@ function cutRoom(l: Lift): KinSpec[] {
   const part = (cells: number[], anchor: number, x: number, z: number, yaw: number): KinSpec => ({ stamp: extractStamp(s, cells, room), target: l.id, anchor, x, z, yaw, lead: true });
   const deep = !!s.rooms.find((q) => q.id === room)?.floor; // where it is going it will be on the ground, and water is at the same height everywhere
   const sun = beams(s), lent = !!sun && own.some((c) => sun(c).some((q) => s.room[q] !== room)); // daylight that comes in from next door would be missing in a room on its own
-  const all = (): KinSpec[] => landmark || lent || own.length > (l.near ? 120 : 170) || own.some((c) => s.ident[c]) || s.props.some((p) => (p.type === 'mirror' || p.type === 'crt') && s.room[p.cells[0]] === room) ? [] : [part(own, -1, mx * CELL, mz * CELL, 0)];
+  const all = (): KinSpec[] => landmark || lent || s.rotor?.front === room || own.length > (l.near ? 120 : 170) || own.some((c) => s.ident[c]) || s.props.some((p) => (p.type === 'mirror' || p.type === 'crt') && s.room[p.cells[0]] === room) ? [] : [part(own, -1, mx * CELL, mz * CELL, 0)];
   if (l.whole) { const a = all(); if (a.length) return a; }
   // an ordinary room has nothing in it that gives it away. What matters is the rest of it, so look away from the middle
   const behind = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim).flatMap((p) => p.cells)); // there is somebody there, or there will be. That cannot be copied
@@ -192,7 +195,7 @@ function lay(spec: SheetSpec): Sheet {
 
 /** again >= 0: repeat an earlier layout up to the landmark and do the rest differently each time */
 function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): Sheet {
-  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.head ? 110 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO), W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
+  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
   const g = new Gen(W, H, seed); g.guests = spec.guests ?? []; const s = g.s, r = g.r, B = BIOMES[spec.biome];
   s.tags.biome = spec.biome; s.tags.seed = spec.seed; s.tags.seed0 = seed; s.tags.try0 = tryNo;
   const must: number[] = []; // rooms that have to end up reachable
@@ -296,7 +299,10 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   if (vast && spec.biome === STUDIO && !g.rooms.some((R) => R.hall) && (lead || (spec.want?.length ? spec.want.includes('stage') && (spec.want.length < 2 || r.chance(0.45)) : r.chance(0.45)))) { g.stage = Stage.find(g, lead ? 16 : 0); if (!g.stage && lead && tryNo < 12) throw new Retry('no stage'); }
   for (const k of [...(spec.kin ?? []), ...(spec.own ?? [])]) if (k.target !== BEYOND && k !== empty) share(k, k.lead && arrive.length ? arrive : greet, guard);
   if (g.stage) { const V = g.stage; V.more(4 + r.int(2), 1); must.push(V.fill({ ...DRY, kind: 'stage', px: 6, pz: 6 }).id); }
-  if (vast && !g.rooms.some((R) => R.hall)) { const V = openHall(g, spec.biome, spec.want); if (V) tunnels(g, V); }
+  let wide: Room | null = null; if (vast && !g.rooms.some((R) => R.hall)) { const V = openHall(g, spec.biome, spec.want); if (V) tunnels(g, V); wide = V; }
+  let spots: Iso[] = []; if (spec.rotor) { // in one of the hall's walls, but which one is only known when there is something in the hall
+    if (wide && !enclosed(wide.hall)) spots = keep(g, wide); if (spots.length > 2) must.push(wide!.id); else { const o = layRotor(g, spec.rotor, spec.biome); if (!o) throw new Retry('round door'); s.rotor = o; must.push(o.room, o.front); }
+  }
   for (const p of s.props) p.fixed = true; // everything so far belongs to a hinge, the landmark or a shared fragment
 
   // 6. circulation
@@ -345,6 +351,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (const R of g.rooms) { if (!R.cells.length) continue; for (const [id, l] of g.shared(R)) if (id > R.id && !g.isLinked(id, R.id) && l.length >= 2 && r.chance(B.loops)) g.connect(R, g.rooms[id - 1], l); }
   // 10. insides
   for (const R of [...g.rooms]) if (R.cells.length) g.interior(R);
+  if (spec.rotor && !s.rotor) { const o = layRotor(g, spec.rotor, spec.biome, wide, spots); if (!o) throw new Retry('nowhere for the round door'); s.rotor = o; must.push(o.room); }
   s.tags.rims = `${rims.length} ${corners(g, rims)}`; detour(g, must);
   // 11. anything unreachable is not a place
   const start = prune(g, must);

@@ -14,7 +14,7 @@ export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;
 export const F_ART = 8; // a picture may be painted over it, see props_art.ts
 /** the part of something that goes round. Below that they are parts of a body */
-export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21;
+export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22;
 
 export interface Occ { /** box, cylinder, ellipsoid, box with a round hole through it along its z */ t: 0 | 1 | 2 | 3; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** the hole: its middle, seen from the middle of the box, and its radius */ ox?: number; oy?: number; r?: number }
 export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number }

@@ -25,6 +25,7 @@ export class Player {
   pane: Glass | null = null; through: Glass | null = null;
   /** something that is shut, or not open far enough: from x, z to x, z. See lift.ts. And how much higher their head is, when the floor has begun to move */
   bar: [number, number, number, number] | null = null; sway = 0;
+  /** wings of a door that they push, or that push them. See rotor.ts */ mill: ((h: number, wx: number, wz: number) => void) | null = null;
   /** they see themselves in it: then they cannot get closer than this (m), for they are in their own way. And somebody they cannot walk through, see double.ts */
   self = 0; met: [number, number] | null = null; private gap = 0;
   onStep: (strength: number) => void = () => {}; onLand: (v: number) => void = () => {};
@@ -43,7 +44,7 @@ export class Player {
     const f = i.fwd / Math.max(1, l), sd = i.side / Math.max(1, l), hill = this.uphill(s, sy * f + cy * sd, -cy * f + sy * sd), tx = (sy * f + cy * sd) * max * hill, tz = (-cy * f + sy * sd) * max * hill, acc = f || sd ? 9 : 11;
     this.vx = damp(this.vx, tx, acc, dt); this.vz = damp(this.vz, tz, acc, dt);
     const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, all = glasses(s); this.through = null;
-    for (let k = 0; k < n; k++) { this.x += (this.vx + this.cx) * h; this.z += (this.vz + this.cz) * h; this.pane = all.length ? this.facing(all) : null; this.resolve(b, s); this.vertical(b, s, h); if (this.pane) this.enter(this.pane); else this.gap = this.self; this.cx = damp(this.cx, this.goX, 7, h); this.cz = damp(this.cz, this.goZ, 7, h); }
+    for (let k = 0; k < n; k++) { this.x += (this.vx + this.cx) * h; this.z += (this.vz + this.cz) * h; this.pane = all.length ? this.facing(all) : null; this.mill?.(h, tx, tz); this.resolve(b, s); this.vertical(b, s, h); if (this.pane) this.enter(this.pane); else this.gap = this.self; this.cx = damp(this.cx, this.goX, 7, h); this.cz = damp(this.cz, this.goZ, 7, h); }
     const sp = Math.hypot(this.vx, this.vz); this.speed = sp;
     if (this.grounded && sp > 0.25) { const p0 = Math.floor(this.bob / Math.PI); this.bob += (sp * dt * (sp > 3 ? 3.35 : 4.15) * (this.stair ? 1.32 : 1)) / Math.sqrt(k0); if (Math.floor(this.bob / Math.PI) !== p0) this.onStep(clamp(sp / 4.3, 0.35, 1)); }
     this.dist += sp * dt; this.bobAmp = damp(this.bobAmp, clamp(sp / 2.2, 0, 1.5) * (this.stair ? 1.5 : 1), 7, dt); const s1 = Math.sin(this.yaw), c1 = Math.cos(this.yaw); this.roll = damp(this.roll, -(this.vx * c1 + this.vz * s1) * 0.0022, 6, dt);

@@ -256,6 +256,7 @@ export const X_DROPS = 232;    // rain. How strongly it glows says what: 1 what 
 export const X_SUDS = 233;     // the glass of a washing machine, and what stands or runs behind it. uv: -1 to 1. How strongly it glows says how full it is: 0 not at all, 16 the large one, see game/laundry.ts
 export const X_DRUM = 234;     // what goes round in a small one. uv: how far round, and how deep (1 to 2: the back of it). How strongly it glows says how fast
 export const isInk = (m: number): boolean => m === X_SUDS || m === X_ATLAS || m === X_ATLASE || m === X_CLOCK || m === X_SHADE || m === X_WORD || m === X_ART || m === X_GAP || m === X_ZEBRA || m === X_DROPS;
+export const X_PANE = 236;     // milky glass with a pattern etched into it, see gen/props_rotor.ts. uv: metres, from its lower corner that is closer to the middle
 export const X_VIEW = 235;     // a window that one can look out of, see render/yard.ts. uv: metres, to the right of the middle for those who look out, and up from the floor. 1: the room that is there on every floor
 export const X_RUSH = 212;     // what goes by outside the window of a train. How strongly it glows says which way: 1 or 2
 export const X_OUT = 211;      // an apron as large as the horizon, a floor below. Black: at night

@@ -37,6 +37,10 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     const R = s.rooms.find((r) => r.hall), mood = MOODS[R?.hall?.kind ?? ''], w = MATS[R?.wm ?? 1].avg, f = mood?.fog ?? BIOMES[R?.biome ?? 0].fog, lum = (v: ArrayLike<number>): number => v[0] * 0.25 + v[1] * 0.65 + v[2] * 0.1, h = [0, 1, 2].map((k) => b.avg[k] * w[k] * 0.75), l = lum(h), o = h.map((v, k) => Math.sqrt((v / l) * (f[k] / lum(f)))), n = l / lum(o);
     const end = mood?.end ?? 1; s.tags.haze0 = o[0] * n * end; s.tags.haze1 = o[1] * n * end; s.tags.haze2 = o[2] * n * end;
   }
+  if (s.rotor) { // its wings are everywhere in it, sooner or later: they are lit as they would be on the average
+    const w = m.propMeshes.filter((q) => s.props[q.prop].type === 'rotorwing'), at = (q: number, j: number): number => (m.vertRow * ATLAS_W + w[q].lmStart + j) * 4;
+    if (w.length) for (let j = 0; j < w[0].vCount; j++) for (let k = 0; k < 4; k++) { let v = 0; for (let q = 0; q < w.length; q++) v += b.data[at(q, j) + k] / w.length; for (let q = 0; q < w.length; q++) b.data[at(q, j) + k] = v; }
+  }
   const lm = new Uint16Array(b.data.length);
   for (let i = 0; i < lm.length; i++) { const v = b.data[i]; lm[i] = v === 0 ? 0 : toHalf(v); }
   return {

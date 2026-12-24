@@ -58,7 +58,7 @@ export class Others {
     for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) { const o = b.col[b.colList[i]]; if (o.y1 < f + 0.1 || o.y0 > f + 1.8) continue; const a = (o.yaw * Math.PI) / 180, u = x - o.x, v = z - o.z, lx = u * Math.cos(a) + v * Math.sin(a), lz = v * Math.cos(a) - u * Math.sin(a); if (o.t === 1 ? Math.hypot(u, v) < o.hx + 0.3 : Math.abs(lx) < o.hx + 0.3 && Math.abs(lz) < o.hz + 0.3) return false; } return true;
   }
   /** is there room for somebody? */
-  fits(x: number, z: number): boolean { const s = this.G.cur.s!, c = this.at(x, z); return c >= 0 && s.open[c] === 1 && !s.wet[c] && s.room[c] !== s.cabin?.room && this.bare(x, z) && reached(this.G.cur.g!.b.way, s.w, x, z) && Math.abs(floorAt(s, c, x, z) / 100 - this.G.P.y) < 0.6; }
+  fits(x: number, z: number): boolean { const s = this.G.cur.s!, c = this.at(x, z); return c >= 0 && s.open[c] === 1 && !s.wet[c] && s.room[c] !== s.cabin?.room && s.room[c] !== s.rotor?.room && this.bare(x, z) && reached(this.G.cur.g!.b.way, s.w, x, z) && Math.abs(floorAt(s, c, x, z) / 100 - this.G.P.y) < 0.6; }
   /** a place somewhere around them, so and so far away, from which one can see them */
   private beside(r0: number, r1: number, l: { x: number; z: number }[], ok: (x: number, z: number) => boolean): [number, number] | null {
     const P = this.G.P, r = this.r; for (let i = 0; i < 14; i++) { const a = r.next() * Math.PI * 2, d = r.range(r0, r1), x = P.x + Math.sin(a) * d, z = P.z - Math.cos(a) * d, c = this.at(x, z); if (c < 0 || !this.V.has(c) || !this.fits(x, z) || l.some((o) => Math.hypot(o.x - x, o.z - z) < 0.82) || !ok(x, z)) continue; return [x, z]; } return null;

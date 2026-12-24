@@ -141,6 +141,8 @@ export interface Sheet {
   well?: import('../gen/well.ts').Well;
   /** the lift that works, if it stops here */
   cabin?: import('../gen/cabin.ts').Cabin;
+  /** the door that goes round, if it is in one of the walls here */
+  rotor?: import('../gen/rotor.ts').Rotor;
   /** the round staircase, if it comes through the ceiling or the floor of this place */
   spiral?: Spiral;
   /** what was cut out of the room somebody was standing in, see SheetSpec.lift */

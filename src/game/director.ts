@@ -14,6 +14,7 @@ import type { DriftSpec } from '../gen/drift.ts';
 import { enclosed, endless } from '../gen/halls.ts';
 import { KinSpec, STRAIGHT, SheetSpec, anchorWeight, bound, cutDoor, pastOf, straight, vacate } from '../gen/make.ts';
 import { CabinStyle, cabinStyle } from '../gen/cabin.ts';
+import { RotorStyle, rotorStyle } from '../gen/rotor.ts';
 import { WellStyle, between, nextFloor, wellStyle } from '../gen/well.ts';
 import { COATS } from '../world/mats.ts';
 import { findAll } from '../world/match.ts';
@@ -173,30 +174,32 @@ export class Director {
   /** not everything has been coloured in. Not at first, and then not often */
   private drafts = -9; private bareAt = -1; /** they are in one */ bare(): void { this.bareAt = this.t; }
   private unfinished(spec: SheetSpec, k = 1): SheetSpec {
-    if (spec.cabin) return spec; const r = new RNG(hashInts(spec.seed, 505)), t = this.t, none = this.bareAt < 0 && !this.ever.has('raw'); if (!this.enabled.drift || t < 150 || this.n - this.drafts < 7) return spec;
+    if (spec.cabin || spec.rotor) return spec; const r = new RNG(hashInts(spec.seed, 505)), t = this.t, none = this.bareAt < 0 && !this.ever.has('raw'); if (!this.enabled.drift || t < 150 || this.n - this.drafts < 7) return spec;
     if (r.chance(k * lerp(0.5, 1.2, this.cursor) * (none ? clamp((t - 150) / 700, 0.12, 0.5) : 0.09))) { spec.raw = r.weighted([[1, none ? 6 : 3], [2, 2.5], [3, 2.5]] as const); this.drafts = this.n; } return spec;
   }
-  /** well: it has to have this stairwell. head: the stairs that go round come out there. cabin: the lift stops there */
-  private plan(from: Place, h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle): SheetSpec { const s = this.unfinished(this.next(from, h, well, head, cabin)); if (this.G.flip && !s.raw && !s.loop && !s.field && this.n - this.panes > 2) s.glass = true; /* whoever is on the wrong side comes past a mirror more often, see ready() */ return s; }
-  private next(from: Place, _h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle): SheetSpec {
+  /** well: it has to have this stairwell. head: the stairs that go round come out there. cabin: the lift stops there. rotor: the door that goes round is there */
+  private plan(from: Place, h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec { const s = this.unfinished(this.next(from, h, well, head, cabin, rotor)); if (this.G.flip && !s.raw && !s.loop && !s.field && this.n - this.panes > 2) s.glass = true; /* whoever is on the wrong side comes past a mirror more often, see ready() */ return s; }
+  private next(from: Place, _h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec {
     const r = this.r, seed = hashInts(this.seed, ++this.n, 7), c = this.cursor;
     const here = from.spec.attractor; if (here && here.rev < 1000 && !this.marks.has(here.id)) this.add(here.id, from); // they are about to see it
     const known = this.found(from), mins = this.t / 60, cast = 3 + Math.floor(mins / 1.8), old = this.stale(60); // it will take them about a minute to get there
     let biome = this.area(from.spec.biome, old); for (let i = 0; i < 6 && head && biome === POOLS; i++) biome = this.area(from.spec.biome, old); // anywhere but where they come from
     const spec: SheetSpec = { seed, biome, exits: 3, weird: clamp(0.35 + mins * 0.015 + c * 0.15 + r.range(-0.1, 0.2), 0.2, 1) }; this.wish(spec);
     // now and then a corridor that does not end
-    if (!well && !head && !cabin && this.enabled.loop && !still(from) && this.n > 5 && this.loops * 9 < this.n && r.chance((STRAIGHT[biome][0] ? 0.3 : 0.18) + (this.loops ? 0 : 0.4 * old))) { this.loops++; return { ...spec, loop: true, climb: straight(biome, r) }; }
+    if (!well && !head && !cabin && !rotor && this.enabled.loop && !still(from) && this.n > 5 && this.loops * 9 < this.n && r.chance((STRAIGHT[biome][0] ? 0.3 : 0.18) + (this.loops ? 0 : 0.4 * old))) { this.loops++; return { ...spec, loop: true, climb: straight(biome, r) }; }
     // or a hall without walls. The first one is worth waiting for, but not for ever
-    if (!well && !head && !cabin && !still(from) && this.n > 6 && this.vast(biome) && r.chance(0.12 + 0.3 * old)) return { ...spec, field: true };
+    if (!well && !head && !cabin && !rotor && !still(from) && this.n > 6 && this.vast(biome) && r.chance(0.12 + 0.3 * old)) return { ...spec, field: true };
     // or a stairwell, which is one more way out, and in
-    if (well) spec.well = well; else if (head) spec.head = true; else if (cabin) spec.cabin = cabin; else if (this.enabled.loop && this.n > 3 && this.n - this.wells > 5 && r.chance(this.wells < 0 ? 0.3 + 0.3 * old : 0.16)) { spec.well = wellStyle(biome, r); this.wells = this.n; }
+    if (well) spec.well = well; else if (head) spec.head = true; else if (cabin) spec.cabin = cabin; else if (rotor) spec.rotor = rotor; else if (this.enabled.loop && this.n > 3 && this.n - this.wells > 5 && r.chance(this.wells < 0 ? 0.3 + 0.3 * old : 0.16)) { spec.well = wellStyle(biome, r); this.wells = this.n; }
     // or a hole in the floor, with stairs in it. They go down to the water
-    else if (this.enabled.loop && this.n > 4 && this.n - this.holes > 6 && biome !== POOLS && r.chance(this.unseen('spiral') ? 0.1 + 0.2 * old : 0.05)) { spec.head = true; this.holes = this.n; } if (spec.well || spec.head) spec.exits = 2;
+    else if (!rotor && this.enabled.loop && this.n > 4 && this.n - this.holes > 6 && biome !== POOLS && r.chance(this.unseen('spiral') ? 0.1 + 0.2 * old : 0.05)) { spec.head = true; this.holes = this.n; } if (spec.well || spec.head) spec.exits = 2;
     // or a lift, and that one goes
-    else if (!cabin && this.enabled.loop && this.n > 5 && this.n - this.lifts > (this.G.lift.rides || this.ever.has('lift-goes') ? 5 : 2) && r.chance(this.G.lift.rides ? 0.12 : (this.ever.has('lift-goes') ? 0.2 : 0.42) + 0.3 * old)) spec.cabin = this.cab ??= cabinStyle(new RNG(hashInts(this.seed, 97))); if (spec.cabin) this.lifts = this.n;
+    else if (!cabin && !rotor && this.enabled.loop && this.n > 5 && this.n - this.lifts > (this.G.lift.rides || this.ever.has('lift-goes') ? 5 : 2) && r.chance(this.G.lift.rides ? 0.12 : (this.ever.has('lift-goes') ? 0.2 : 0.42) + 0.3 * old)) spec.cabin = this.cab ??= cabinStyle(new RNG(hashInts(this.seed, 97))); if (spec.cabin) this.lifts = this.n;
+    // or a door that goes round. There are halls on its other side, and one more every time
+    else if (!rotor && !spec.well && !spec.head && this.enabled.loop && this.n > 4 && this.n - this.mills > (this.G.rotor.rides || this.ever.has('round') ? 6 : 2) && r.chance(this.G.rotor.rides ? 0.13 : (this.ever.has('round') ? 0.2 : 0.42) + 0.3 * old)) spec.rotor = this.mill ??= rotorStyle(new RNG(hashInts(this.seed, 98))); if (spec.rotor) this.mills = this.n;
     // a place worth remembering: one that has not been seen, and does not already wait behind another door
     const fresh = this.left(from);
-    if (fresh.length && !spec.cabin && (known.length < cast || old > 0.5)) { spec.attractor = this.newly(fresh[0] === this.promised ? fresh[0] : fresh.find((q) => ATTRACTORS[q].biome === biome) ?? fresh[0]); spec.twins = 2; }
+    if (fresh.length && !spec.cabin && !spec.rotor && (known.length < cast || old > 0.5)) { spec.attractor = this.newly(fresh[0] === this.promised ? fresh[0] : fresh.find((q) => ATTRACTORS[q].biome === biome) ?? fresh[0]); spec.twins = 2; }
     this.share(spec, known); return spec;
   }
   /** what waits behind doors that were not taken was planned before this landmark was known. Nobody has seen it: plan it again when they come back */
@@ -269,7 +272,7 @@ export class Director {
       // having stood in its room is enough to come back to it, whether they turned round or not
       if (on || (s.room[c] === s.tags.attractorRoom && this.roomT > 1.5)) { const L = this.marks.get(at.id) ?? this.add(at.id, p); if (L.first < 0) { L.first = t; L.visits = 1; L.place = p; p.keep = true; if (L.id === 'mirror') L.odd = !!at.turned !== G.flip; this.fresh(L.id); this.glaze(p); this.rethink(p); } else if (L.place !== p && L.next !== p) { L.place.keep = false; L.place = p; p.keep = true; } L.seen = t; if (on) L.sight = t; }
     }
-    this.stare(dt); if (this.loop() || this.stairs() || this.turn() || this.lifted()) return;
+    this.stare(dt); if (this.loop() || this.stairs() || this.turn() || this.lifted() || this.revolve()) return;
     if (this.lead() || this.pull() || this.push()) return;
     this.put(); this.drift(P.speed);
   }
@@ -359,6 +362,15 @@ export class Director {
     const G = this.G, W = G.W, p = G.cur, L = G.lift, c = p.s!.cabin, stops = (q: Place | null | undefined): q is Place => !!q && q !== p && !q.failed && q.spec.cabin?.key === c?.style.key && W.get(q.id) === q; if (!c) { L.deck = null; return false; }
     if (!stops(this.deck)) this.deck = null; if (!this.deck && L.wanted && W.pending < 3) { const old = [...W.places.values()].filter((q) => q.visited && q.g && stops(q)); this.deck = L.old && old.length && this.r.chance(0.35 * (1 - this.stale())) ? this.r.pick(old) : W.request(this.plan(p, undefined, undefined, false, c.style), 2); }
     L.deck = this.deck?.g ? this.deck : null; return L.busy;
+  }
+  /** The door that goes round, and the places it opens on next. They have to be there before anybody pushes it: it takes a second to get half round it. True: they are in it, and are left alone */
+  private mills = -99; private mill: RotorStyle | null = null; private halls: Place[] = [];
+  private revolve(): boolean {
+    const G = this.G, W = G.W, p = G.cur, L = G.rotor, c = p.s!.rotor, opens = (q: Place): boolean => q !== p && !q.failed && q.spec.rotor?.key === c?.style.key && W.get(q.id) === q, off = (q: Place): void => { q.keep = false; if (!q.visited && W.get(q.id) === q) W.drop(q); };
+    if (!c) { this.halls.forEach(off); this.halls = []; L.decks = this.halls; return false; } this.halls = this.halls.filter((q) => { if (opens(q)) return true; if (q !== p) off(q); else q.keep = false; return false; });
+    if (L.wanted && this.halls.length < 3 && W.pending < 3) {
+      const last = this.halls[this.halls.length - 1] ?? p, old = [...W.places.values()].filter((q) => q.visited && q.g && opens(q) && !this.halls.includes(q)), q = L.rides > 2 && old.length && this.r.chance(0.25 * (1 - this.stale())) ? this.r.pick(old) : W.request(this.plan(last, undefined, undefined, false, undefined, c.style), 2); q.keep = true; this.halls.push(q);
+    } L.decks = this.halls; return L.busy;
   }
   /** The stairwell. One floor of it is like any other, so what is behind the door upstairs can be any place that has one. Or this one, again */
   private floor: Place | null = null; private climbed = 0; /** floors in a row that were nothing new */ private same = 0; private went = 0;
@@ -503,6 +515,7 @@ export class Director {
 
   private swapped(rec: SwapRecord, _a: Place, b: Place): void {
     if (this.door && _a !== b) { const q = this.door.p; this.door = null; q.keep = false; if (q !== b && !q.visited && this.G.W.get(q.id) === q) this.G.W.drop(q); } // they have gone without looking
+    if (rec.kind === 'round') { this.halls = this.halls.filter((q) => q !== b); b.keep = false; if (_a === b) return; this.say('the round door'); }
     if (rec.kind === 'lift') { this.deck = null; this.say(`the lift: ${rec.note}`); }
     if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint') return; if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop'; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.heir.set(_a.id, { to: b.id, by: IDENT }); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
   }
