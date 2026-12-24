@@ -142,5 +142,11 @@ And then it got stranger:
 - **Stand still and look at the sea.** After a while look down. Somebody stands next to you.
 - **Somebody has got out,** in one of the other pools. Wet feet lead from the edge across the floor and into a wall. They dry as soon as they have been seen.
 - **The sun goes down in the sea.** It is a lamp, and somebody has put it up halfway down.
+- **A door that goes round.** Some of the large halls have a revolving door in one of their walls. There is only one of them, and all the halls share it. Walk in and keep walking, and you come out somewhere else. While you are between two of its wings there is nothing around you but wood and milky glass, whichever way you look. A revolving door has always been shut for whoever is inside it. That is what it was invented for.
+- **Do not get out.** Go round once more. Every time the way out comes past there is another hall in it.
+- **For now there is no way out.** Later it goes past the place where it should be, once or twice, and there is only wood. KEEP GOING, it says in the glass. (It also says so on the other side, but there they have only copied what they saw.)
+- **Somebody helps you push.** You were alone when you got in. Then somebody comes in behind you, puts both hands against the glass and pushes, and it goes a little faster than you wanted. They stay for a turn or two. When you get out and look round the door is empty and still turning. On the glass there are two hands, and they fade.
+- **Somebody goes ahead of you.** You see the back of them through the pane in front of you, and never get any closer. They have got out before you.
+- **It is still turning,** when you come into a hall and see it from far away. Somebody has just gone through it.
 
 No monsters, no jump scares.

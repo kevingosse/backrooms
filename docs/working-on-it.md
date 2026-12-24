@@ -25,7 +25,7 @@ Whatever is pushed to `master` is built and [put online](https://kevingosse.gith
 | | |
 |---|---|
 | `src/core/`, `src/world/` | cells, fingerprints, what is visible, the search for identical views |
-| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-five rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `decor*.ts` what stands where, `props_*.ts` the objects |
+| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-five rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `rotor.ts` the round door, `decor*.ts` what stands where, `props_*.ts` the objects |
 | `src/build/` | meshes and baked light, in background threads |
 | `src/render/` | WebGL2 renderer and generated textures |
 | `src/game/director.ts` | decides **when** you are moved. All the pacing is here |
@@ -44,7 +44,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 |---|---|
 | `node test/all.mjs` | every check that needs a browser, one after the other |
 | `LONG=420 node test/soak.mjs 1 900 .5` | about an hour of play in 7 minutes; also watches memory and dead ends |
-| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `EYES=1` a wanderer who cannot go past a door with an eye in it, `WET=1` puts water into every hall, `SEA=1` with `AREA=2` makes them beaches, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
+| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `ROUND=1` the same with the round door, `EYES=1` a wanderer who cannot go past a door with an eye in it, `WET=1` puts water into every hall, `SEA=1` with `AREA=2` makes them beaches, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
 | `node test/route.mjs 1,2 60 .5` | what a wanderer finds and when: new areas and rooms, the longest wait, how often it was put back or led on. With `LOST=1` it never looks for a way out |
 | `node test/endless.mjs 2,10 out.jpg` | walks across the seams of the endless halls and compares every one |
 | `node test/climb.mjs 1 8 out.jpg` | the same for corridors that climb |
@@ -55,6 +55,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/beyond.mjs out.jpg [areas]` | walks up to ground glass, to a door with light under it and to a telephone, waits, looks away, goes round to the other side: does all of it happen, in the right order, and can one see it? |
 | `node test/watch.mjs out.jpg [versions]` | walks about, is moved, walks on and comes into the room everything is watched from: do the pictures show what really happened, does it go on from there the way it should, and what does it cost? |
 | `node test/ride.mjs 1 5 out.jpg [area]` | waits for the lift, gets in, rides five floors and gets out again: can one see any of the moves, does everything happen that can happen on the way, and do the doors shut behind them? |
+| `node test/round.mjs 1 5 out.jpg [area]` | walks into the round door and out again without ever stopping, waits until it has come to rest, then goes round and round and gets out: can one see any of the moves, does it carry them along, and can they always get out? |
 | `node test/peep.mjs out.jpg [areas]` | goes up to a door with an eye in it and looks through it, five times: does everything one can see there happen, is it dark when they are moved, and is nothing left of it afterwards? Then somebody has to knock, but only behind them |
 | `node test/coat.mjs out.jpg [areas] [areas]` | takes the coat off its stand behind their back and waits until somebody goes by in it: do they come out from where nobody could see them, and is it standing there afterwards without anybody having seen it arrive? Then the same with the lid of the manhole |
 | `node test/shade.mjs out.jpg [places]` | stands in the light of a projector: are they in the picture, and does their shadow come along when they are put somewhere else? Then somebody comes along the row, and it looks for them in the hall, where nobody may be |
