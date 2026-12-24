@@ -50,7 +50,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/climb.mjs 1 8 out.jpg` | the same for corridors that climb |
 | `node test/well.mjs 1 10 out.jpg` | up and down the stairwell, ten floors |
 | `node test/turn.mjs 1 4 out.jpg` | up and down the round stairs, four times |
-| `node test/laps.mjs out.jpg 1 6` | how endless corridors and stairs put you back |
+| `node test/laps.mjs out.jpg 1 6` | how endless corridors and stairs put you back. With `LEFT=1` there is something all the way along that somebody has just let go of, and now and then the walker looks back |
 | `node test/easel.mjs out.jpg` | walks to the mark a picture is right from, and on into the picture: does the frame in which it becomes real stand out? |
 | `node test/beyond.mjs out.jpg [areas]` | walks up to ground glass, to a door with light under it and to a telephone, waits, looks away, goes round to the other side: does all of it happen, in the right order, and can one see it? |
 | `node test/watch.mjs out.jpg [versions]` | walks about, is moved, walks on and comes into the room everything is watched from: do the pictures show what really happened, does it go on from there the way it should, and what does it cost? |

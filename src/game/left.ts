@@ -69,7 +69,8 @@ export class Left {
 
   /** nobody is moved while something would have to stop for it */
   inTheWay(): boolean { return this.on.some((e) => !e.wait && this.may(e.o)); }
-  moved(_T: Iso, a: Place, b: Place): void { if (a === b) return; for (const o of a.g ? this.lists.get(a.g) ?? [] : []) o.last = -99; if (this.on.some((e) => e.seen > 0.3)) this.rest(); this.on = []; this.more = 0; this.all = 0; this.steps = null; this.shut = null; this.rested = -99; }
+  /** where there is no end to it, every copy of the block does the same. In a corridor that puts them back it is the same place, but seen from somewhere else: what was waiting to be seen may be in view now, so it has never moved */
+  moved(_T: Iso, a: Place, b: Place): void { this.look = 0; if (a === b) { if (!a.s!.tile) { this.on = []; this.steps = null; this.shut = null; } return; } for (const o of a.g ? this.lists.get(a.g) ?? [] : []) o.last = -99; if (this.on.some((e) => e.seen > 0.3)) this.rest(); this.on = []; this.more = 0; this.all = 0; this.steps = null; this.shut = null; this.rested = -99; }
   /** nothing of that kind for so many seconds */
   hush(sec: number): void { this.due = Math.max(this.due, this.G.time + sec); }
   /** nobody has seen it, so it has never moved */
