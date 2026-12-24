@@ -4,6 +4,15 @@
   "version": "1.0.0",
   "type": "module",
   "description": "A seamless, non-euclidean backrooms. The world moves you while you are looking.",
+  "license": "MIT",
+  "homepage": "https://kevingosse.github.io/backrooms/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kevingosse/backrooms.git"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
