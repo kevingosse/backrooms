@@ -8,6 +8,7 @@
  * `rev` counts how often you have been back. Only props marked `ident` (and cells flagged ident) may depend on
  * it, and builders must not touch g.r: everything else in the sheet has to come out identical every time.
  */
+import { BIG } from './props_laundry.ts';
 import { DX, DZ } from '../core/iso.ts';
 import { RNG } from '../core/rng.ts';
 import { M, isDay, isSky } from '../world/mats.ts';
@@ -538,6 +539,28 @@ const L: AttractorDef[] = [
       const say = ['', 'TO THE PEOPLE UPSTAIRS|WE CAN HEAR YOU.|EVERY STEP.|DO YOU NEVER|SIT DOWN?', 'TO THE PEOPLE UPSTAIRS|WE HAVE BEEN UP.|NOBODY OPENED.', 'TO WHOEVER IS UPSTAIRS|NOBODY LIVES THERE.|WE HAVE ASKED.', 'WE HAVE COME UP.|PLEASE DO NOT|GET UP|FOR US.'][v]; if (say) on(7, 0, 1, 'slip', { t: say, tilt: 2 }, 1.5, -0.1);
       if (v === 2 || v === 3) { S.at('word', 2.2, 2.3, 180, { t: 'TAKE YOUR', h: 0.26, fl: 1, c: 1 }); S.at('word', 2.2, 2.62, 180, { t: 'SHOES OFF', h: 0.26, fl: 1, c: 1 }); if (v === 2) at('stepladder', 1.7, 3.1, 90); }
       S.note(0, 5, 3, 33);
+    },
+  },
+  {
+    // they wash clothes here, and they have one machine that is for rooms. What is in it is a room one knows, see game/laundry.ts. It does not come out as it went in
+    id: 'laundry', name: 'LAUNDERETTE', biome: MALL, w: 12, h: 7, note: 21, revs: 4, thing: ['roomwash', 'washdrum', 'redsock', 'washer', 'dryers', 'foldtable', 'foldedroom', 'hungwall', 'linepost', 'laundrycart', 'soap', 'soapbox', 'sockboard', 'lostsock', 'ownclothes', 'slip'],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.twoTone, M.washFloor, M.ceilW, 300).rect(0, 0, 12, 7), v = Math.min(3, rev), o = { ident: false }, end = v === 3, mid = 6 * CELL, north = (HALF + 0.012) / CELL, row = (type: string, a: number, p: PropParams): PropInst => S.at(type, a / CELL, north, 180, p);
+      S.port(0, 4, 3, E_WIDE, 2).port(3, 6, 2, E_WIDE, 2).port(11, 4, 1, E_DOOR); S.lights('troffer', 3, 3, 1, 1, 8.6, 0, undefined, 1); S.mark(1, 0, 10, 2).mark(5, 2, 2, 2);
+      // small ones on both sides of the large one. In the end they have all stopped, but for the one with the shoes in it
+      row('roomwash', mid, { v, on: end ? 0 : 1 }); const inside = (type: string, z: number): PropInst => S.at(type, 6, north - z / CELL, 180, {}, { y: BIG.y }); inside('washdrum', BIG.mid); if (!v) inside('redsock', BIG.mid - 0.3); const busy = [0, 0.8, 0, 0, 0.45, 0.9, 0, 0, 0.7, 0], ajar = [0, 0, 96, 0, 0, 0, 0, 112, 0, 0], cloth = [0, 0x4a5d78, 0, 0, 0x8a8674, 0xa8a294, 0, 0, 0x5d6b4c, 0];
+      for (let i = 0; i < 10; i++) { const a = mid + (i < 5 ? -0.78 - 0.37 - 0.74 * (4 - i) : 0.78 + 0.37 + 0.74 * (i - 5)); row('washer', a, end ? { n: i + 1, a: [0, 74, 96, 0, 118, 90, 0, 112, 64, 0][i] } : { n: i + 1, on: busy[i], a: ajar[i], cl: cloth[i] }); }
+      for (const [i, a] of [-5.71, -4.89, 4.89, 5.71].entries()) row('dryers', mid + a, end ? { on: i === 2 ? 1 : 0, sh: i === 2 ? 1 : 0, a2: i === 1 ? 105 : 0 } : { on: [2, 0, 1, 0][i], a: i === 1 ? 84 : 0 });
+      S.wall(6, 0, 0, 'slip', { t: ['HOW TO WASH|1 EMPTY THE ROOM|2 PUT IT IN|3 SHUT ALL DOORS|4 DO NOT BE IN IT', 'WE ARE SORRY.|SOMETHING RED|WAS IN WITH IT.|FOR THE NEXT ONE|WE USE BLEACH.', 'PLEASE STAND STILL|WHILE YOU ARE|BEING WASHED.', 'YOURS IS DONE.|IT HAS NOT SHRUNK.|YOU HAVE.'][v] }, 1.66, 0.62);
+      // where one folds them, and what has been folded so far
+      S.at('foldtable', 6, 3.3, 0, { w: 2.4, l: 0.9 }); const on = (type: string, a: number, b: number, yaw: number, p: PropParams = {}): PropInst => S.at(type, 6 + a / CELL, 3.3 + b / CELL, yaw, p, { y: 0.902 });
+      if (v === 0) { on('foldedroom', 0.72, 0.02, 184, { k: 1, n: 2, t: 11 }); on('soap', -0.88, 0.18, 160); S.at('lostsock', 5.15, 1.72, 215, { l: -1 }); } if (v === 1) { on('foldedroom', 0.74, 0.04, 176, { k: 2, n: 4, t: 11 }); on('foldedroom', 0.12, -0.05, 190, { k: 0, n: 1, t: 23, dye: 1 }); on('soap', -0.88, 0.16, 200, { c: 0xe4e6e2 }); on('soap', -0.62, 0.22, 150, { c: 0xe4e6e2 }); }
+      if (v === 2) { on('foldedroom', 0.74, 0.04, 176, { k: 4, n: 3, t: 23 }); on('soap', -0.9, 0.2, 170); } if (v === 3) on('ownclothes', 0.02, -0.02, 0);
+      if (v > 0) { S.at('hungwall', 2.3, 3.0, 180, { k: 0, l: 2.3, w: 1.6, dye: v === 1 ? 1 : 2 }); for (const e of [-1, 1]) S.at('linepost', 2.3 + (e * 1.16) / CELL, 3.0, 0, { h: 2.1 }); }
+      S.at('laundrycart', [8.6, 8.9, 7.7, 9.6][v], [3.1, 3.6, 2.6, 2.6][v], [20, 74, 130, 90][v], { f: [1, 0.6, 0, 0][v] }); S.at('laundrycart', [9.7, 9.8, 10.2, 10.5][v], [2.6, 2.6, 3.0, 2.7][v], [95, 88, 60, 92][v], { f: [0, 1, 0.3, 0][v] });
+      S.wall(11, 1, 1, 'soapbox', {}, 1.42, 0.35); S.wall(11, 2, 1, 'sockboard', { red: v ? 1 : 0 }, 1.55, 0.42); S.mark(11, 1, 1, 2);
+      S.wall(7, 6, 2, 'shells', { n: 4, c: 0xc8693a }, 0, -0.3, o); S.wall(10, 6, 2, 'vending', {}, 0, 0.1, o); S.wall(5, 6, 2, 'bin', {}, 0, -0.1, o); for (const a of [6, 8]) S.wall(a, 6, 2, 'window', { w: 1.9, h: 1.25, st: 1 }, 1.12, -0.6, o); S.wall(0, 2, 3, 'clock', { i: 0, live: 1 }, 2.05, 0, o); S.wall(0, 6, 3, 'plant', { h: 1.2 }, 0, 0, o);
+      S.note(1, 6, 2, 21); S.note(11, 5, 1, 2, 1); S.note(0, 3, 3, 16, 1);
     },
   },
 ];

@@ -115,6 +115,11 @@ And then it got stranger:
 - **They have been there all the time.** Between the credits and the beginning it is dark for a moment, and then there is nothing on but white light. That is when you see who has been standing next to you.
 - **Your own shadow** is not always reliable. Now and then it is a little late, by a bit more than a second in the end. And if you stand still for too long it walks out of the picture without you. Look away and it is back, as if nothing had been.
 - **Behind the screen.** Some screens stand on their own, and one can walk round them. From behind you see the film the wrong way round, and somebody who is standing in front of it. They turn their head to where you are. Go round, and there is only the hall.
+- **The launderette.** Another place that keeps happening, somewhere in the mall. Between the small machines there is one that goes up to the ceiling, and what goes round in it is a room. It is one of those you know. Everything that stands in it stays where it is, as the room comes down on its corner, four times, and rests, and starts again.
+- **Something red was in with it.** The next time you find that room, it is pink, all of it, the ceiling too. They are sorry, and for the next one they will use bleach. That one has no colour left. It stays that way, on every way back into it.
+- **You are being washed.** The third time the room in the drum is the launderette. You are in it, standing in front of the machine. Whenever it comes down, you notice.
+- **Yours is done.** It has not shrunk. You have. The door is open, the drum is empty, and only the shoes are still in the dryer. What you had on lies on the table, folded.
+- **What else they have washed.** Rooms can be folded, too, with their carpets inwards. A piece of a wall hangs on the line. One of each pair of socks is on the board.
 - **Ceiling fans** of the ordinary kind turn in hotels, homes and schools. They are there so that you stop looking up.
 
 No monsters, no jump scares.

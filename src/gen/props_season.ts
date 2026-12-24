@@ -53,6 +53,20 @@ defProp('gift', (b, p, r) => {
 /** the bow lies where it was dropped */
 const bow3 = (b: MB, x: number, c: number): void => { b.push(x, 0.002, -0.16, 40); bow(b, 0, 1, c); b.pop(); };
 
+/** one of them, hanging from its upper edge, with a foot in it. left 1 or -1 */
+export function sock(b: MB, left: number, c: number, band: number, res = 0.0062): void {
+  const ss = (q: number): number => { const e = Math.max(0, Math.min(1, q)); return e * e * (3 - 2 * e); }, tip = Math.sin(0.62), run = Math.cos(0.62);
+  b.mat(M.pFabric, c).tri(); b.sdf((X, yy, z) => {
+    const u = X * left, down = -yy, rx = 0.053 - 0.013 * ss(down / 0.16), rz = 0.0055 + 0.031 * ss(down / 0.13), leg = Math.max((Math.hypot(u / rx, (z + 0.004) / rz) - 1) * Math.min(rx, rz), down - 0.2, yy); // flat where the peg is, round where the ankle is
+    const Y = yy + 0.2, Z = z + 0.002, q = -Z * run - Y * tip, h = Y * run - Z * tip; // along the foot, and up from its sole
+    let d = smin(leg, ell(u, h, q, [0, -0.012, -0.012], [0.037, 0.043, 0.047]), 0.03); d = smin(d, cap(u, h, q, [0, 0.002, 0.01], [0.002, -0.022, 0.1], 0.036, 0.024), 0.03); d = smin(d, ell(u, h, q, [0.001, -0.03, 0.128], [0.049, 0.0205, 0.047]), 0.02);
+    for (let j = 0; j < 5; j++) d = smin(d, ell(u, h, q, [-0.034 + j * 0.0172 + (j ? 0.004 : 0), -0.031 - j * 0.0012, 0.181 - j * j * 0.0022 - (j ? 0.002 : 0)], [j ? 0.0083 : 0.0128, j ? 0.0092 : 0.0125, 0.017]), 0.008); return d;
+  }, [-0.07, -0.36, -0.2], [0.07, 0.008, 0.07], res, { ao: 0.03, color: (_x, yy) => (yy > -0.034 ? band : yy < -0.05 && yy > -0.058 ? band : c) });
+  b.tri(false);
+}
+/** what holds it, or anything else that hangs on a line: x, y where the line is */
+export function peg(b: MB, x: number, y: number, z: number): void { b.mat(M.pWood, 0xc9a877); for (const e of [-1, 1]) b.box(x, y - 0.018, z + e * 0.0068, 0.0105, 0.062, 0.0055, { b: 0.0014 }); b.mat(M.pMetal, 0xa8a8a4).cyl([x - 0.0072, y - 0.006, z], [x + 0.0072, y - 0.006, z], 0.0045, 0.0045, 10); }
+
 /** socks on a line, n of them. In the morning there is something in them */
 defProp('sockline', (b, p, r) => {
   const n = num(p, 'n', 5), w = num(p, 'w', 1.5), hue = [0x9c2f2a, 0x7d7a70, 0x2f4a66, 0xc9bfa6, 0x3f5a44, 0x5b3b52, 0x2b2b30], first = r.int(hue.length), sag = 0.05, Y = (x: number): number => -sag * (1 - (x / (w / 2)) ** 2); b.tess = 0.1;
@@ -61,15 +75,8 @@ defProp('sockline', (b, p, r) => {
   for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n - 0.5) * (w - 0.1) + r.range(-0.012, 0.012), y = Y(x), c = hue[(first + i) % hue.length], left = r.chance(0.5) ? 1 : -1, k = r.range(0.9, 1.06), child = i === n - 2 ? 0.66 : 1; b.push(x, y - 0.001, -0.034, r.irange(-26, 26), 0, r.irange(-2, 2), k * child);
     // held by its flat upper edge, and further down there is a foot in it that points at whoever comes in
-    const band = i & 1 ? 0xd8d2c0 : shade(c, 0.55), ss = (q: number): number => { const e = Math.max(0, Math.min(1, q)); return e * e * (3 - 2 * e); }, tip = Math.sin(0.62), run = Math.cos(0.62);
-    b.mat(M.pFabric, c).tri(); b.sdf((X, yy, z) => {
-      const u = X * left, down = -yy, rx = 0.053 - 0.013 * ss(down / 0.16), rz = 0.0055 + 0.031 * ss(down / 0.13), leg = Math.max((Math.hypot(u / rx, (z + 0.004) / rz) - 1) * Math.min(rx, rz), down - 0.2, yy); // flat where the peg is, round where the ankle is
-      const Y = yy + 0.2, Z = z + 0.002, q = -Z * run - Y * tip, h = Y * run - Z * tip; // along the foot, and up from its sole
-      let d = smin(leg, ell(u, h, q, [0, -0.012, -0.012], [0.037, 0.043, 0.047]), 0.03); d = smin(d, cap(u, h, q, [0, 0.002, 0.01], [0.002, -0.022, 0.1], 0.036, 0.024), 0.03); d = smin(d, ell(u, h, q, [0.001, -0.03, 0.128], [0.049, 0.0205, 0.047]), 0.02);
-      for (let j = 0; j < 5; j++) d = smin(d, ell(u, h, q, [-0.034 + j * 0.0172 + (j ? 0.004 : 0), -0.031 - j * 0.0012, 0.181 - j * j * 0.0022 - (j ? 0.002 : 0)], [j ? 0.0083 : 0.0128, j ? 0.0092 : 0.0125, 0.017]), 0.008); return d;
-    }, [-0.07, -0.36, -0.2], [0.07, 0.008, 0.07], 0.0062, { ao: 0.03, color: (_x, yy) => (yy > -0.034 ? band : yy < -0.05 && yy > -0.058 ? band : c) });
-    b.tri(false); b.pop();
-    for (const o of child < 1 ? [0] : [-0.026, 0.026]) { b.mat(M.pWood, 0xc9a877); for (const e of [-1, 1]) b.box(x + o, y - 0.018, -0.034 + e * 0.0068, 0.0105, 0.062, 0.0055, { b: 0.0014 }); b.mat(M.pMetal, 0xa8a8a4).cyl([x + o - 0.0072, y - 0.006, -0.034], [x + o + 0.0072, y - 0.006, -0.034], 0.0045, 0.0045, 10); }
+    sock(b, left, c, i & 1 ? 0xd8d2c0 : shade(c, 0.55)); b.pop();
+    for (const o of child < 1 ? [0] : [-0.026, 0.026]) peg(b, x + o, y, -0.034);
   }
   for (let i = 0; i < n; i++) b.occBox(((i + 0.5) / n - 0.5) * (w - 0.1), -0.14, -0.045, 0.06, 0.2, 0.03, { solid: false });
 });

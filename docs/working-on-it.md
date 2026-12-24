@@ -59,6 +59,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/coat.mjs out.jpg [areas] [areas]` | takes the coat off its stand behind their back and waits until somebody goes by in it: do they come out from where nobody could see them, and is it standing there afterwards without anybody having seen it arrive? Then the same with the lid of the manhole |
 | `node test/shade.mjs out.jpg [places]` | stands in the light of a projector: are they in the picture, and does their shadow come along when they are put somewhere else? Then somebody comes along the row, and it looks for them in the hall, where nobody may be |
 | `node test/below.mjs out.jpg [versions]` | walks about over the heads of the people downstairs until one of them has had enough: do they get up, find the broom, knock right next to the feet, and sit down again once it is quiet? |
+| `node test/laundry.mjs out.jpg [versions]` | stands in front of the machine until it is done: is a room they know in it, does it turn round four times and rest, and is that room found afterwards the way it came out, but not before? |
 | `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |
 | `node test/where.mjs 1 1` | when a swap is not clean: which walls and floors the differing pixels belong to, and why. `EVIDENCE=2e-4 node test/soak.mjs …` keeps a picture of the worst swap even if it is that small |
 | `node test/corners.mjs 1` | puts somebody into the tightest corners there are and lets them walk out |
@@ -87,7 +88,7 @@ Those that end in `.ts` ask the generator and need no browser: `node tools/run.m
 | `vcount.ts "chair;bed:w=1.4"` | how many corners a thing has |
 | `things.mjs out.jpg 3 640 "chair@25,2.2,1.62,.5"` | a thing from chosen sides |
 | `close.mjs out.jpg 0:3:chair:2:-.4` | a thing where it stands in a place |
-| `land.mjs out.jpg dog 0,1,2`, `stand.mjs` | a room with an identity, all versions, or from chosen places |
+| `land.mjs out.jpg dog 0,1,2`, `stand.mjs` | a room with an identity, all versions (`1p`, `1b`: version 1 after it has been washed), or from chosen places |
 | `rooms.mjs out.jpg 0:3`, `tour.mjs out.jpg 0,3,7`, `wide.mjs out 0:7` | every room of a place, random views of an area, large views without writing |
 | `rows.mjs out 1 60` | moves, before and after, as large pictures |
 | `speed.mjs 0:7`, `loud.mjs tv` | how long a picture takes, how loud a sound is |

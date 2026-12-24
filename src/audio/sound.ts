@@ -39,6 +39,10 @@ const COUNT = ['uam', 'u', 'i', 'oa', 'ai', 'i.', 'e em', 'ei', 'aim', 'em', 'i 
  * What somebody has made from a description (gen/told.ts) sounds as described. near: from how far off (m). They return how long it is until the next time.
  * What has a face breathes for as long as it is asleep, and he who goes away by himself drips
  */
+/** a room comes down in a drum with water in it, and so does all that stands in there */
+const fall = (S: Synth, o: AudioNode, t: number, g: number): void => { S.tone(o, t, { f: 71, f2: 43, g: 0.42 * g, a: 0.005, d: 0.24 }); S.tone(o, t, { f: 164, f2: 118, g: 0.13 * g, a: 0.002, d: 0.1 }); S.noise(o, t, { type: 'lowpass', f: 230, q: 0.8, g: 0.26 * g, a: 0.004, d: 0.17 }); S.noise(o, t + 0.03, { f: 520, f2: 950, q: 0.6, g: 0.11 * g, a: 0.05, d: 0.5 }); for (let i = 0, n = 3 + S.r.int(4); i < n; i++) S.noise(o, t + 0.01 + S.r.next() * 0.16, { f: S.r.range(1500, 4600), q: 4, g: 0.05 * g, a: 0.0008, d: S.r.range(0.008, 0.03) }); };
+/** two shoes, and neither of them waits for the other */
+const shoes = (S: Synth, o: AudioNode, t: number, g: number): void => { for (const [at, k] of [[0.08, 1], [0.27 + S.r.range(-0.03, 0.05), 0.7], [0.76, 0.9], [0.97 + S.r.range(-0.04, 0.04), 0.5]]) { S.tone(o, t + at, { f: 138, f2: 86, g: 0.26 * g * k, a: 0.002, d: 0.11 }); S.noise(o, t + at, { f: 430, q: 1, g: 0.12 * g * k, a: 0.0015, d: 0.05 }); S.noise(o, t + at, { f: 1900, q: 1.4, g: 0.026 * g * k, a: 0.0008, d: 0.014 }); } };
 export const NOISES: Record<string, { near: number; y: number; f: (S: Synth, o: AudioNode, t: number, p: PropInst['p']) => number }> = {
   fireplace: { near: 12, y: 1.6, f: (S, o, t) => { const r = S.r; S.noise(o, t, { type: 'lowpass', f: 240, q: 0.7, g: 0.16, a: 0.3, d: 0.8 }); S.noise(o, t, { f: 820, q: 0.5, g: 0.022, a: 0.3, d: 0.75 }); for (let i = 0, m = r.int(4); i < m; i++) { const q = t + r.range(0.02, 0.5); S.noise(o, q, { type: 'highpass', f: r.range(1700, 4000), g: r.range(0.05, 0.24), a: 0.0008, d: r.range(0.006, 0.032) }); if (r.chance(0.3)) S.tone(o, q, { f: r.range(280, 640), g: 0.05, a: 0.001, d: 0.045 }); } return 0.5; } },
   facedclock: { near: 4, y: 1.7, f: (S, o, t, p) => { if (p.o) { S.noise(o, t, { f: 2900, q: 3, g: 0.05, a: 0.0008, d: 0.012 }); return 1; } S.noise(o, t, { f: 640, f2: 1180, q: 1.2, g: 0.075, a: 1.15, d: 0.5 }); S.noise(o, t + 2.1, { f: 900, f2: 420, q: 1, g: 0.095, a: 0.35, d: 1.8 }); return 4.8; } },
@@ -54,6 +58,8 @@ export const NOISES: Record<string, { near: number; y: number; f: (S: Synth, o: 
   umbrella: { near: 8, y: 0.3, f: (S, o, t) => { const r = S.r; S.noise(o, t, { type: 'highpass', f: 1700, q: 0.5, g: 0.012, a: 0.14, d: 0.55 }); for (let i = 0, m = 5 + r.int(6); i < m; i++) S.noise(o, t + r.next() * 0.4, { f: r.range(900, 4200), q: 5, g: r.range(0.03, 0.12), a: 0.0006, d: r.range(0.005, 0.018) }); return 0.4; } },
   ninecat: { near: 2.8, y: 0.3, f: (S, o, t) => { for (const [at, sec, hz, g] of [[0, 1.1, 27, 0.07], [1.25, 1.5, 24, 0.11]]) for (let i = 0, n = Math.round(sec * hz); i < n; i++) { const e = Math.sin((Math.PI * (i + 0.5)) / n); S.noise(o, t + at + i / hz, { type: 'lowpass', f: 210 + 130 * e, q: 1.5, g: g * e, a: 0.005, d: 0.022 }); } return 2.95; } },
   winterbox: { near: 5, y: 0.9, f: (S, o, t) => { S.noise(o, t, { f: 380, f2: 720, q: 2.6, g: 0.07, a: 1.4, d: 1.9 }); S.noise(o, t + 1.3, { f: 860, f2: 480, q: 3, g: 0.04, a: 1.1, d: 1.7 }); return 3.1; } },
+  washer: { near: 5.5, y: 0.6, f: (S, o, t) => { S.air(o, t, { type: 'lowpass', f: 210, q: 0.7, g: 0.06 }, 1.6); S.hum(o, t, { f: 99, g: 0.011 }, 1.6); S.noise(o, t + 0.1, { f: 520, f2: 880, q: 0.7, g: 0.045, a: 0.4, d: 0.5 }); S.noise(o, t + 0.95, { type: 'lowpass', f: 420, q: 0.7, g: 0.08, a: 0.03, d: 0.3 }); if (S.r.chance(0.4)) S.noise(o, t + S.r.range(0.2, 1.4), { f: 3100, q: 3, g: 0.035, a: 0.0008, d: 0.012 }); return 1.6; } }, // now and then there is a button
+  dryers: { near: 7, y: 0.45, f: (S, o, t, p) => { S.air(o, t, { type: 'lowpass', f: 300, q: 0.6, g: 0.05 }, 1.34); S.hum(o, t, { f: 100, g: 0.01 }, 1.34); if (p.sh) shoes(S, o, t, 0.8); return 1.34; } },
   hotcold: { near: 2.8, y: 0.9, f: (S, o, t) => { S.noise(o, t, { type: 'highpass', f: 3200, g: 0.07, a: 0.004, d: S.r.range(0.2, 0.6) }); return S.r.range(2.2, 6); } },
   peoplebox: { near: 2.8, y: 1.05, f: (S, o, t) => { const r = S.r; return S.speak(o, t, r.pick(['a.mo e', 'o i.a', 'e.a u', 'i o.a mo', 'u a', 'a.e i o', 'em', 'a a']), r.pick([410, 540, 480]), 0.05, { rate: 0.075, breath: 0.1 }) + r.range(0.1, 1.6); } },
   computer: { near: 2.4, y: 0.8, f: (S, o, t) => { for (let i = 0, n = 1 + S.r.int(3); i < n; i++) S.tone(o, t + i * 0.13, { f: 2500 + 300 * S.r.next(), f2: 3400, g: 0.03, a: 0.01, d: 0.05 }); return S.r.range(6, 18); } },
@@ -153,7 +159,7 @@ export class Sound {
     for (const p of s.props) {
       if (p.type === 'ear') { if (room(p) === here) ear = Math.min(ear, far(p)); continue; }
       if (p.type === 'piano') { const d = far(p), id = `${G.cur.spec.seed} ${p.x} ${p.z}`, k = this.keys.get(id) ?? 0; if (k === 0 && d < 2.4 && room(p) === here) this.keys.set(id, 1); else if (k === 1 && d > 5 && d < 17 && Math.abs(wrapPi(Math.atan2(p.x - X, -(p.z - Z)) - G.P.yaw)) > 1.35) { this.keys.set(id, 2); this.key(p, t, d); } continue; } // one of them, once, when nobody is looking
-      const n = NOISES[p.type]; if (!n) continue; const d = far(p) / n.near; if (d < bd) { bd = d; b = p; }
+      const n = NOISES[p.type]; if (!n || p.p.on === 0) continue; const d = far(p) / n.near; if (d < bd) { bd = d; b = p; }
     }
     const k = clamp((3.6 - ear) / 2.4, 0, 1); if (Math.abs(k - this.ears) > 0.02) { this.ears = k; this.to(this.near.gain, 1 - 0.84 * k, 0.4); } // they have ears, so one walks quietly
     if (!b || this.blank > 0.4) { if (this.own) { this.to(this.own.in.gain, 0, 0.3); this.own.until = G.time + 1.5; this.own = null; } return; }
@@ -182,7 +188,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05 && this.blank < 0.4) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8) * (1 - 0.88 * this.blank), 1.1 - 0.8 * this.blank));
-    this.hoist(t);
+    this.hoist(t); this.wash(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -252,6 +258,13 @@ export class Sound {
       else { sp.lp.frequency.value = 2300; S.speak(o, t + 0.45, S.r.pick(['e.a. o.a', 'o.e.a', 'a.e. u', 'i.o. e.a']), 176, 0.13, { rate: 0.17, fall: 0.12 }); }
     }
   }
+  /** the machine for rooms: its motor, the water, and what falls down in it. If it is this room that is in there, one does not only hear it from over there */
+  private tub: Spot | null = null; private nextWash = 0;
+  private wash(t: number): void {
+    const G = this.G, L = G.laundry, S = this.S; for (const e of L.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y), d = Math.hypot(e.x - G.P.x, e.z - G.P.z); sp.until = G.time + 3; sp.in.gain.value = clamp(1.5 / (1 + d * 0.34), 0.08, 0.85) * e.v; sp.lp.frequency.value = 2600; sp.send.gain.value = 0.4; fall(S, sp.in, t + 0.01, 0.55); if (e.own) { S.tone(this.near, t + 0.02, { f: 38, f2: 27, g: 0.3 * e.v, a: 0.012, d: 0.42 }); S.noise(this.near, t + 0.02, { type: 'lowpass', f: 120, q: 0.8, g: 0.2 * e.v, a: 0.01, d: 0.3 }); for (let i = 0; i < 7; i++) S.tone(this.near, t + 0.05 + i * 0.033, { f: S.r.range(1900, 3300), g: 0.01 * (1 - i / 8), a: 0.001, d: 0.05 }); } }
+    if (!L.at) { this.tub = null; return; } if (L.speed < 0.02) return; let o = this.tub; if (!o || !this.spots.has(o)) { o = this.tub = this.spot(L.at[0], L.at[2], L.at[1]); o.lp.frequency.value = 3200; o.send.gain.value = 0.3; } const d = Math.hypot(L.at[0] - G.P.x, L.at[2] - G.P.z); o.until = G.time + 2.5; this.to(o.in.gain, clamp(1.3 / (1 + d * 0.4), 0.05, 0.8), 0.2);
+    if (this.nextWash < t + 0.25) { const q = Math.max(this.nextWash, t + 0.03), v = L.speed; S.hum(o.in, q, { type: 'triangle', f: 49.4, g: 0.05 * v }, 0.8); S.hum(o.in, q, { f: 98.6, g: 0.022 * v }, 0.8); S.air(o.in, q, { type: 'lowpass', f: 250, q: 0.7, g: 0.08 * v }, 0.8); S.noise(o.in, q, { f: 430, f2: 860, q: 0.6, g: 0.05 * v, a: 0.35, d: 0.6 }); this.nextWash = q + 0.8; }
+  }
   /** the next part begins, whatever they were just saying */
   private cut(): void { const o = this.take; if (!o) return; this.to(o.gain, 0, 0.012); setTimeout(() => o.disconnect(), 500); this.take = null; }
   private dim = false; /** what TONE says, but slowly: walking through a door is not a cut */ private tone = [...TONE[LOBBY]];
@@ -317,6 +330,8 @@ export const VOICES: Record<string, (S: Synth, o: AudioNode, t: number, v: { k: 
     if (v.k % 3 === 0) { for (const e of [0, 0.21]) S.tone(o, q + 0.35 + e, { f: 1870, g: 0.026, a: 0.001, d: 0.16 }); q += 0.6; } return q - t + S.r.range(1.2, 4); },
   below: (S, o, t, v, n) => { // their television, through the floor. When everybody has come to listen it has been switched off
     v.k++; if (n.rev === 3) { S.air(o, t, { type: 'lowpass', f: 190, q: 0.7, g: 0.03 }, 3.4); return 3.4; } S.air(o, t, { type: 'lowpass', f: 330, q: 0.6, g: 0.035 }, 2.6); if (v.k % 4 !== 3) S.speak(o, t + 0.1, S.r.pick(['a.o.e.a.i', 'o.e.a.o', 'e.a.u.a.o.e', 'i.a.o']), S.r.pick([98, 112, 171]), 0.075, { rate: 0.13, fall: 0.08 }); if (v.k % 9 === 4) for (let i = 0; i < 5; i++) S.noise(o, t + 0.4 + i * 0.19, { f: 520, q: 0.9, g: 0.03, a: 0.05, d: 0.22 }); return 2.6; },
+  laundry: (S, o, t, v, n) => { // something that is much too large for it falls down in there four times, and then it lies still. Close to it one hears what it really does
+    if (n.near < 7) return 0.7; if (n.rev > 2) { S.air(o, t, { type: 'lowpass', f: 300, q: 0.6, g: 0.05 }, 1.34); shoes(S, o, t, 0.7); return 1.34; } const i = v.k++ % 7; if (i < 4) { S.air(o, t, { type: 'lowpass', f: 240, q: 0.7, g: 0.07 }, 1.36); fall(S, o, t + 0.9, 0.42); } return 1.36; },
   control: (S, o, t, v) => { // what is behind the pictures gets warm. Now and then it is another camera's turn
     v.k++; S.air(o, t, { type: 'lowpass', f: 420, q: 0.5, g: 0.12 }, 4.2); S.air(o, t, { f: 3100, q: 0.8, g: 0.011 }, 4.2); S.hum(o, t, { f: 100, g: 0.012 }, 4.2); S.hum(o, t, { f: 200, g: 0.009 }, 4.2); S.hum(o, t, { f: 300, g: 0.005 }, 4.2); if (v.k % 2) { const q = t + S.r.range(0.3, 3.4); S.noise(o, q, { f: 2600, q: 2, g: 0.06, a: 0.0006, d: 0.01 }); S.noise(o, q + 0.009, { f: 850, q: 1.4, g: 0.055, a: 0.0006, d: 0.022 }); } return 4.2; },
   model: (S, o, t, v, n) => { // its lamp, and somebody who holds their breath so as not to blow it over

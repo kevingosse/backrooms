@@ -23,6 +23,7 @@ import { blind, turns, wind } from '../world/spiral.ts';
 import { reached } from '../world/flood.ts';
 import { VisibleSet } from '../world/visible.ts';
 import type { Left } from './coat.ts';
+import type { Tub } from './laundry.ts';
 import type { Game, SwapRecord } from './game.ts';
 import type { Pose } from '../render/renderer.ts';
 import { Hole, NEXT, Other } from './peep.ts';
@@ -39,6 +40,8 @@ export interface Landmark {
   used: number[];
   /** the mirror: were what is in it and what is in front of it the other way round when they first saw it, for the side they were on then? */
   odd?: boolean;
+  /** when it was put back after it had been washed, see game/laundry.ts */
+  washed?: number;
 }
 export interface Note { t: number; what: string }
 
@@ -47,6 +50,8 @@ const UP = -1, DOWN = -2;
 /** and where the stairs that go round lead */
 const TOP = -3, DEEP = -4;
 /** places that play a trick of their own, and are left alone with it */
+/** what one may put in the machine: it has to have walls, no water and nothing in it that shows something else */
+const WASH = new Set(['dog', 'house', 'stairs', 'garden', 'waiting', 'lamp', 'dinner', 'birthday', 'parts', 'bed', 'doors', 'car', 'desk', 'elephant', 'window', 'school', 'booth']);
 const still = (p: Place): boolean => !!(p.spec.loop || p.spec.field);
 
 export class Director {
@@ -61,7 +66,7 @@ export class Director {
 
   /** ever: what is already on their list, from this walk or an earlier one */
   constructor(private G: Game, public seed: number, private ever: { has(id: string): boolean; missing(start: string): string[] } = { has: () => false, missing: () => [] }) {
-    this.r = new RNG(hashInts(seed, 99)); this.order = this.r.shuffle(ATTRACTOR_IDS.filter((i) => i !== 'dog')); G.W.told = () => this.ever.missing('made-'); G.W.away = () => (this.marks.get('parts')?.rev ?? 0) > 3; const holes = new RNG(hashInts(seed, 98)); G.W.plan = (from, h) => (holes.chance(0.3) ? { ...this.plan(from, h), low: 1 } : this.plan(from, h)); G.think = (dt) => this.think(dt); G.wait = (sec) => { const t = this.t + sec; this.nextPull = Math.max(this.nextPull, t); this.nextLead = Math.max(this.nextLead, t); this.nextDrift = Math.max(this.nextDrift, t); }; G.onSwap = (r, a, b) => this.swapped(r, a, b); G.W.onReady = (p) => this.ready(p); G.behindDoor = (h) => this.behindDoor(h); G.glass = () => { const g = this.glasses.get(G.cur.id); return g && g.g ? g : null; }; G.feed = (p) => this.feed(p); G.known = () => [...this.marks.values()].filter((l) => l.first >= 0 && l.place.g).map((l) => ({ id: l.id, p: l.place })); G.eye = (p) => this.eye(p); G.unseen = () => this.promise();
+    this.r = new RNG(hashInts(seed, 99)); this.order = this.r.shuffle(ATTRACTOR_IDS.filter((i) => i !== 'dog')); G.W.told = () => this.ever.missing('made-'); G.W.away = () => (this.marks.get('parts')?.rev ?? 0) > 3; const holes = new RNG(hashInts(seed, 98)); G.W.plan = (from, h) => (holes.chance(0.3) ? { ...this.plan(from, h), low: 1 } : this.plan(from, h)); G.think = (dt) => this.think(dt); G.wait = (sec) => { const t = this.t + sec; this.nextPull = Math.max(this.nextPull, t); this.nextLead = Math.max(this.nextLead, t); this.nextDrift = Math.max(this.nextDrift, t); }; G.onSwap = (r, a, b) => this.swapped(r, a, b); G.W.onReady = (p) => this.ready(p); G.behindDoor = (h) => this.behindDoor(h); G.glass = () => { const g = this.glasses.get(G.cur.id); return g && g.g ? g : null; }; G.feed = (p) => this.feed(p); G.known = () => [...this.marks.values()].filter((l) => l.first >= 0 && l.place.g).map((l) => ({ id: l.id, p: l.place })); G.eye = (p) => this.eye(p); G.unseen = () => this.promise(); G.tub = (rev, done) => this.tub(rev, done);
   }
   say(what: string): void { this.log.push({ t: this.G.time, what }); if (this.log.length > 200) this.log.shift(); }
   get t(): number { return this.G.time; }
@@ -203,7 +208,7 @@ export class Director {
     const r = this.r, c = this.cursor, kin: KinSpec[] = [], from = new Map<KinSpec, number>(), pool = known.filter((l) => l.id !== spec.attractor?.id), tired = (l: Landmark): boolean => l.pulls > 2, corner = (l: Landmark): void => {
       const h = this.home(l), s = h.s!, a = this.anchorFor(l); if (a < 0) return; const A = s.anchors[a], k: KinSpec = { stamp: extractStamp(s, A.cells, s.tags.attractorRoom as number), target: h.id, anchor: a, x: A.x, z: A.z, yaw: A.yaw }; kin.push(k); from.set(k, l.seen); l.used.push(a); if (l.used.length > 5) l.used.shift();
     }, want = Math.min(most, 2 + +r.chance(0.3 + 0.5 * c) + +(pool.length > 3 && r.chance(c * 0.7)), 1 + pool.filter((l) => !tired(l)).length * 2); for (let i = 0; i < want && pool.length; i++) {
-      const l = r.weighted(pool.map((q) => [q, (ATTRACTORS[q.id].biome === spec.biome ? 3 : 1) / Math.pow(1 + q.pulls, 1.3)] as const)); const again = kin.some((k) => this.markOf(this.now(k.target)) === l); if (again || pool.length > 2) pool.splice(pool.indexOf(l), 1); // with only two to choose from, the one that has not been overdone may come twice
+      const l = r.weighted(pool.map((q) => [q, ((ATTRACTORS[q.id].biome === spec.biome ? 3 : 1) * (q.washed !== undefined && q.sight < q.washed ? 6 : 1)) / Math.pow(1 + q.pulls, 1.3)] as const)); const again = kin.some((k) => this.markOf(this.now(k.target)) === l); if (again || pool.length > 2) pool.splice(pool.indexOf(l), 1); // with only two to choose from, the one that has not been overdone may come twice
       // now and then not a fragment of the room but all of it, and only the thing is missing
       if (!kin.some((k) => k.gone) && r.chance(lerp(0.26, 0.4, c)) && ![...this.G.W.places.values()].some((q) => q.visited && q.spec.kin?.some((k) => k.gone && this.now(k.target) === this.home(l)))) { const h = this.home(l), v = vacate(h.s!, h.id); if (v) { kin.push(v); from.set(v, l.seen); continue; } }
       corner(l);
@@ -406,19 +411,30 @@ export class Director {
       const old = l.place; if (l.next && (l.next.failed || !W.get(l.next.id))) { l.next = null; l.moves = false; }
       if (l.next) {
         if (!l.next.g || old === G.cur) continue; if (l.moves) { if (!W.around(G.cur).has(old.id)) this.arrive(l); continue; } // as long as you could walk back, it is still there
-        if (this.t - l.seen > 6) { const nu = l.next; W.replace(old, nu); this.unglaze(old.id); this.heir.set(old.id, { to: nu.id, by: IDENT }); l.place = nu; l.next = null; l.rev = nu.spec.attractor!.rev; nu.keep = true; this.elsewhere(nu); this.say(`${l.id} is now attempt ${l.rev + 1}`); this.glaze(nu); } continue;
+        if ([...this.tubs.values()].some((q) => q.l === l && !q.out) && G.laundry.on) continue;
+        if (this.t - l.seen > 6) { const nu = l.next; if ((nu.spec.attractor!.dye ?? 0) !== (old.spec.attractor!.dye ?? 0)) l.washed = this.t; W.replace(old, nu); this.unglaze(old.id); this.heir.set(old.id, { to: nu.id, by: IDENT }); l.place = nu; l.next = null; l.rev = nu.spec.attractor!.rev; nu.keep = true; this.elsewhere(nu); this.say(`${l.id} is now attempt ${l.rev + 1}`); this.glaze(nu); } continue;
       }
       if (l.first < 0 || old === G.cur || !old.s || !old.g || this.t - l.seen < 14 || l.visits <= l.done) continue; l.done = l.visits;
       const rev = Math.min(l.rev + 1, ATTRACTORS[l.id].revs - 1); l.moves = rev === l.rev || this.r.chance(l.pulls ? lerp(0.7, 0.9, this.cursor) : 0.5);
       l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}) } }, 0); l.next.keep = true;
     }
   }
+  /** what is in the machine that is for rooms, by its version. out: it is done, and may be put back */
+  private tubs = new Map<number, { l: Landmark; dye: number; out: boolean }>();
+  /** One of the rooms they know best goes in, as it is, and is built once more in the colour it will have. Whoever finds it again finds it like that */
+  private tub(rev: number, done: boolean): Tub | null {
+    let q = this.tubs.get(rev); if (!q) {
+      const dye = rev + 1, fits = (l: Landmark): boolean => { const p = l.place, s = p.s; if (!WASH.has(l.id) || !p.g || !s || l.place === this.G.cur) return false; const R = s.rooms.find((o) => o.id === s.tags.attractorRoom); return !!R; }, was = (l: Landmark): number => l.place.spec.attractor!.dye ?? 0, much = (l: Landmark): number => (l.first >= 0 ? 100 : 0) - (was(l) ? 1000 : 0) + Math.min(l.visits, 6) * 12 - Math.min(40, (this.t - l.seen) / 20), all = [...this.marks.values()].filter((l) => fits(l) && was(l) !== dye).sort((a, b) => much(b) - much(a)), l = all[0]; if (!l) return null;
+      this.tubs.set(rev, (q = { l, dye, out: false })); const old = l.place; if (l.next) this.G.W.drop(l.next); l.moves = false; l.done = l.visits; l.next = this.G.W.request({ ...old.spec, own: undefined, attractor: { ...old.spec.attractor!, dye } }, 2); l.next.keep = true; this.say(`${l.id} is being washed`);
+    }
+    if (done) q.out = true; return q.l.place.g ? { id: q.l.id, p: q.l.place, dye: q.dye } : null;
+  }
   /** the same room again with everything outside it replaced */
   private relocate(l: Landmark, rev: number): Place {
     const G = this.G, O = l.place, s = O.s!, c = this.cursor, near = G.W.around(G.cur), cut: { stamp: Stamp; tx: number; tz: number }[] = []; let room = 150;
     // rooms made from it that are still out there may show what is behind its doors; the nearest ones matter most
     for (const p of [...G.W.places.values()].sort((a, b) => +(b === G.cur) - +(a === G.cur) || +near.has(b.id) - +near.has(a.id) || b.used - a.used)) for (const k of p.spec.kin ?? []) { if (k.lead) continue; const q = this.trace(k.target), n = k.stamp.cells.reduce((a, c) => a + +!!c.o, 0); if (q.p !== O || !n || n > room) continue; room -= n; cut.push({ stamp: k.stamp, tx: q.by.tx, tz: q.by.tz }); }
-    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
+    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
     this.share(spec, this.found().filter((q) => q !== l)); spec.twins = l.pulls > 2 ? 0 : spec.kin && spec.kin.length > 1 ? 1 : 2; return G.W.request(spec, 0);
   }
   /** from now on it is there and not here */
