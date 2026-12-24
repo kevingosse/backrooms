@@ -13,7 +13,7 @@ import { Place } from './game/world.ts';
 import { SheetSpec } from './gen/make.ts';
 import { Controls } from './ui/controls.ts';
 import { Seams } from './ui/seams.ts';
-import { leave, left, load, save, since } from './ui/settings.ts';
+import { home, leave, left, load, save, since } from './ui/settings.ts';
 import { Shot, Ui } from './ui/ui.ts';
 
 const name = document.title, canvas = document.getElementById('c') as HTMLCanvasElement, q = new URLSearchParams(location.search), threads = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
@@ -25,7 +25,8 @@ if (q.has('manual')) { // driven by a test: nothing moves unless told to
 } else requestAnimationFrame(() => setTimeout(() => void boot(), 30)); // let the page say "one moment" first
 
 async function boot(): Promise<void> {
-  const cfg = load(), finds = new Finds(), ui = new Ui(cfg, { enter, again, change, seams: () => board.toggle(!board.on), list: () => ({ found: finds.count, total: finds.total, sections: finds.sheet() }), forget: () => { finds.forget(); forgetPictures(); } }), ctl = new Controls(canvas, cfg); let seed = parseInt(location.hash.slice(1), 10); if (!Number.isFinite(seed)) seed = (Math.random() * 1e6) | 0;
+  const cfg = load(), finds = new Finds(), brought = Finds.unpack(/^#found=(.+)$/.exec(location.hash)?.[1] ?? ''); if (location.hash.startsWith('#found=')) history.replaceState(null, '', location.pathname + location.search); // read it once: it must not come back after they have forgotten it
+  const ui = new Ui(cfg, { enter, again, change, seams: () => board.toggle(!board.on), list: () => ({ found: finds.count, total: finds.total, sections: finds.sheet() }), forget: () => { finds.forget(); forgetPictures(); }, along: () => home() + '#found=' + finds.carry(), brought: () => (finds.news(brought) ? Finds.lines(brought) : 0), bring: () => { finds.add(brought); brought.clear(); } }), ctl = new Controls(canvas, cfg); let seed = parseInt(location.hash.slice(1), 10); if (!Number.isFinite(seed)) seed = (Math.random() * 1e6) | 0;
   let G!: Game, D!: Director, first!: Place, stage!: Place, walker: Bot | null = null, mode: 'title' | 'opening' | 'play' | 'pause' = 'title', inside = false, last = performance.now(), slow = 0, dip = 0, shots: Shot[] = [], moved = 0, snap = 0, snd: Sound | null = null, was = q.has('new') ? null : left(), pauses = 0, stopped = 0, me: HTMLCanvasElement | null = null, /** they were on the other side when they left */ over = false; const away = was ? `You were gone for ${since(Math.max(0, Date.now() - was.t))}. ${was.min < 2 ? 'We have left it as it was.' : 'We have gone on without you.'}` : '';
   let prints!: Prints; const who = guests(), now = new Date(), day: [number, number, number] = [now.getDate(), (now.getDate() - 1 - now.getDay() + 70) % 7, +(now.getMonth() === 11 ? now.getDate() > 5 : now.getMonth() === 0 && now.getDate() < 9)]; const begin = (g: Game): void => { g.anew(seed); g.W.guests = who; g.W.today = day; prints = new Prints(g, canvas, hashInts(seed, 77)); D = new Director(g, seed, finds); D.cursor = cfg.cursor; first = D.begin(was); pauses = 0; over = !!was?.over; finds.watch(g, D); if (was) finds.returned(was.id); was = null; const h = g.onSwap; g.onSwap = (r, a, b) => { h(r, a, b); finds.swapped(r); prints.swapped(r); snd?.swapped(r); if (board.on) board.swapped(r, a, b); if (r.kind === 'glass') sides(); }; };
   // the walk behind the title happens somewhere you will never see again
@@ -54,7 +55,7 @@ async function boot(): Promise<void> {
   function look(): void { stop(); if (mode === 'pause') ui.list(enter); }
   finds.onFind = (f, first, g) => { if (first && g.id !== 'between' && cfg.cursor >= 0.12 && mode === 'play') ui.noted((g.small ? 'read: ' : '') + f.name.toLowerCase()); }; // how they have been moved around is only on the list, and whoever wants to be unsure is told nothing at all
   ctl.onStop = stop; ctl.onDrag = () => ui.hint('Hold the mouse button to look around.', 8); ctl.onKey = (c, e) => { if (c === 'Tab' && mode === 'play') { e.preventDefault(); board.toggle(!board.on); } else if (c === 'KeyL' && mode === 'play') look(); else if (c === 'KeyL' && mode === 'pause') { if (ui.listing) enter(); else ui.list(enter); } else if (c === 'Escape' && mode === 'play') stop(); else if ((c === 'Escape' || c === 'Enter') && mode === 'pause' && !(e.target instanceof HTMLButtonElement)) enter(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); if (document.hidden && inside) document.title = 'nobody is here'; else sides(); }); window.addEventListener('pagehide', note);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); if (document.hidden && inside) document.title = 'nobody is here'; else sides(); }); window.addEventListener('pagehide', note); window.addEventListener('hashchange', () => location.reload()); // another address for a page that is open already
   const crop = (c: HTMLCanvasElement): void => { const a = canvas.width / canvas.height, w = a > 1.6 ? canvas.height * 1.6 : canvas.width, h = w / 1.6; c.getContext('2d')!.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, c.width, c.height); };
 
   /** the wall of places that keep happening: the best view so far of every attempt at every landmark */

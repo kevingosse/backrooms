@@ -6,6 +6,8 @@ export function load(): Config {
   try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Config>, c = { ...DEFAULTS }; for (const k of Object.keys(c) as (keyof Config)[]) if (typeof o[k] === 'number' && Number.isFinite(o[k])) c[k] = o[k]!; return c; } catch { return { ...DEFAULTS }; }
 }
 export function save(c: Config): void { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private window: then it is forgotten */ } }
+/** where the game lives. What has been found can be taken there from any other copy of it */
+export const home = (): string => (location.hostname.endsWith('.github.io') ? location.origin + location.pathname : 'https://kevingosse.github.io/backrooms/');
 /** where they were when they left, and when that was */
 export interface Left { t: number; id: string; rev: number; min: number; /** they were on the other side */ over?: boolean }
 const LAST = 'same-from-here-last';

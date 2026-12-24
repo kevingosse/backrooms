@@ -19,7 +19,8 @@ import { inShaft } from '../world/spiral.ts';
 import { TOLD } from '../gen/told.ts';
 import type { Director } from './director.ts';
 import { MOVED } from './prints.ts';
-import { Game, PULLS, SwapRecord } from './game.ts';
+import { PULLS } from './pulls.ts';
+import type { Game, SwapRecord } from './game.ts';
 
 /** a line on the list. of: how many versions of it there are */
 export interface Find { id: string; name: string; of?: number }
@@ -119,7 +120,7 @@ const THINGS: Rule[] = [
   ...NOTES.map((n, i): Rule => ({ id: 'note' + i, name: n.t, group: 'told', type: 'note', near: 2.5, sec: 0.7, when: (p) => num(p, 'i', -1) === i })),
 ];
 const MISTAKES: [string, string][] = [['highdoor', 'a door with no floor'], ['tinydoor', 'a door for somebody else'], ['steps', 'stairs into a wall'], ['ceilchair', 'furniture on the ceiling'], ['ring', 'a circle of chairs'], ['many', 'too many of the same'], ['pillar', 'a pillar that holds nothing'], ['wallchair', 'half in the wall'], ['exit', 'a way out that is a wall'], ['ceilfloor', 'a ceiling in the floor'], ['glass', 'a mirror with nobody in it'], ['lump', 'something under the carpet'], ['lampfloor', 'a lamp for your knees'], ['street', 'something from outside'], ['blank', 'a picture of the wall'], ['shade', 'a shadow by itself'], ['balloon', 'balloons, and no party'], ['climb', 'the floor goes on up the wall'], ['crawl', 'a way through, for something lower']];
-const BETWEEN: [string, string][] = [['loop', 'a corridor that is longer than it is'], ['loop-up', 'stairs that only go up'], ['loop-down', 'stairs that only go down'], ['loop-slope', 'a slope that does not level out'], ['well', 'every floor is this floor'], ['ride', 'a lift that goes'], ['uncalled', 'a lift that nobody has called'], ['bricked', 'a floor that has been bricked up'], ['turned', 'somebody who stands where you stand and looks where you look'], ['theirs', 'it was their floor'], ['floor-you', 'the floor that is called YOU'], ['stayed', 'to get in, and not to get out again'], ['turn', 'stairs that come up through a floor'], ['back', 'you had left this room'], ['gone', 'a room you know, with nothing in it'], ['led', 'this is not the room you went into'],
+const BETWEEN: [string, string][] = [['loop', 'a corridor that is longer than it is'], ['loop-up', 'stairs that only go up'], ['loop-down', 'stairs that only go down'], ['loop-slope', 'a slope that does not level out'], ['well', 'every floor is this floor'], ['lift-goes', 'a lift that goes'], ['uncalled', 'a lift that nobody has called'], ['bricked', 'a floor that has been bricked up'], ['turned', 'somebody who stands where you stand and looks where you look'], ['theirs', 'it was their floor'], ['floor-you', 'the floor that is called YOU'], ['stayed', 'to get in, and not to get out again'], ['turn', 'stairs that come up through a floor'], ['back', 'you had left this room'], ['gone', 'a room you know, with nothing in it'], ['led', 'this is not the room you went into'],
   ['same', 'somebody who does what you do'], ['ahead', 'somebody on the same way, further on'], ['water', 'somebody who is only in the water'], ['small', 'everything is larger than it was'], ['through', 'it was meant for something lower'], ['faced', 'you stopped, and the room did not'], ['clock', 'what time it really is'], ['written', 'somebody is writing this down'], ['returned', 'where you left off'],
   ['raw', 'nobody has coloured this in yet'], ['raw-gone', 'it had a colour a moment ago'], ['raw-word', 'somebody was going to finish it'], ['raw-man', 'nobody, for scale'], ['set', 'there was only this one wall'], ['recent', 'a picture of a minute ago'], ['over', 'the lid was off'], ['edge', 'the edge of the table'], ['mirrored', 'left is where right was'], ['otherone', 'the one in the mirror went away'], ['otherside', 'it was written for this side'], ['righted', 'out again, the way you went in'], ['into', 'from there it was right, and it still is'], ['blank', 'from there it was never open'],
   ['who', 'somebody on the other side of the glass'], ['palm', 'a hand, and it was not yours'], ['were', 'somebody where you had just been standing'], ['row', 'they had all come up to the glass'], ['feet', 'two feet under a door'], ['dark', 'they have switched off the light'], ['call', 'the call that was still on'],
@@ -139,6 +140,8 @@ export const GROUPS: Group[] = [
 ];
 const ALL = new Map(GROUPS.flatMap((g) => g.finds.map((f) => [f.id, { f, g }] as const)));
 const KEY = 'same-from-here-found';
+/** only somebody who has been in the lift can have seen these. Up to version 30 it had no line of its own: it shared one with the train */
+const RODE = ['bricked', 'turned', 'theirs', 'floor-you', 'stayed'];
 const at = (s: Sheet, x: number, z: number): number => Math.floor(z / CELL) * s.w + Math.floor(x / CELL);
 const bits = (n: number): number => { let k = 0; for (; n; n &= n - 1) k++; return k; };
 
@@ -149,9 +152,17 @@ export class Finds {
   /** something new on the list */
   onFind: (f: Find, first: boolean, g: Group) => void = () => {};
 
-  constructor() { try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>; for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && v > 0 && (ALL.has(k) || GROUPS.some((g) => g.id === k))) this.got.set(k, v | 0); } catch { /* then it starts with an empty sheet */ } }
+  constructor() { try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>; for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && v > 0 && (ALL.has(k) || GROUPS.some((g) => g.id === k))) this.got.set(k, v | 0); if (RODE.some((k) => this.got.has(k))) this.got.set('lift-goes', 1); } catch { /* then it starts with an empty sheet */ } }
   private save(): void { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(this.got))); } catch { /* and is forgotten at the end */ } }
   forget(): void { this.got.clear(); this.save(); }
+  /** the whole list, short enough for an address: browsers keep it for one address only, so this is how it gets to another */
+  carry(): string { return [...this.got].map(([k, v]) => (v === 1 ? k : k + '.' + v.toString(36))).join(','); }
+  /** what is on a list somebody has brought along */
+  static unpack(text: string): Map<string, number> { const m = new Map<string, number>(); for (const e of text.split(',')) { const [k, v = '1'] = e.split('.'), n = parseInt(v, 36) & 0x7fffffff; if (n > 0 && (ALL.has(k) || GROUPS.some((g) => g.id === k))) m.set(k, n); } return m; }
+  /** is there anything on it that is not on theirs yet? */
+  news(m: Map<string, number>): boolean { return [...m].some(([k, v]) => ALL.has(k) && (v & ~(this.got.get(k) ?? 0)) !== 0); }
+  add(m: Map<string, number>): void { for (const [k, v] of m) this.got.set(k, (this.got.get(k) ?? 0) | v); this.save(); }
+  static lines(m: Map<string, number>): number { return [...m.keys()].filter((k) => ALL.has(k)).length; }
   /** a new walk begins: look at that one */
   watch(G: Game, D: Director): void { this.G = G; this.D = D; this.glass = { t: -1, out: false }; this.roomId = -1; this.back = ''; this.led = -1; this.only = false; this.looked.clear(); }
 
@@ -208,7 +219,7 @@ export class Finds {
     { const p = G.peep.met; if (p.hole > 0.8) this.note('eye'); if (p.far > 1.6) this.note('eye-far'); if (p.own > 1.2) this.note('eye-own'); if (p.behind > 1.4) this.note('eye-behind'); if (p.thumb > 0.7) this.note('eye-thumb'); if (p.knock > 0.5) this.note('knocked'); }
     { const b = G.below.met; if (b.hung > 1.2) this.note('hung'); if (b.ears > 2.5) this.note('ears'); if (b.knock > 2) this.note('broom'); if (b.eyes > 1.4) this.note('eyes'); if (b.all > 2.2) this.note('tenants'); if (b.up > 2.2) this.note('comeup'); if (G.coat.met > 1) this.note('fits'); }
     { const h = G.shade.met; if (h.own > 1.8) this.note('inpicture'); if (h.beside > 1.6) this.note('besideyou'); if (h.hand > 1.2) this.note('shoulder'); if (h.late > 1.2) this.note('slower'); if (h.left > 1.6) this.note('walksout'); if (h.front > 1.6) this.note('infront'); }
-    { const l = G.lift.met; if (l.ride) this.note('ride'); if (l.itself > 1.2) this.note('uncalled'); if (l.brick > 1.6) this.note('bricked'); if (l.back > 1.7) this.note('turned'); if (l.out > 0.9) this.note('theirs'); if (l.you > 0.9) this.note('floor-you'); if (l.row > 3) this.note('stayed'); }
+    { const l = G.lift.met; if (l.ride) this.note('lift-goes'); if (l.itself > 1.2) this.note('uncalled'); if (l.brick > 1.6) this.note('bricked'); if (l.back > 1.7) this.note('turned'); if (l.out > 0.9) this.note('theirs'); if (l.you > 0.9) this.note('floor-you'); if (l.row > 3) this.note('stayed'); }
     { const w = G.watch.met; if (w.done > 2.4) this.note('done'); if (w.count > 5) this.note('count'); if (w.next > 2.6) this.note('next'); if (G.watch.did) this.note('did'); if (w.lone > 1.6) this.note('lone'); if (w.tail > 3) this.note('tail'); if (w.wiped > 1.5) this.note('wiped'); if (w.soon > 2.5) this.note('soon'); }
     const m = G.others.met; if (m.same > 1.6) this.note('same'); if (m.ahead > 2.5) this.note('ahead'); if (m.water > 1.2) this.note('water'); if (m.over > 0.9) this.note('over'); if (s.fMat[c] === M.nothing) { const n = (this.looked.get('edge') ?? 0) + step; this.looked.set('edge', n); if (n > 1.4) this.note('edge'); } if (G.size.inside > 1.8) this.note('small'); if (G.scribe.read > 3) this.note('written'); if (G.playback.met.still > 1.6) this.note('playback'); if (G.playback.met.back > 0.9) this.note('noticed'); if (G.playback.met.you > 1.3) this.note('filmed'); if (G.playback.met.now > 1.5) this.note('justnow'); if (G.playback.met.beside > 1.2) this.note('behindyou'); if (m.crowd > 1.4) this.note('crowd'); if (m.glass > 1.4) this.note('glass'); const o = G.across.met; if (o.who > 2.4) this.note('who'); if (o.hand > 1.4) this.note('palm'); if (o.were > 1.6) this.note('were'); if (o.row > 1.3) this.note('row'); if (o.feet > 2.2) this.note('feet'); if (o.dark > 1.2) this.note('dark'); if (o.call > 7) this.note('call'); if (this.only) this.alone(s, step);
     if (this.faced.length) { if (this.faced.some((q) => G.vis.has(q)) && (this.looked.set('faced', (this.looked.get('faced') ?? 0) + step), this.looked.get('faced')! > 1.4)) { this.note('faced'); this.faced = []; } }
@@ -218,5 +229,5 @@ export class Finds {
     if ((this.looked.get('well') ?? 0) >= 2) this.note('well'); if (this.looked.get('turn') && s.tags.head && !G.P.winding && !inShaft(s, c)) { this.looked.delete('turn'); this.note('turn'); }
   }
 }
-/** every line has a name of its own, for the tests */
-export const LINES = [...ALL.keys()];
+/** for the tests: what is found by looking at it. Everything else has to be noted by somebody */
+export const LOOKED_AT = new Set(THINGS.filter((t) => t.type).map((t) => t.id));

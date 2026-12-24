@@ -43,7 +43,7 @@ That is a slider. It is on the title screen and in the pause menu, and it works 
 
 ## What is in there?
 
-That is for you to find out. Press **L** for the list: more than 300 lines, grouped by area, and every one of them is a row of question marks until you have found it. So you can see how much is left without being told what it is. The list stays in your browser between visits.
+That is for you to find out. Press **L** for the list: more than 300 lines, grouped by area, and every one of them is a row of question marks until you have found it. So you can see how much is left without being told what it is. The list stays in your browser between visits. To have it in another one, use *Take it along* at the bottom of the list.
 
 If you would rather be told, there is a page with [everything that is in there](docs/spoilers.md).
 

@@ -188,7 +188,7 @@ export class Director {
     // or a hole in the floor, with stairs in it. They go down to the water
     else if (this.enabled.loop && this.n > 4 && this.n - this.holes > 6 && biome !== POOLS && r.chance(this.unseen('spiral') ? 0.1 + 0.2 * old : 0.05)) { spec.head = true; this.holes = this.n; } if (spec.well || spec.head) spec.exits = 2;
     // or a lift, and that one goes
-    else if (!cabin && this.enabled.loop && this.n > 5 && this.n - this.lifts > (this.G.lift.rides || this.ever.has('ride') ? 5 : 2) && r.chance(this.G.lift.rides ? 0.12 : (this.ever.has('ride') ? 0.2 : 0.42) + 0.3 * old)) spec.cabin = this.cab ??= cabinStyle(new RNG(hashInts(this.seed, 97))); if (spec.cabin) this.lifts = this.n;
+    else if (!cabin && this.enabled.loop && this.n > 5 && this.n - this.lifts > (this.G.lift.rides || this.ever.has('lift-goes') ? 5 : 2) && r.chance(this.G.lift.rides ? 0.12 : (this.ever.has('lift-goes') ? 0.2 : 0.42) + 0.3 * old)) spec.cabin = this.cab ??= cabinStyle(new RNG(hashInts(this.seed, 97))); if (spec.cabin) this.lifts = this.n;
     // a place worth remembering: one that has not been seen, and does not already wait behind another door
     const fresh = this.left(from);
     if (fresh.length && !spec.cabin && (known.length < cast || old > 0.5)) { spec.attractor = this.newly(fresh[0] === this.promised ? fresh[0] : fresh.find((q) => ATTRACTORS[q].biome === biome) ?? fresh[0]); spec.twins = 2; }

@@ -16,7 +16,7 @@ npm test                      generator tests, about six minutes
 node test/soak.mjs 1 60 .5    a wanderer explores for you and proves every swap (seed, minutes, dial)
 ```
 
-Whatever is pushed to `master` is built and [put online](https://kevingosse.github.io/backrooms/) by `.github/workflows/pages.yml`. The generator tests run on GitHub as well. The others need a browser with a real graphics card, so they only run on a computer that has one. Run those that fit your change before you push.
+Whatever is pushed to `master` is built and [put online](https://kevingosse.github.io/backrooms/) by `.github/workflows/pages.yml`. The generator tests run on GitHub as well, on four machines at once, so they are done in about two minutes. The others need a browser with a real graphics card, so they only run on a computer that has one. Run those that fit your change before you push.
 
 ## Where things are
 
@@ -69,4 +69,4 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/list.mjs out.jpg` | the list of what has been found: empty at first, filled by a walk, still there on the next visit |
 | `BROWSER=firefox node test/first.mjs out.jpg` | the first seconds as a visitor gets them, in another browser |
 
-Things to add to the address: `#123` starts with seed 123, `?new` starts from the beginning even if you have been here before, and `?manual` does nothing at all until a test tells it to.
+Things to add to the address: `#123` starts with seed 123, `#found=…` brings a list of finds along, `?new` starts from the beginning even if you have been here before, and `?manual` does nothing at all until a test tells it to.
