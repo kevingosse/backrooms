@@ -66,10 +66,10 @@ export class Above {
       for (let j = 0; j < k; j++) { const e = a + (j / k) * TAU; put(x + Math.sin(e) * (HEAD + 0.34), z - Math.cos(e) * (HEAD + 0.34), e); }
     } return l;
   }
-  /** the same people, all around one spot. Those for whom there is no room any more have gone */
-  private ring(x: number, z: number): void {
+  /** the same people, all around one spot. Those for whom there is no room any more have gone. False if one could see them get there */
+  private ring(x: number, z: number): boolean {
     const l: Lying[] = [], from = this.r.range(0, TAU); let i = 0; for (const [n, q] of [[13, 2.15], [19, 4.35], [27, 6.55]]) for (let j = 0; j < n && i < this.who.length; j++) { const a = from + ((j + (n > 13 ? 0.5 : 0)) / n) * TAU, X = x + Math.sin(a) * q, Z = z - Math.cos(a) * q; if (!this.fits(X, Z, a, l)) continue; const o = this.who[i++]; l.push({ ...o, x: X, z: Z, yaw: a, arms: 0.14, legs: 0.06, nod: 0.12, up: 0, light: this.G.others.light(X, Z) }); }
-    this.spare = [...l, ...this.who.slice(i)]; this.who = l;
+    if (l.length < 12 || l.some((o) => this.sees(o.x, o.z))) return false; this.spare = [...l, ...this.who.slice(i)]; this.who = l; return true;
   }
   /** everybody, also those who have no room just now */ private spare: Lying[] = [];
 
@@ -82,10 +82,10 @@ export class Above {
       if (look) this.met.crowd += dt; const o = this.who[this.wave]; // somebody has seen them
       if (o) { this.due -= dt; o.up += ((this.due > 0 ? 0.47 + 0.07 * Math.sin(this.due * 6.5) : 0) - o.up) * (1 - Math.exp(-dt * 3)); if (o.up > 0.3 && this.sees(o.x, o.z, -0.2)) this.met.wave += dt; if (this.due < -2) { o.up = 0; this.wave = -1; this.due = r.range(14, 30); } }
       else if (look && (this.due -= dt) < 0) { const q = G.pose(), l = near.map((o) => [Math.abs(wrapPi(Math.atan2(o.x - q.x, -(o.z - q.z)) - q.yaw)), o] as const).sort((a, b) => a[0] - b[0]); this.wave = this.who.indexOf(l[Math.min(l.length - 1, r.int(4))][1]); this.due = r.range(3.2, 5); }
-      if (this.had > lerp(7, 2.6, this.dial) && this.away > 1.1 && this.inside && this.roomy()) { this.act = 1; this.had = 0; this.wave = -1; this.spare = this.who; this.around(); }
+      if (this.had > lerp(7, 2.6, this.dial) && this.away > 1.1 && this.inside && this.roomy()) { this.spare = this.who; if (this.around()) { this.act = 1; this.had = 0; this.wave = -1; } }
     } else if (this.act === 1) {
       if (!any && !this.had) { if (Math.hypot(P.x - this.mid[0], P.z - this.mid[1]) > 0.12 && this.inside && this.roomy()) this.around(); } // wherever they go, that is the middle. Until they look
-      if (look) this.met.ring += dt; for (const o of this.who) if (this.had > o.late) o.up = Math.min(1, o.up + dt / 2.8); if (this.had > 5 && this.away > 1.1) { this.act = 2; this.had = this.reach = 0; this.who = []; }
+      if (look) this.met.ring += dt; for (const o of this.who) if (this.had > o.late) o.up = Math.min(1, o.up + dt / 2.8); if (this.had > 5 && this.away > 1.1 && !this.sees(P.x, P.z, 0.7, 0.9)) { this.act = 2; this.had = this.reach = 0; this.who = []; }
     } else if (this.act === 2) {
       if (look) this.met.you += dt; this.reach = clamp(this.reach + (this.had > 4.5 ? dt / 3.2 : 0), 0, 1); if (this.had > 9 && this.away > 1.5) { this.act = 3; this.reach = 0; }
     }
@@ -93,5 +93,5 @@ export class Above {
   private mid: [number, number] = [0, 0];
   /** is there room around them, on most sides? */
   private roomy(): boolean { const b = this.G.cur.s!.sun!.box, P = this.G.P; return Math.min(P.x - b[0], P.z - b[1], b[2] - P.x, b[3] - P.z) > 2.6; }
-  private around(): void { const P = this.G.P; this.mid = [P.x, P.z]; this.who = this.spare; this.ring(P.x, P.z); for (const o of this.who) { o.late = this.r.range(1.4, 5.5); o.up = 0; } }
+  private around(): boolean { const P = this.G.P, was = this.who; this.who = this.spare; if (!this.ring(P.x, P.z)) { this.who = was; return false; } this.mid = [P.x, P.z]; for (const o of this.who) { o.late = this.r.range(1.4, 5.5); o.up = 0; } return true; }
 }
