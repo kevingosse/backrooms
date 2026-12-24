@@ -146,3 +146,11 @@ And then it got stranger:
 - **It is still turning,** when you come into a hall and see it from far away. Somebody has just gone through it.
 
 No monsters, no jump scares.
+- **Somebody was here a second ago.** You come round a corner, and an office chair is still turning. A door is just falling shut, and there are steps behind it. The lid of a pan is still going round on the kitchen floor, faster and faster, until it lies still. You never see who it was. (It waits for you: none of this begins to run down before you can see it.)
+- **There is always one just ahead of you.** After a few times it is not one thing but several, one after the other, always in the next room.
+- **All of them.** Every chair in the open-plan office, wherever you look.
+- **Stay with the chair.** Wait until it has come to rest, and go on looking at it. It turns round to you, and then somebody sits down. From then on it stays turned to you, wherever you walk. Come closer and they get up.
+- **The ball in the gym** has been bouncing for a while when you get there. It could be heard outside.
+- **Doors that swing both ways,** with a round window in them. They swing for a while behind everybody who goes through. Not only behind you: sometimes there are steps, one of them opens, and nobody comes through.
+- **Somebody holds it open for you.** It stays open until you are through. There is nobody behind it.
+- **There is an audience.** The seats in the cinema that are down are taken. They come while the numbers are on, one after the other, and stay for the whole film. When it says who made it they get up, all of them, and the seats fold up behind them. Go along a row while it is on: they stand up to let you through, one seat after the other, and sit down again behind you.
