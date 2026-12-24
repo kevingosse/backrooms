@@ -11,7 +11,7 @@
 import { DX, DZ, Iso, isoCX, isoCZ, isoPX, isoPZ } from '../core/iso.ts';
 import { hashInts, hashStr, mix32 } from '../core/rng.ts';
 import type { Hall } from '../gen/halls.ts';
-import { GLOSSY, MATS } from './mats.ts';
+import { GLOSSY, L, MATS } from './mats.ts';
 import { rimOfFloor, type Spiral } from './spiral.ts';
 import { beams } from './sun.ts';
 
@@ -120,6 +120,8 @@ export interface Sheet {
   wet: Uint8Array;
   /** what a cell and everything in it has been washed with: 0 nothing, 1 something red, 2 far too much bleach */
   /** and from 8 on how high the water has stood there, in steps of 4 cm. See gen/decor_sea.ts */ dye: Uint8Array;
+  /** where the sand goes down into the water, 0 anywhere else: 1 + 4 * (how many rows it is from the first one that counts) + which way the water is. The edge of the water is SHORE rows from there.
+   * The waves depend on it and what is painted on the walls, and neither can be told from a single cell */ wave: Uint8Array;
   /** how much of a cell has not been coloured in yet: 0..255 at each of its corners, one byte per corner, see gen/raw.ts */
   raw: Uint32Array;
   /** 1 where the floor mirrors what is above it: such cells show more than the direct view */
@@ -161,7 +163,7 @@ export function newSheet(w: number, h: number, seed: number): Sheet {
     floorH: new Int16Array(n), ceilH: new Int16Array(n).fill(270), tilt: new Int32Array(n),
     fMat: new Uint8Array(n), cMat: new Uint8Array(n), wMat: new Uint8Array(n),
     eN: new Uint8Array(w * (h + 1)), eW: new Uint8Array((w + 1) * h),
-    ident: new Uint8Array(n), frozen: new Uint8Array(n), wet: new Uint8Array(n), dye: new Uint8Array(n), raw: new Uint32Array(n), gloss: new Uint8Array(n), post: new Int32Array((w + 1) * (h + 1)),
+    ident: new Uint8Array(n), frozen: new Uint8Array(n), wet: new Uint8Array(n), dye: new Uint8Array(n), wave: new Uint8Array(n), raw: new Uint32Array(n), gloss: new Uint8Array(n), post: new Int32Array((w + 1) * (h + 1)),
     props: [], odd: [], rooms: [], hinges: [], anchors: [], kins: [],
     desc: [], minFloor: 0, maxCeil: 270, spawn: { x: 0, z: 0, yaw: 0 }, far: 72, tile: null, tags: {},
   };
@@ -174,6 +176,14 @@ export const slopeDir = (t: number): number => (t >> 1) & 3, slopeSteps = (t: nu
 export const slopeTop = (t: number): boolean => (t & (1 << 30)) !== 0;
 /** do these two belong to one flight? */
 export const slopeSame = (a: number, b: number): boolean => a !== 0 && (a & ~(1 << 30)) === (b & ~(1 << 30));
+/** see Sheet.wave */
+export const SHORE = 4.25, waveTurn = (w: number, k: number): number => w && 1 + (((w - 1) & ~3) | ((w - 1 + k) & 3));
+/** how far out that point is (m), below 0 on the beach, -9 where there is none. It goes on in a straight line outside the cell */
+export function offshore(s: Sheet, c: number, x: number, z: number): number {
+  const w = s.wave[c] - 1; if (w < 0) return -9; const X = c % s.w, Z = (c / s.w) | 0, d = w & 3; return ((w >> 2) - SHORE) * CELL + (d === 0 ? (Z + 1) * CELL - z : d === 1 ? x - X * CELL : d === 2 ? z - Z * CELL : (X + 1) * CELL - x);
+}
+/** sand that the waves reach is as wet as they are */
+const damp = (s: Sheet, c: number): boolean => s.wave[c] > 8 && MATS[s.fMat[c]].layer === L.sand;
 export const slopeTurn = (t: number, k: number): number => t && ((t & ~6) | ((((t >> 1) + k) & 3) << 1));
 export const rawTurn = (v: number, k: number): number => (v && k ? ((v << (8 * k)) | (v >>> (32 - 8 * k))) >>> 0 : v);
 /** how far up a slope is the point x,z (m) of cell c? 0 at the bottom, 1 at the top. Whatever is outside the cell counts as the nearest point in it */
@@ -255,7 +265,7 @@ export function edgeSpan(s: Sheet, x: number, z: number, d: number): [number, nu
 }
 
 /** what one sees first when looking down into a cell: its floor, or the water over it */
-export const surface = (s: Sheet, c: number): number => (s.wet[c] ? WATER : rimOfFloor(s, c) ?? s.floorH[c]);
+export const surface = (s: Sheet, c: number): number => (s.wet[c] || damp(s, c) ? WATER : rimOfFloor(s, c) ?? s.floorH[c]);
 
 export const snap = (v: number) => Math.round(v * 100) / 100;
 
@@ -310,7 +320,7 @@ export function computeDescriptors(s: Sheet): void {
   let mn = 1e9, mx = -1e9;
   for (let z = 0; z < s.h; z++) for (let x = 0; x < s.w; x++) {
     const c = z * s.w + x;
-    s.gloss[c] = s.open[c] && !s.tilt[c] && ((MATS[s.fMat[c]]?.rough ?? 1) <= GLOSSY || s.wet[c]) ? 1 : 0;
+    s.gloss[c] = s.open[c] && (s.wet[c] || damp(s, c) || (!s.tilt[c] && (MATS[s.fMat[c]]?.rough ?? 1) <= GLOSSY)) ? 1 : 0;
     if (!s.open[c]) continue;
     if (s.floorH[c] < mn) mn = s.floorH[c];
     if (ceilTop(s, c) > mx) mx = ceilTop(s, c);
@@ -319,7 +329,7 @@ export function computeDescriptors(s: Sheet): void {
     for (let k = 0; k < 4; k++) {
       // side d' of the rotated cell is side d'-k of the original
       const h = hashInts(base, e[(4 - k) & 3] | (e[(5 - k) & 3] << 8) | (e[(6 - k) & 3] << 16) | (e[(7 - k) & 3] << 24), extra[k][c], slopeTurn(s.tilt[c], k));
-      const d = s.dye[c] ? hashInts(h, 4001, s.dye[c]) : h; s.desc[k][c] = (s.raw[c] ? hashInts(d, rawTurn(s.raw[c], k)) : d) || 1;
+      let d = s.dye[c] ? hashInts(h, 4001, s.dye[c]) : h; if (s.wave[c]) d = hashInts(d, 5003, waveTurn(s.wave[c], k)); s.desc[k][c] = (s.raw[c] ? hashInts(d, rawTurn(s.raw[c], k)) : d) || 1;
     }
   }
   const sun = beams(s); if (sun) { // whatever decides about the sun on a cell belongs to what it looks like
@@ -337,7 +347,7 @@ export function computeDescriptors(s: Sheet): void {
 // Stamps: verbatim fragments of one sheet that can be laid into another
 
 /** o: 0 inside the room the fragment was cut from, otherwise the id of the room next door this cell was seen in */
-export interface StampCell { x: number; z: number; f: number; c: number; /** see Sheet.tilt */ t: number; fm: number; cm: number; wm: number; wet: number; raw: number; dye?: number; e: number[]; o: number }
+export interface StampCell { x: number; z: number; f: number; c: number; /** see Sheet.tilt */ t: number; fm: number; cm: number; wm: number; wet: number; raw: number; dye?: number; wave?: number; e: number[]; o: number }
 /** rim: x, z of corners where it takes more than the fragment to tell whether a wall ends there, and whether one does */
 /** room: what the rest of the room is like. next: the same for the rooms next door, by StampCell.o */
 export interface Stamp { cells: StampCell[]; props: PropInst[]; room: Fabric | null; next: Record<number, Fabric>; rim: [number, number, number][] }
@@ -363,7 +373,7 @@ export function extractStamp(s: Sheet, cells: number[], room = 0): Stamp {
     const x = c % s.w, z = (c / s.w) | 0;
     out.cells.push({
       x, z, f: s.floorH[c], c: s.ceilH[c], t: s.tilt[c], fm: s.fMat[c], cm: s.cMat[c], wm: s.wMat[c], wet: s.wet[c], raw: s.raw[c],
-      e: [0, 1, 2, 3].map((d) => sideKind(s, x, z, d)), o: room && s.room[c] !== room ? s.room[c] : 0, ...(s.dye[c] ? { dye: s.dye[c] } : {}),
+      e: [0, 1, 2, 3].map((d) => sideKind(s, x, z, d)), o: room && s.room[c] !== room ? s.room[c] : 0, ...(s.dye[c] ? { dye: s.dye[c] } : {}), ...(s.wave[c] ? { wave: s.wave[c] } : {}),
     });
     rooms.set(s.room[c], (rooms.get(s.room[c]) ?? 0) + 1);
   }
@@ -407,7 +417,7 @@ export function applyStamp(s: Sheet, st: Stamp, T: Iso, roomId: number): { cells
   for (const c of st.cells) {
     const x = isoCX(T, c.x, c.z), z = isoCZ(T, c.x, c.z), i = z * s.w + x;
     s.open[i] = 1; s.room[i] = roomId; s.frozen[i] = 1;
-    s.floorH[i] = c.f + up; s.ceilH[i] = c.c + up; s.tilt[i] = slopeTurn(c.t, T.k); s.fMat[i] = c.fm; s.cMat[i] = c.cm; s.wMat[i] = c.wm; s.wet[i] = c.wet; s.dye[i] = c.dye ?? 0; s.raw[i] = rawTurn(c.raw, T.k);
+    s.floorH[i] = c.f + up; s.ceilH[i] = c.c + up; s.tilt[i] = slopeTurn(c.t, T.k); s.fMat[i] = c.fm; s.cMat[i] = c.cm; s.wMat[i] = c.wm; s.wet[i] = c.wet; s.dye[i] = c.dye ?? 0; s.wave[i] = waveTurn(c.wave ?? 0, T.k); s.raw[i] = rawTurn(c.raw, T.k);
     cells.push(i);
   }
   const own = new Set(cells);

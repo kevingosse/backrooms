@@ -7,9 +7,9 @@ export const L = {
   veneer: 8, hotelcarpet: 9, damask: 10, vct: 11, fabric: 12, metal: 13, turf: 14, brick: 15, siding: 16,
   stucco: 17, kids: 18, terrazzo: 19, fur: 20, stripes: 21, bigtile: 22, foliage: 23,
   mosaic: 24, glaze: 25, cloud: 26, plank: 27, shingle: 28, paving: 29, tarmac: 30, net: 31, aircarpet: 32, slat: 33,
-  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39,
+  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40,
 } as const;
-export const LAYERS = 40;
+export const LAYERS = 41;
 
 export interface Mat {
   name: string; layer: number;
@@ -211,10 +211,13 @@ export const M = {
   downWall: def('downWall', L.stripes, 0xa3ad92, { nrm: 0.6, stain: 0.6 }), downFloor: def('downFloor', L.woodfloor, null, { rough: 0.8, nrm: 0.8 }),
   washFloor: def('washFloor', L.vct, 0xb9c4bd, { rough: 0.5, nrm: 0.5, stain: 0.9 }),
   pScale: def('pScale', L.shingle, 0xc9d1cf, { rough: 0.42, nrm: 1.5, stain: 0.15 }), pCoat: def('pCoat', L.fur, 0xc4c4c4, { stain: 0.3, sheen: 0.6, scale: 5, nrm: 0.7 }),
+  // a beach, and what somebody has painted on the walls around it: the rest of the beach, and all of the sea (seaside() in render/shaders.ts)
+  sand: def('sand', L.sand, 0xd6b994, { free: 1, rough: 0.95, stain: 0.3 }), seaWall: def('seaWall', L.paint, 0xaebfc4, { rough: 0.66, nrm: 0.6, stain: 0.7 }),
+  pier: def('pier', L.plank, 0x8f8676, { stain: 0.8, nrm: 1.2, rough: 0.8 }),
 } as const;
 
 export type MatName = keyof typeof M;
-MATS[M.twoTone].wainsMat = M.paintTeal; MATS[M.flatLow].wainsMat = MATS[M.flatMid].wainsMat = MATS[M.flatHigh].wainsMat = M.ply; MATS[M.backWall].wainsMat = MATS[M.backBrick].wainsMat = M.bandBlack; MATS[M.poolBand].wainsMat = M.poolBlue; MATS[M.parkR].wainsMat = M.bandR; MATS[M.parkB].wainsMat = M.bandB; MATS[M.parkG].wainsMat = M.bandG; MATS[M.parkY].wainsMat = M.bandY; MATS[M.schoolWall].wainsMat = M.bandS; MATS[M.schoolWallO].wainsMat = M.bandO; MATS[M.skyFence].wainsMat = M.plank; MATS[M.skyHedge].wainsMat = M.hedge; MATS[M.road].riser = M.kerb; MATS[M.skyFence].cap = MATS[M.skyWall].cap = M.pTrim; MATS[M.skyHedge].cap = M.hedge; MATS[M.nightFence].wainsMat = M.plank; MATS[M.nightHedge].wainsMat = MATS[M.nightHedge].cap = M.hedge; MATS[M.nightFence].cap = MATS[M.nightWall].cap = M.pTrim; MATS[M.roadWet].riser = M.kerb; MATS[M.metroG].wainsMat = M.bandGreen; MATS[M.metroR].wainsMat = M.bandOx; MATS[M.metroB].wainsMat = M.bandNavy; MATS[M.metroY].wainsMat = M.bandBrown; MATS[M.ballast].riser = M.platEdge; MATS[M.cineHall].wainsMat = MATS[M.cineHallN].wainsMat = MATS[M.cineHallO].wainsMat = M.cineWood;
+MATS[M.twoTone].wainsMat = M.paintTeal; MATS[M.sand].riser = M.pier; MATS[M.flatLow].wainsMat = MATS[M.flatMid].wainsMat = MATS[M.flatHigh].wainsMat = M.ply; MATS[M.backWall].wainsMat = MATS[M.backBrick].wainsMat = M.bandBlack; MATS[M.poolBand].wainsMat = M.poolBlue; MATS[M.parkR].wainsMat = M.bandR; MATS[M.parkB].wainsMat = M.bandB; MATS[M.parkG].wainsMat = M.bandG; MATS[M.parkY].wainsMat = M.bandY; MATS[M.schoolWall].wainsMat = M.bandS; MATS[M.schoolWallO].wainsMat = M.bandO; MATS[M.skyFence].wainsMat = M.plank; MATS[M.skyHedge].wainsMat = M.hedge; MATS[M.road].riser = M.kerb; MATS[M.skyFence].cap = MATS[M.skyWall].cap = M.pTrim; MATS[M.skyHedge].cap = M.hedge; MATS[M.nightFence].wainsMat = M.plank; MATS[M.nightHedge].wainsMat = MATS[M.nightHedge].cap = M.hedge; MATS[M.nightFence].cap = MATS[M.nightWall].cap = M.pTrim; MATS[M.roadWet].riser = M.kerb; MATS[M.metroG].wainsMat = M.bandGreen; MATS[M.metroR].wainsMat = M.bandOx; MATS[M.metroB].wainsMat = M.bandNavy; MATS[M.metroY].wainsMat = M.bandBrown; MATS[M.ballast].riser = M.platEdge; MATS[M.cineHall].wainsMat = MATS[M.cineHallN].wainsMat = MATS[M.cineHallO].wainsMat = M.cineWood;
 
 /** special ids understood by the shader, not present in the table */
 export const X_EMIT = 200;      // flat emitter: colour * alpha*16

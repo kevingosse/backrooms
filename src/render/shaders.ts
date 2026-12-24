@@ -1,5 +1,5 @@
 import { uvOf } from '../world/atlas.ts';
-import { COATS } from '../world/mats.ts';
+import { COATS, M } from '../world/mats.ts';
 
 export const VS_MAIN = `precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aUV; layout(location=3) in vec2 aLM; layout(location=4) in vec4 aC; layout(location=5) in vec4 aM;
@@ -258,6 +258,14 @@ vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
 vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
   vec3 c = mix(r.rgb+(1.-r.a)*enc(uFog.rgb),r.rgb/max(r.a,.001),smoothstep(.15,.5,r.a)); return c/max(1.-max(c.r,max(c.g,c.b)),.002); }
 /* what is left of a colour, see washed() in world/mats.ts. uDye: which of the two everything has been in, and for how long */
+uniform vec4 uShore; /* how the sea moves, see world/surf.ts */
+/* what somebody has painted on the walls around a beach: the rest of it, and all of the sea. u: along the wall, y: above the water, D: how far out. The horizon is as high as the eyes of whoever stands on the sand */
+vec3 seaside(float u, float y, float D){ const float H = 1.68; vec4 a = texture(uNoise,vec3(u*PER(.045),y*.12,.13)), b = texture(uNoise,vec3(u*PER(.23),y*1.9,.57)), c = texture(uNoise,vec3(u*PER(.9),y*6.1,.31)); float w = .004+fwidth(y);
+  float t = max(y-H,0.); vec3 sky = mix(vec3(.60,.70,.72),vec3(.20,.42,.62),clamp(t*.42+(b.r-.5)*.16,0.,1.)); float cl = smoothstep(.50,.62,a.r*.62+b.g*.25+c.r*.13)*smoothstep(.06,.5,t); sky = mix(sky,vec3(.78,.79,.77)*(.9+.2*c.g),cl*.82);
+  t = clamp((H-y)/H,0.,1.); vec3 sea = mix(vec3(.075,.215,.31),vec3(.13,.40,.41),t*t+(a.g-.5)*.25)*(.80+.42*b.r); sea = mix(sea,vec3(.74,.79,.76),smoothstep(.62,.70,b.g*.6+c.b*.4+.05*t)*(.35+.5*t));
+  float l = D+max(y,0.)*2.1+(a.b-.5)*.9+(b.b-.5)*.35; /* the edge of the water goes on from the real one */ vec3 land = vec3(.56,.45,.29)*(.84+.32*b.a)*(.92+.16*c.r); for(int i=0;i<3;i++){ /* grass, in tufts: the further back on the beach, the higher up on the wall and the smaller */ float f = float(i), W = 1.6-.4*f, n = floor(u/W), e = hash(ivec2(int(n),31+i)); if(e<.42) continue; float k = 1.-.27*f, r, z, j, t; vec2 d = vec2(u-(n+.5+(e-.7)*.5)*W,y-(.16+.52*f+.14*fract(e*37.))); r = length(d)/k; z = atan(d.x,d.y)/(1.+1.5*r); j = floor(z/.115); t = hash(ivec2(int(j),int(n)*3+i));
+    float len = (.26+.42*t)*(.75+.5*fract(e*91.)), o = abs(fract(z/.115)-.5-(t-.5)*.5)*.115*(1.+1.5*r)*r*k, w0 = .013*k*(1.-r/len)+.002; land = mix(land,mix(vec3(.13,.17,.06),vec3(.45,.45,.22),fract(t*13.)),step(abs(z),1.05)*smoothstep(w0+fwidth(u)*.7,w0*.4,o)*step(r,len)*smoothstep(-1.8,-3.2,l)*.93); }
+  vec3 k = mix(land,sea,smoothstep(-.03,.03,l)); k = mix(k,vec3(.80,.81,.78),exp(-l*l*90.)*.85+exp(-pow(l-.7+(c.r-.5)*.6,2.)*60.)*.5); return mix(k,sky,smoothstep(-w,w,y-H+(c.a-.5)*.012)); }
 uniform float uTide; uniform vec2 uDye; vec3 washed(vec3 a, bool red){ float l = dot(a,vec3(.25,.65,.1)); return red?min(mix(vec3(l),a,.6)*vec3(1.12,.56,.67),vec3(.92)):mix(vec3(l),a,.1)*.5+vec3(.4,.4,.395); }
 /* whoever stands in the light of the projector, as it sees them (Renderer.cast). The lamp is not a point: close to it their edge is soft. r: how soft, as a part of how wide the picture is */
 /* the light of the projectors in the air between the eye and what it sees. It gets less with the square of the distance from the lens, so all of it along a line is a difference of two angles. 0: where the lens is, how strong. 1: which way, how far. 2: how wide, how low and how high one metre away */
@@ -300,13 +308,17 @@ ${all ? HELP : ''}void main(){
     else { // water
       vec2 w = fp.xz; float t = uTime*.55; vec2 g = vec2(0.);
       for(int i=0;i<4;i++){ float f = 2.1*pow(1.83,float(i)), a = float(i)*2.1+.7; vec2 d = vec2(cos(a),sin(a)); vec4 nz = texture(uNoise,vec3(w*PER(f*.045)+d*t*.06*sqrt(f),t*.035+float(i)*.37)); g += (nz.xy-.5)*(1./sqrt(f)); }
-      vec2 ri = rings(vP.xz).xy*2.3;
+      vec2 ri = rings(vP.xz).xy*2.3; float foam = 0.;
+      if(vC.a<.5){ /* the sea: waves come in, one after the other, get steeper and break */ float a = texture(uNoise,vec3(w*PER(.06),.41)).r-.5, b = texture(uNoise,vec3(w*PER(.31),.77)).g-.5, D = (vC.r*255.-128.)*.15+a*1.5+b*.22, q = fract(D/5.888+uShore.z);
+        vec2 sea = vC.gb*2.-1.; float A = .085*smoothstep(-.4,1.2,D)*(1.-.5*smoothstep(3.,11.,D))*(.75+.8*(texture(uNoise,vec3(w*PER(.043),uTime*.01)).b-.2)), bk = exp(-q*5.888/.9), fr = exp((q-1.)*5.888/.27); ri -= sea*A*(fr/.27-bk/.9)*6.25;
+        float n1 = texture(uNoise,vec3(w*PER(1.1),uTime*.05)).r, n2 = texture(uNoise,vec3(w*PER(3.7)+uTime*.02,.5)).g, lace = 1.-smoothstep(.02,.12,abs(n1*.6+n2*.4-.5)); foam = smoothstep(3.4,1.2,D+(n1-.5)*2.)*(smoothstep(.35,.9,fr)*(.35+.65*smoothstep(.40,.55,n2))+bk*bk*lace*.75)+lace*.35*smoothstep(1.8,.0,D); foam = clamp(foam,0.,.95); }
       vec3 n = normalize(vec3(uFree.x*g.x+uFree.y*g.y+ri.x,1./.16,-uFree.y*g.x+uFree.x*g.y+ri.y)); vec2 q = gl_FragCoord.xy/uRes, nb = bent(n); float ed = 1./(1.+dist*.12);
       vec3 rf = vec3(0.); float sm = .0014+.0045*ed, lm = log2(max(sm*float(textureSize(uRefl,0).y)*1.25,1.)); for(int i=-3;i<=3;i++) rf += mirrored(q+nb*vec2(.10,.26)*ed+vec2(((i&1)==0?.0008:-.0008),float(i)*sm),lm)*(i==0?.22:(i*i==1?.19:(i*i==4?.13:.07)));
       vec4 u4 = texture(uScreen,q+nb*.22*ed); if(u4.a<.8) u4 = texture(uScreen,q); vec3 under = u4.rgb; under = // what stands out of the water is not seen through it
         under/max(1.-max(under.r,max(under.g,under.b)),.002);
       float fr = .025+.975*pow(1.-max(dot(V,n),0.),5.); col = mix(under*vec3(.93,.99,.99),rf,clamp(fr,0.,1.));
-      if(uReflOn<.5) col = irr*vec3(.10,.26,.28);
+      if(uReflOn<.5) col = irr*vec3(.10,.26,.28); col = mix(col,irr*vec3(.80,.82,.80),foam);
+      if(vC.a<.5){ vec3 c0 = texture(uScreen,q).rgb; c0 /= max(1.-max(c0.r,max(c0.g,c0.b)),.002); col = mix(c0,col,smoothstep(.02,.75,(vC.r*255.-128.)*.15)); } /* where the sand comes out of it nothing may show that they are two things */
     }
     if(id!=206 && id!=204){ float f = 1.-exp(-dist*uFog.a*(id==201||id==200?.55:1.))*(1.-smoothstep(uFar.x,uFar.y,dist)); col = mix(col,uFog.rgb,f); }
     else if(id==204) col = mix(col,uFog.rgb,smoothstep(uFar.y-9.,uFar.y,dist)); // what it shows is hazy already, but nobody may see where it ends
@@ -332,7 +344,7 @@ ${all ? HELP : ''}void main(){
   vec4 nz = texture(uNoise,fp*vec3(PER(.041),PER(.052),PER(.041))), nz2 = texture(uNoise,fp*vec3(PER(.17),PER(.13),PER(.17))+.31);
   if(B.w>.5){ vec2 u2 = mat2(.8,.6,-.6,.8)*uv*.875+vec2(.37,.11); float k = smoothstep(.42,.58,nz2.a); al = mix(al,texture(uAlb,vec3(u2,layer)),k); nm = mix(nm,texture(uNrm,vec3(u2,layer)),k); }
   vec3 alb = al.rgb*A.rgb*2.; float cav = al.a, rough = nm.b*B.x/.85; vec2 nxy = (nm.xy*2.-1.)*B.y;
-  float st = D.x;
+  float st = D.x; if(id==${M.seaWall} && stat && wall) alb = seaside(uv.x*1.2/B.z,vP.y+.06,vC.a<.5?(vC.r*255.-128.)*.15:-9.);
   if(stat){
     if(wall){
       if(skirt){
@@ -360,7 +372,17 @@ ${all ? HELP : ''}void main(){
     else if(N0.y>0.){ float m = smoothstep(.40,.60,nz.r*.6+nz2.r*.4); alb = mix(alb,vec3(.185,.150,.098)*(.75+.5*nz2.g),u*(.20+.45*m)); rough = mix(rough,.95,u*m); } }
   else if((fl&48)!=0) alb = washed(alb,(fl&16)!=0); if(uDye.y>0.) alb = mix(alb,washed(alb,uDye.x<1.5),uDye.y);
   // distant surfaces lose their relief gracefully
-  float nf = 1./(1.+dist*dist*.02); nxy *= nf;
+  float nf = 1./(1.+dist*dist*.02);
+  if(id==${M.sand} && stat && N0.y>.5){ /* people have walked on it, and it slides back into every hole they have made */ vec2 q = fp.xz, rp = vec2(0.); float wet = 0., film = 0., foam = 0., weed = 0., near = 1./(1.+dist*dist*.004);
+    /* hollows, one next to the other, with an edge where two of them meet: 564 of them in 192 m */ vec4 nq = texture(uNoise,vec3(q*PER(.83),.63)), n5 = texture(uNoise,vec3(q*PER(3.1),.37)); vec2 p = q*2.9375+(texture(uNoise,vec3(q*PER(.27),.21)).rg-.5)*1.6+(nq.xy-.5)*.7, f = fract(p), sg = vec2(0.); ivec2 c0 = ivec2(floor(p)); float sw = 0., bit = 0.; vec3 bitc = vec3(0.);
+    for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ ivec2 k = c0+ivec2(i,j); k = (k%564+564)%564; float h1 = hash(k), h2 = fract(h1*61.7), h3 = fract(h1*917.3); vec2 r = vec2(i,j)+.5+(vec2(h1,h2)-.5)*.8-f; float s = 1.+1.3*h3, w = exp(-11.*s*dot(r,r)); sw += w; sg -= 2.*s*r*w;
+      if(h3>.80){ vec2 o = r+(vec2(h2,fract(h1*233.))-.5)*.7; float l = length(o*vec2(1.,1.+h2)), z = .028+.055*fract(h1*77.); bit = max(bit,smoothstep(z,z*.7,l)); if(l<z) bitc = h3>.93?vec3(.62,.59,.54):h3>.86?vec3(.30,.27,.24):vec3(.52,.38,.27); } }
+    sg /= max(sw,1e-5); float h = min(-log(max(sw,1e-6))/11.,.5);
+    if(vC.a<.5){ float a = texture(uNoise,vec3(q*PER(.06),.41)).r-.5, b = texture(uNoise,vec3(q*PER(.31),.77)).g-.5, D = (vC.r*255.-128.)*.15+a*1.5+b*.22, d = uShore.x+D, n1 = texture(uNoise,vec3(q*PER(1.1),uTime*.05)).r, n2 = texture(uNoise,vec3(q*PER(3.7)+uTime*.02,.5)).g, lace = 1.-smoothstep(.02,.12,abs(n1*.6+n2*.4-.5));
+      wet = smoothstep(-.14,.10,uShore.y+D+(nz2.g-.5)*.3); film = smoothstep(-.012,.03,d+(n2-.5)*.05); foam = film*clamp(exp(-d*d*220.)*1.1+exp(-abs(d-.10)*9.)*smoothstep(.42,.6,n2)*.7+lace*exp(-d*1.1)*.75,0.,1.)*(1.-smoothstep(.02,.75,(vC.r*255.-128.)*.15)); rp = vec2(n1-.5,n2-.5)*.10;
+      /* what the highest ones have left lying */ d = D+1.95+(nq.b-.5)*.9; weed = exp(-d*d*26.)*smoothstep(.52,.60,n5.g*.55+nz2.b*.45); }
+    float dry = 1.-wet*.93; nxy = mix(nxy-(sg*.30+(n5.xy-.5)*.55)*dry*near,rp,film); cav *= clamp(1.+((h-.17)*1.15+dot(sg,vec2(.55,.35))*.24*near+(n5.r-.5)*.42*near+(nq.g-.5)*.35)*dry,.45,1.35); alb = mix(alb,bitc,bit*near*(1.-film*.5)*.85); alb = mix(alb,vec3(.105,.085,.045),weed*.9); alb *= mix(vec3(1.),vec3(.52,.47,.42),wet); rough = mix(mix(rough,.40,wet),.05,film); alb = mix(alb,vec3(.80,.81,.79),foam*.92); rough = mix(rough,.9,foam); cav = mix(cav,1.,foam); }
+  nxy *= nf;
   vec3 N = normalize(N0+T*nxy.x+Bt*nxy.y);
   // the lightmap has no direction; assume light comes from the ceiling and from the room in front of the surface
   vec3 G = normalize(N0*.75+vec3(0.,wall?.66:0.,0.)); float sh = clamp(dot(N,G)/max(dot(N0,G),.2),.35,1.6);
@@ -383,8 +405,8 @@ ${all ? HELP : ''}void main(){
   if(uWater.w>.5 && vClip.y>.01){ // caustics on everything near the surface
     if(B.x>.68 && abs(N0.y)<.7){ float up = vP.y-uWater.x, e = .05+.13*nz2.r+.05*nz2.g; col *= mix(.56,1.,max(step(up,0.),smoothstep(e-.03,e+.02,up))); } // whatever soaks it up is darker for some way above it
     float t = uTime*.22; float c1 = texture(uNoise,vec3(fp.xz*PER(.24)+fp.y*PER(.084)+t*.05,t*.12)).r, c2 = texture(uNoise,vec3(fp.xz*PER(.35)+fp.y*PER(.1225)-t*.04,t*.10+.5)).g; float ca = pow(1.-abs(c1-c2)*2.6,9.); ca = max(ca,0.);
-    float dp = uWater.x-vP.y; float under = step(0.,dp); col += col*ca*vClip.y*uSoak.w*mix(exp(-max(-dp,0.)*.8)*.16,.30,under); if(under>.5 && N0.y>.5) col *= 1.+.42*rings(vP.xz).z;
-    if(under>.5){ float path = dp/max(V.y,.18); vec3 ab = exp(-uSoak.rgb*path*.8); if(uEye.y>uWater.x) col = col*ab+uMurk*(1.-ab)*irr; }
+    float dp = uWater.x-vP.y; float under = id==${M.sand}?smoothstep(0.,.05,dp):step(0.,dp); col += col*ca*vClip.y*uSoak.w*mix(exp(-max(-dp,0.)*.8)*.16,.30,under); if(under>.5 && N0.y>.5) col *= 1.+.42*rings(vP.xz).z;
+    if(dp>0.){ float path = dp/max(V.y,.18); vec3 ab = exp(-uSoak.rgb*path*.8); if(uEye.y>uWater.x) col = col*ab+uMurk*(1.-ab)*irr; }
   }
   float paint = 0.;${all ? ` if((fl&8)!=0){ vec3 pic; paint = art(pic); if(paint>0.) col = mix(col,brush(pic,irr,fp,dist),paint); }` : ''}
   // glazed walls and pillars: how strongly, and which way they face. The mirror image itself is looked up in the finished picture (FS_SHINE), so it can show nothing that is not in view

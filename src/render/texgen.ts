@@ -226,6 +226,11 @@ const LAYER_SRC: string[] = [
     vec2 q = uv+.016*vec2(gn(uv,vec2(9.),3.),gn(uv,vec2(9.),9.))+.005*vec2(gn(uv,vec2(40.),13.),gn(uv,vec2(40.),19.)); vec3 a = wo(q,vec2(12.,30.),2.), b = wo(q+.007,vec2(38.,62.),6.), d = wo(q,vec2(110.,150.),8.); float f = fbm(uv,vec2(6.),4,4.), e = fbm(uv,vec2(220.),2,21.);
     float A = (1.-smoothstep(.0,.2,a.y-a.x))*smoothstep(-.16,.3,gn(uv,vec2(7.),31.)+.1), B = (1.-smoothstep(.0,.3,b.y-b.x))*smoothstep(-.3,.25,gn(uv,vec2(11.),37.)), D = 1.-smoothstep(.0,.5,d.y-d.x);
     c = vec3(.5)*(1.03+f*.34+e*.1+.05*(b.z-.5)+.05*(d.z-.5))*(1.-A*.2-B*.17-D*.12); h = 1.6-A*1.3-B*1.1-D*.6+f*.6+e*.12; r = .84+A*.08;`,
+  /* 40 */ `// sand, with a bit of shell in it here and there. What people have done to it is not in here: that would come again every 1.2 m
+    float a = fbm(uv,vec2(9.),4,3.), b = fbm(uv,vec2(40.),3,7.), g = h1(floor(uv*1024.),3.), e = h1(floor(uv*512.),9.); vec3 q = wo(uv,vec2(120.),5.);
+    float shell = step(.975,q.z)*(1.-smoothstep(.10,.2,q.x));
+    c = vec3(.5)*(1.02+a*.12+b*.12+(g-.5)*.20+(e-.5)*.14); c *= mix(vec3(1.),vec3(.62,.55,.48),step(.955,e)*.55); c = mix(c,vec3(.72,.70,.68),shell*.8);
+    h = a*2.2+b*1.6+(e-.5)*.5+shell*.7; r = .95;`,
 ];
 /** colour and height, or roughness, of one material */
 export const layerSource = (i: number) => `precision highp float; precision highp int; in vec2 vUv; uniform float uWhich; out vec4 o0;

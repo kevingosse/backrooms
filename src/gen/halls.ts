@@ -9,7 +9,7 @@ import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoMul, isoPX, isoPZ } from '../core
 import { RNG, hashInts } from '../core/rng.ts';
 import { BILLS, EXITS, PICTURES } from '../world/atlas.ts';
 import { M, isDay } from '../world/mats.ts';
-import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, addProp, deeper, getEdge, isOpen, ledge, onFoot, setEdge, slope } from '../world/sheet.ts';
+import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, WATER, addProp, deeper, getEdge, isOpen, ledge, onFoot, setEdge, slope } from '../world/sheet.ts';
 import { below } from '../world/sun.ts';
 import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY } from './biomes.ts';
 import { EARLIER, EXHIBITS, LATEST, VISITOR } from './museum.ts';
@@ -93,7 +93,10 @@ const PLANS: Partial<Record<number, readonly (readonly [Plan, number])[]>> = {
       const p = roof ? r.pick([[6, 6], [6, 3], [6, 3]]) : r.weighted([[[3, 3], 2], [[6, 6], 3], [[6, 3], 2]] as const), bay = water === 'tanks' || water === 'lanes' || roof === 'wells' ? [6, 6] : p;
       return { kind: 'bath', ceil, px: bay[0], pz: bay[1], col: r.chance(0.86) ? (slim ? 'roundcol' : 'pillar') : '', w: slim ? r.pick([0.32, 0.4, 0.5]) : r.pick([0.6, 0.8]), m: slim ? r.pick([M.poolWall, M.poolWall, M.tileAqua, M.poolBlue]) : r.pick([M.poolWall, M.tileGreen, M.tileGreen, M.tileAqua]), water, deep: water === 'wade' ? r.pick([-15, -30]) : r.pick([-60, -90, -90, -120]), rim: water === 'flood' || water === 'wade' ? 0 : r.weighted([[1, 5], [2, 3]] as const), bed: M.poolBed, ...(roof ? day(r, roof, roof === 'vault' ? 60 : r.pick([60, 120]), roof === 'vault' ? r.pick([180, 240]) : 0) : DARK) };
     },
-  }, 1], [{ // somebody cut a round hole into the wall, and behind it there was another wall. w: how large the holes are
+  }, 1], [{ // twelve rows of sand, eight in which it goes down into the water, and then the sea. That is as far as the wall it has been painted on. Without an end there is the other half as well: the sea has another side, and it looks just like this one
+    w: [30, 30], h: [21, 21], cut: [[0, 2, 36, 24], [0, 2, 24, 23], [0, 4, 24, 22], [0, 5, 18, 22]], lamp: { type: 'lightbox', px: 3, pz: 3, int: [7, 8.5] },
+    make(r) { return { ...DRY, kind: 'beach', ceil: r.pick([390, 450, 510]), px: 12, pz: 36, fm: M.sand, wm: M.seaWall, cm: M.ceilW, water: 'shore', deep: -90, bed: M.sand }; },
+  }, 0.5], [{ // somebody cut a round hole into the wall, and behind it there was another wall. w: how large the holes are
     w: [18, 30], h: [18, 30], lamp: { type: 'none', px: 6, pz: 6, int: [7, 8.5] },
     make(r) { const m = r.weighted([[M.poolWall, 5], [M.tileWhite, 1], [M.tileAqua, 0.7]] as const); return { kind: 'rings', ceil: 480, px: 6, pz: 6, col: '', w: r.pick([2.6, 2.6, 2.4]), m, wm: m, cm: M.poolWall, water: 'flood', deep: -60, rim: 0, bed: M.poolBed, ...day(r, 'wells', r.pick([60, 120])), el: r.pick([66, 70, 74]) }; },
   }, 0.4], [{ // it is kept dry, and it leads somewhere. Between the water on one side and the water on the other
@@ -245,6 +248,7 @@ export function tunnels(g: Gen, R: Room): void {
 }
 /** halls that have air and water of their own: haze, brightness and water as in Biome */
 export const MOODS: Record<string, { fog: [number, number, number, number]; bright: number; /** where there is no end to it: how bright it is there, compared with the rest */ end?: number; water: readonly [number, number, number, number, number, number, number] }> = {
+  beach: { fog: [0.62, 0.7, 0.7, 0.006], bright: 1.35, water: [1.1, 0.2, 0.12, 0.8, 0.05, 0.2, 0.2] },
   rings: { fog: [0.05, 0.085, 0.06, 0.03], bright: 1.1, end: 0.07, water: [0.95, 0.1, 0.3, 1, 0.02, 0.12, 0.065] },
   runway: { fog: [0.010, 0.016, 0.034, 0.007], bright: 1.7, water: CLEAR },
   walk: { fog: [0.95, 1.16, 1.12, 0.018], bright: 1.85, water: [0.5, 0.075, 0.06, 0.8, 0.04, 0.15, 0.15] },
@@ -531,7 +535,7 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
 export const callHall = (h: Pick<Hall, 'kind' | 'water'>): string => (h.kind === 'bath' ? h.water : h.kind);
 /** one of the plans for this area. want: what they have never seen; it is tried a few times whether it comes out as one of those */
 function choose(P: readonly (readonly [Plan, number])[], r: RNG, want: string[] = []): { plan: Plan; made: Idea } {
-  for (let i = want.length ? 5 : 0; ; i--) { const plan = r.weighted(P), made = plan.make(r); if (i <= 0 || want.includes(callHall(made))) return { plan, made }; }
+  for (let i = want.length ? (want.length < 3 ? 60 : 5) : 0; ; i--) { const plan = r.weighted(P), made = plan.make(r); if (i <= 0 || want.includes(callHall(made))) return { plan, made }; }
 }
 /** take a large rectangle out of what is still free. Everything else in the place is laid around it */
 export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
@@ -542,7 +546,7 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
   const found = (x: number, z: number, w: number, h: number, f: boolean, L: Iso): Room => {
     const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}) }); if (fm) R.fm = fm; if (wm) R.wm = wm; R.style = 'hall'; R.hall = { ...suit(idea, R.wm), seed, L }; soak(R, seed, want);
     const l = plan.lamp, tall = Math.max(1, R.ceil / 270), px = f ? l.pz : l.px, pz = f ? l.px : l.pz, /* SKY is not known yet when the table is made */ glow = l.type === 'skyglow' && !(l.int[1] < 0.2); R.light = { px, pz, ox: x + (px >> 1), oz: z + (pz >> 1), type: idea.roof ? 'none' : l.type, rot: f ? 90 : 0, int: glow ? SKY : r.range(...l.int) * Math.pow(tall, 1.1), col: glow ? 8 : BIOMES[biome].light.col } as LightPattern;
-    g.fillRect(R, [x, z, x + w - 1, z + h - 1]); if (idea.kind === 'platform') { const inv = isoInv(L); for (const c of R.cells) if (bed(idea, isoCX(inv, g.X(c), g.Z(c)))) g.s.floorH[c] = R.floor - PIT; } return R; // nobody puts a door where there is no floor
+    g.fillRect(R, [x, z, x + w - 1, z + h - 1]); if (idea.kind === 'platform') { const inv = isoInv(L); for (const c of R.cells) if (bed(idea, isoCX(inv, g.X(c), g.Z(c)))) g.s.floorH[c] = R.floor - PIT; } if (idea.kind === 'beach') { const inv = isoInv(L); for (const c of R.cells) if (mod(isoCZ(inv, g.X(c), g.Z(c)), 36) > 11) g.s.floorH[c] = R.floor - 60; } return R; // nobody puts a door where there is no floor
   };
   if (plan.cut) {
     for (const [u0, v0, u1, v1] of plan.cut.slice(r.int(3))) for (const f of [flip, !flip]) {
@@ -561,11 +565,31 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
 
 /** can there be a hall without an end in this area? */
 export const endless = (biome: number): boolean => !!PLANS[biome];
+/** how the sand goes down into the water (cm), from the twelfth row of the pattern on. On the other side it comes up again in the same way */
+const SAND = [0, -5, -10, -18, -28, -40, -54, -70, -90];
+/** how high it is on both sides of a row, first on the one towards the rows before it */
+const dune = (v: number): [number, number] => { const q = mod(v, 36), a = (i: number): number => SAND[Math.max(0, Math.min(8, i <= 24 ? i - 12 : 36 - i))]; return [a(q), a(q + 1)]; };
+function beach(g: Gen, R: Room, h: Hall, V: (c: number) => number): void {
+  const s = g.s, up = h.L.k & 3, out = (up + 2) & 3, own = new Set(R.cells), low = (c: number): number => Math.min(...dune(V(c))), pier = new Set<number>();
+  // a door out there needs something one can step out onto, and a way from there to where it is dry
+  const by = (c: number, d: number): number => { let x = g.X(c) + DX[d], z = g.Z(c) + DZ[d]; if (g.torus) { x = mod(x, g.W); z = mod(z, g.H); } else if (x < 0 || z < 0 || x >= g.W || z >= g.H) return -1; const n = g.c(x, z); return own.has(n) && !s.frozen[n] ? n : -1; };
+  for (const c0 of R.clear ?? []) {
+    if (!own.has(c0) || s.frozen[c0] || pier.has(c0) || low(c0) >= -5) continue; const from = new Map([[c0, -1]]), q = [c0]; let end = -1;
+    for (let i = 0; i < q.length && end < 0; i++) for (const d of [up, (up + 1) & 3, (up + 3) & 3, out]) { const n = by(q[i], d); if (n < 0 || from.has(n)) continue; from.set(n, q[i]); q.push(n); if (low(n) >= -5 || pier.has(n)) { end = n; break; } }
+    for (let c = end < 0 ? c0 : from.get(end)!; c >= 0; c = from.get(c)!) pier.add(c);
+  }
+  for (const c of R.cells) {
+    if (s.frozen[c]) continue; const v = mod(V(c), h.pz), [a, b] = dune(v), lo = Math.min(a, b), j = v >= 24 ? 38 - v : v < 3 ? 2 - v : v - 9;
+    if (j >= 0) s.wave[c] = 1 + j * 4 + (v >= 24 || v < 3 ? up : out);
+    if (pier.has(c)) { s.floorH[c] = R.floor; s.fMat[c] = M.pier; continue; }
+    s.floorH[c] = R.floor + lo; s.tilt[c] = a === b ? 0 : slope(a > b ? up : out, Math.abs(a - b)); s.fMat[c] = h.bed; if (lo < WATER) s.wet[c] = 255;
+  }
+}
 /** the room for a hall that goes on for ever, see field.ts. Its pattern has to come round again after n cells. like: a room it is to be the rest of */
 export function fieldHall(g: Gen, biome: number, n: number, like?: Partial<Room>, want?: string[]): Room {
   const r = g.r, round = (h: Pick<Hall, 'kind' | 'px' | 'pz'>): boolean => !(n % h.px || n % h.pz || (h.kind === 'baffles' && (n / h.px) & 1)), dry = !!like && like.biome !== undefined && !like.hall;
   for (let i = 0; ; i++) {
-    const plan = r.weighted(PLANS[biome]!), { ceil, fm, wm, cm, ...idea } = plan.make(r); if (!round(idea) || (dry && idea.water && i < 60) || (like && ((idea.roof === 'vault' && like.ceil! < idea.sag + 300) || (idea.arch && like.ceil! < 560)))) continue;
+    const plan = r.weighted(PLANS[biome]!), { ceil, fm, wm, cm, ...idea } = plan.make(r); if (!round(idea) || (want?.length && i < 40 && !want.includes(callHall(idea))) || (dry && idea.water && i < 60) || (like && ((idea.roof === 'vault' && like.ceil! < idea.sag + 300) || (idea.arch && like.ceil! < 560)))) continue;
     const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}), ...like }), l = plan.lamp, glow = isDay(R.cm), tall = Math.max(1, R.ceil / 270); if (!like) { if (fm) R.fm = fm; if (wm) R.wm = wm; } R.style = 'hall';
     if (!R.hall || !round(R.hall)) R.hall = { ...suit(idea, R.wm), seed: r.int(1 << 30), L: { k: 0, tx: 0, tz: 0 } }, R.foreign = !!like, like || soak(R, R.hall.seed, want); else R.hall = { ...R.hall };
     if (R.hall.water === 'sea') R.hall.water = 'flood'; if (R.hall.water) R.hall.rim = 0;
@@ -600,7 +624,7 @@ class Ground {
 /** the inside of a hall, or of what has been added to a part of one */
 export function layHall(g: Gen, R: Room): void {
   const h = R.hall!, s = g.s, inv = isoInv(h.L), own = new Set(R.cells), U = (c: number): number => isoCX(inv, g.X(c), g.Z(c)), V = (c: number): number => isoCZ(inv, g.X(c), g.Z(c));
-  if (h.water && h.water !== 'canal') { basins(g, R, h, own, U, V); stairways(g, R, h, own); }
+  if (h.kind === 'beach') beach(g, R, h, V); else if (h.water && h.water !== 'canal') { basins(g, R, h, own, U, V); stairways(g, R, h, own); }
   if (h.kind === 'street') street(g, R, h, own, U, V); if (h.kind === 'runway') for (const c of R.cells) if (!s.frozen[c]) s.fMat[c] = mod(U(c), h.px) < 12 ? M.roadWet : M.lawn;
   if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') { tracks(g, R, h, own, U, V); if (h.water) for (const c of R.cells) if (!s.frozen[c] && s.floorH[c] < R.floor) s.wet[c] = 255; } if (enclosed(h)) for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
   const o = DX.map((x, d) => x + DZ[d] * g.W); let low = false;
@@ -668,6 +692,7 @@ const LOFT = [480, 580, 680, 580, 480];
 
 /** an endless street is laid around the ways out of it: the pattern goes where most of the houses find room, and the road is free */
 export function settle(g: Gen, h: Hall, taken: (x: number, z: number) => boolean, r: RNG): void {
+  if (h.kind === 'beach') { let best = 1e9, L = h.L; for (const k of [0, 1]) for (let b = 0; b < 36; b++) { const T: Iso = { k, tx: k ? b : 0, tz: k ? 0 : b }; let n = g.r.next(); for (let v = 12; v < 36; v++) for (let u = 0; u < 36; u++) if (taken(mod(isoCX(T, u, v), g.W), mod(isoCZ(T, u, v), g.H))) n++; if (n < best) { best = n; L = T; } } h.L = L; return; } // as few doors in the water as possible
   if (h.kind === 'platform') { berth(g, h, taken, r); return; } if (h.kind !== 'street' && h.kind !== 'takes') return; const W = g.W, H = g.H, bad = Uint8Array.from({ length: W * H }, (_, c) => (taken(g.X(c), g.Z(c)) ? 1 : 0)); let best = -1e9, L = h.L;
   if (h.kind === 'takes') { for (const k of [0, 1]) for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) { const T: Iso = { k, tx: a, tz: b }; let n = r.next() * 0.9; for (let i = 0; i < 16; i++) { let ok = true; for (let q = 1; q < 7 && ok; q++) for (let p = 1; p < 8 && ok; p++) { const u = (i & 3) * 9 + p, v = (i >> 2) * 9 + q; if (bad[mod(isoCZ(T, u, v), H) * W + mod(isoCX(T, u, v), W)]) ok = false; } if (ok) n++; } if (n > best) { best = n; L = T; } } h.L = L; return; }
   for (const k of [0, 1]) for (let a = 0; a < 9; a++) for (let b = 0; b < 36; b++) {

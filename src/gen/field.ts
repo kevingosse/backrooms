@@ -83,7 +83,7 @@ export function fieldSheet(spec: SheetSpec, seed: number): Sheet {
 export function repeat(a: Sheet, R: Room): Sheet {
   const N = a.w, M = a.h, X0 = N * RINGS, Z0 = M * RINGS, s = newSheet(N + 2 * X0, M + 2 * Z0, a.seed), h = R.hall!, by = { k: 0, tx: X0, tz: Z0, ty: 0 };
   for (let z = 0; z < s.h; z++) for (let x = 0; x < s.w; x++) {
-    const c = z * s.w + x, q = (z % M) * N + (x % N); for (const k of ['open', 'room', 'floorH', 'ceilH', 'tilt', 'fMat', 'cMat', 'wMat', 'ident', 'frozen', 'wet', 'dye'] as const) s[k][c] = a[k][q];
+    const c = z * s.w + x, q = (z % M) * N + (x % N); for (const k of ['open', 'room', 'floorH', 'ceilH', 'tilt', 'fMat', 'cMat', 'wMat', 'ident', 'frozen', 'wet', 'dye', 'wave'] as const) s[k][c] = a[k][q];
     s.eN[c] = a.eN[q]; s.eW[z * (s.w + 1) + x] = a.eW[(z % M) * (N + 1) + (x % N)];
   }
   // walls of the pattern that stand where two blocks meet

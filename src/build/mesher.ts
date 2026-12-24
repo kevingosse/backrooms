@@ -10,7 +10,7 @@
  */
 import { DX, DZ } from '../core/iso.ts';
 import { V3 } from '../core/math.ts';
-import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, floorC, homes, isFull, postAt, postHang, postTop, sideKind, slopeDir, slopeRise, slopeSteps, slopeTop } from '../world/sheet.ts';
+import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, floorC, homes, isFull, offshore, postAt, postHang, postTop, sideKind, slopeDir, slopeRise, slopeSteps, slopeTop } from '../world/sheet.ts';
 import { HOLE, RING, SEAM, inShaft } from '../world/spiral.ts';
 import { Col, F_ART, F_DYE, F_STATIC, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
 import { buildProp } from '../gen/props.ts';
@@ -263,6 +263,8 @@ export function buildMesh(s: Sheet): MeshResult {
     u8[o + 28] = r; u8[o + 29] = g; u8[o + 30] = b; u8[o + 31] = a;
     u8[o + 32] = m0; u8[o + 33] = m1; u8[o + 34] = m2; u8[o + 35] = part;
   };
+  /** on a beach everything knows how far it is from the edge of the water, and which way that is. See Sheet.wave. Red: 128 + 1 for every 15 cm, green and blue: the way out, alpha 0 */
+  const tell = (from: number, c: number, y = false): void => { if (!s.wave[c]) return; const d = (s.wave[c] - 1) & 3; for (let i = from; i < vi + (y ? 4 : 0); i++) { const o = i * VSTRIDE, f = o >> 2; u8[o + 28] = Math.max(0, Math.min(255, Math.round(offshore(s, c, f32[f], f32[f + 2]) / 0.15) + 128)); u8[o + 29] = DX[d] * 127 + 128; u8[o + 30] = DZ[d] * 127 + 128; u8[o + 31] = 0; } };
   const chunks = new Int32Array(cw * ch * 2);
   let vi = 0, ii = 0;
   const faceIdx = new Int32Array(faces.length * 6);
@@ -270,12 +272,12 @@ export function buildMesh(s: Sheet): MeshResult {
     const { o, u, v, n: N } = f, w = f.w ?? NIL, hu = f.hu ?? [f.hf0, f.hf1, f.hc0, f.hc1], wt = s.wet[f.cell] ? 1 : 0, fl = F_STATIC | (Math.min(3, s.dye[f.cell]) * F_DYE); // ripples of light are a matter of the cell itself, like everything else about it
     const lx0 = f.px * 16 + 8, lx1 = (f.px + f.nu - 1) * 16 + 8, ly0 = f.py * 16 + 8, ly1 = (f.py + f.nv - 1) * 16 + 8;
     const k = chunkOf(f.cell); if (chunks[k * 2 + 1] === 0) chunks[k * 2] = ii; faceIdx.set([f.cell, f.key, f.px, f.py, f.nu, f.nv], fi * 6);
-    if (f.cut) { const { p, t } = f.cut; for (let i = 0; i < p.length; i += 2) { const a = p[i], b = p[i + 1]; put(vi + i / 2, o[0] + u[0] * a + v[0] * b, o[1], o[2] + u[2] * a + v[2] * b, N[0], N[1], N[2], f.hc0, f.hf0, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), 255, 255, 255, 255, f.mat, 0, fl, wt); } for (const i of t) ib[ii++] = vi + i; vi += p.length / 2; chunks[k * 2 + 1] += t.length; return; }
+    if (f.cut) { const { p, t } = f.cut; for (let i = 0; i < p.length; i += 2) { const a = p[i], b = p[i + 1]; put(vi + i / 2, o[0] + u[0] * a + v[0] * b, o[1], o[2] + u[2] * a + v[2] * b, N[0], N[1], N[2], f.hc0, f.hf0, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), 255, 255, 255, 255, f.mat, 0, fl, wt); } for (const i of t) ib[ii++] = vi + i; vi += p.length / 2; tell(vi - p.length / 2, f.cell); chunks[k * 2 + 1] += t.length; return; }
     put(vi, o[0], o[1], o[2], N[0], N[1], N[2], f.hc0, f.hf0, lx0, ly0, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 1, o[0] + u[0], o[1] + u[1], o[2] + u[2], N[0], N[1], N[2], hu[2], hu[0], lx1, ly0, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 2, o[0] + u[0] + v[0] + w[0], o[1] + u[1] + v[1] + w[1], o[2] + u[2] + v[2] + w[2], N[0], N[1], N[2], hu[3], hu[1], lx1, ly1, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 3, o[0] + v[0], o[1] + v[1], o[2] + v[2], N[0], N[1], N[2], f.hc1, f.hf1, lx0, ly1, 255, 255, 255, 255, f.mat, 0, fl, wt);
-    if (MATS[f.mat].none) { vi += 4; return; } // it is lit, but nobody sees it
+    tell(vi, f.cell, true); if (MATS[f.mat].none) { vi += 4; return; } // it is lit, but nobody sees it
     ib[ii] = vi; ib[ii + 1] = vi + 1; ib[ii + 2] = vi + 2; ib[ii + 3] = vi; ib[ii + 4] = vi + 2; ib[ii + 5] = vi + 3;
     chunks[k * 2 + 1] += 6;
     vi += 4; ii += 6;
@@ -285,7 +287,7 @@ export function buildMesh(s: Sheet): MeshResult {
   for (const c of pools) {
     const own = page.get(c), f = own ?? [c - 1, c + 1, c - s.w, c + s.w].map((k) => page.get(k)).find((k) => k) ?? faces[0], X = (c % s.w) * CELL, Z = ((c / s.w) | 0) * CELL, y = WATER / 100, m = own ? 0 : 64, lx = f.px * 16 + 8 + m, ly = f.py * 16 + 8 + m, e = own ? 8 * 16 : 0; // over a flight of steps there is no floor to take the light from. The one next to it will do
     ([[0, 1, 0, 0], [1, 1, 1, 0], [1, 0, 1, 1], [0, 0, 0, 1]] as const).forEach(([a, b, i, j], q) => put(vi + q, X + a * CELL, y, Z + b * CELL, 0, 1, 0, 0, 0, lx + i * e, ly + j * e, 255, 255, 255, 255, X_WATER, 0, F_STATIC, 1));
-    ib.set([vi, vi + 1, vi + 2, vi, vi + 2, vi + 3], ii); vi += 4; ii += 6;
+    tell(vi, c, true); ib.set([vi, vi + 1, vi + 2, vi, vi + 2, vi + 3], ii); vi += 4; ii += 6;
   }
   const water: [number, number] = [wi, ii - wi];
   const pv = new Float32Array(pvTotal * 3), pn = new Float32Array(pvTotal * 3);
