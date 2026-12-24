@@ -9,7 +9,7 @@
 import { V3 } from '../core/math.ts';
 import { BIOMES, CLEAR, POOLS } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
-import { matAvg } from '../world/mats.ts';
+import { matAvg, washed } from '../world/mats.ts';
 import { DX, DZ } from '../core/iso.ts';
 import { CORE, HOLE, RISE, STEPS, THICK, TREAD, inShaft, FIRST } from '../world/spiral.ts';
 import { CELL, E_OPEN, E_WALL, HALF, Sheet, WATER, ceilC, edgeSpan, floorC, homes, sideKind, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
@@ -17,7 +17,7 @@ import { ATLAS_W, Face, K_CEIL, K_EDGE, K_FLOOR, K_FRONT, K_LIP, K_TREAD, K_ZIG,
 import { FILM, LightDef, Occ, yawSC } from './mb.ts';
 
 /** albedo as seen by bounced light. Saturated walls would otherwise dye whole rooms; a camera white-balances that away. */
-function bounce(id: number): [number, number, number] { const a = matAvg(id), l = a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11, k = 0.48; return [l + (a[0] - l) * k, l + (a[1] - l) * k, l + (a[2] - l) * k]; }
+function bounce(id: number, dye = 0): [number, number, number] { const a = washed(matAvg(id), dye), l = a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11, k = 0.48; return [l + (a[0] - l) * k, l + (a[1] - l) * k, l + (a[2] - l) * k]; }
 
 const INF = 1e30;
 // --- traced scene (module level for speed)
@@ -367,9 +367,9 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const irr = new Float32Array(n * SL * 3), rad = new Float32Array(n * SL * 3), alb = new Float32Array(n * 6 * 3), radF = new Float32Array(shows ? n * SL : 1), front = new Float32Array(shows ? n : 1);
   for (let c = 0; c < n; c++) {
     if (!s.open[c]) continue;
-    const wa = bounce(s.wMat[c]);
+    const dye = s.dye[c], wa = bounce(s.wMat[c], dye);
     for (let d = 0; d < 4; d++) alb.set(wa, (c * 6 + d) * 3);
-    const fa = bounce(s.fMat[c]); if (s.wet[c]) { const mood = moods.get(s.room[c]), w = mood?.water ?? BIOMES[area.get(s.room[c]) ?? POOLS].water ?? CLEAR, deep = (WATER - s.floorH[c]) * (mood ? 0.006 : 0.016); for (let k = 0; k < 3; k++) fa[k] *= Math.exp(-w[k] * deep); } alb.set(fa, (c * 6 + 4) * 3); /* light that has been through the water */ alb.set(bounce(s.cMat[c]), (c * 6 + 5) * 3);
+    const fa = bounce(s.fMat[c], dye); if (s.wet[c]) { const mood = moods.get(s.room[c]), w = mood?.water ?? BIOMES[area.get(s.room[c]) ?? POOLS].water ?? CLEAR, deep = (WATER - s.floorH[c]) * (mood ? 0.006 : 0.016); for (let k = 0; k < 3; k++) fa[k] *= Math.exp(-w[k] * deep); } alb.set(fa, (c * 6 + 4) * 3); /* light that has been through the water */ alb.set(bounce(s.cMat[c], dye), (c * 6 + 5) * 3);
   }
   // --- patches: floor 0-3, ceiling 4-7, wall d: 8+d*6+row*2+col
   const patchOf = (c: number, side: number, x: number, y: number, z: number): number => {

@@ -1,5 +1,5 @@
 /** Registry of everything that can stand, hang or lie in a room, and the ways in which it can be misremembered. */
-import { MB } from '../build/mb.ts';
+import { F_DYE, MB } from '../build/mb.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { V3 } from '../core/math.ts';
 import { M, X_ATLAS } from '../world/mats.ts';
@@ -70,6 +70,7 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   }
   if (lump || melt || tw || sx !== 1 || sy !== 1 || sz !== 1) b.ln = b.n.slice();
   if (skin) for (let i = 0; i < n; i++) if (b.m[i * 4] < 200) { b.m[i * 4] = skin; b.m[i * 4 + 2] |= 2; b.c[i * 4] = b.c[i * 4 + 1] = b.c[i * 4 + 2] = 255; }
+  const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < n; i++) b.m[i * 4 + 2] |= dye * F_DYE;
   if (clay) for (let i = 0; i < n; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }
 }
 /** keep hard edges: every vertex blends the face normals it already roughly agrees with */

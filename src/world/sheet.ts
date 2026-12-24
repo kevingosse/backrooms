@@ -50,7 +50,7 @@ export interface PropInst {
 export interface LightPattern { px: number; pz: number; ox: number; oz: number; type: string; rot: number; int: number; col: number }
 
 /** what a room is made of, whatever its shape */
-export interface Fabric { biome: number; wm: number; fm: number; cm: number; ceil: number; floor: number; light: LightPattern | null; hall: Hall | null }
+export interface Fabric { biome: number; wm: number; fm: number; cm: number; /** see Sheet.dye */ dye?: number; ceil: number; floor: number; light: LightPattern | null; hall: Hall | null }
 export interface RoomInfo extends Fabric {
   id: number; kind: string;
   x0: number; z0: number; x1: number; z1: number; area: number;
@@ -116,6 +116,8 @@ export interface Sheet {
   frozen: Uint8Array;
   /** 255 where there is water. A property of the cell and not a thing that lies in the room, so that a part of a flooded hall can be built somewhere else */
   wet: Uint8Array;
+  /** what a cell and everything in it has been washed with: 0 nothing, 1 something red, 2 far too much bleach */
+  dye: Uint8Array;
   /** how much of a cell has not been coloured in yet: 0..255 at each of its corners, one byte per corner, see gen/raw.ts */
   raw: Uint32Array;
   /** 1 where the floor mirrors what is above it: such cells show more than the direct view */
@@ -157,7 +159,7 @@ export function newSheet(w: number, h: number, seed: number): Sheet {
     floorH: new Int16Array(n), ceilH: new Int16Array(n).fill(270), tilt: new Int32Array(n),
     fMat: new Uint8Array(n), cMat: new Uint8Array(n), wMat: new Uint8Array(n),
     eN: new Uint8Array(w * (h + 1)), eW: new Uint8Array((w + 1) * h),
-    ident: new Uint8Array(n), frozen: new Uint8Array(n), wet: new Uint8Array(n), raw: new Uint32Array(n), gloss: new Uint8Array(n), post: new Int32Array((w + 1) * (h + 1)),
+    ident: new Uint8Array(n), frozen: new Uint8Array(n), wet: new Uint8Array(n), dye: new Uint8Array(n), raw: new Uint32Array(n), gloss: new Uint8Array(n), post: new Int32Array((w + 1) * (h + 1)),
     props: [], odd: [], rooms: [], hinges: [], anchors: [], kins: [],
     desc: [], minFloor: 0, maxCeil: 270, spawn: { x: 0, z: 0, yaw: 0 }, far: 72, tile: null, tags: {},
   };
@@ -315,7 +317,7 @@ export function computeDescriptors(s: Sheet): void {
     for (let k = 0; k < 4; k++) {
       // side d' of the rotated cell is side d'-k of the original
       const h = hashInts(base, e[(4 - k) & 3] | (e[(5 - k) & 3] << 8) | (e[(6 - k) & 3] << 16) | (e[(7 - k) & 3] << 24), extra[k][c], slopeTurn(s.tilt[c], k));
-      s.desc[k][c] = (s.raw[c] ? hashInts(h, rawTurn(s.raw[c], k)) : h) || 1;
+      const d = s.dye[c] ? hashInts(h, 4001, s.dye[c]) : h; s.desc[k][c] = (s.raw[c] ? hashInts(d, rawTurn(s.raw[c], k)) : d) || 1;
     }
   }
   const sun = beams(s); if (sun) { // whatever decides about the sun on a cell belongs to what it looks like
@@ -333,7 +335,7 @@ export function computeDescriptors(s: Sheet): void {
 // Stamps: verbatim fragments of one sheet that can be laid into another
 
 /** o: 0 inside the room the fragment was cut from, otherwise the id of the room next door this cell was seen in */
-export interface StampCell { x: number; z: number; f: number; c: number; /** see Sheet.tilt */ t: number; fm: number; cm: number; wm: number; wet: number; raw: number; e: number[]; o: number }
+export interface StampCell { x: number; z: number; f: number; c: number; /** see Sheet.tilt */ t: number; fm: number; cm: number; wm: number; wet: number; raw: number; dye?: number; e: number[]; o: number }
 /** rim: x, z of corners where it takes more than the fragment to tell whether a wall ends there, and whether one does */
 /** room: what the rest of the room is like. next: the same for the rooms next door, by StampCell.o */
 export interface Stamp { cells: StampCell[]; props: PropInst[]; room: Fabric | null; next: Record<number, Fabric>; rim: [number, number, number][] }
@@ -359,14 +361,14 @@ export function extractStamp(s: Sheet, cells: number[], room = 0): Stamp {
     const x = c % s.w, z = (c / s.w) | 0;
     out.cells.push({
       x, z, f: s.floorH[c], c: s.ceilH[c], t: s.tilt[c], fm: s.fMat[c], cm: s.cMat[c], wm: s.wMat[c], wet: s.wet[c], raw: s.raw[c],
-      e: [0, 1, 2, 3].map((d) => sideKind(s, x, z, d)), o: room && s.room[c] !== room ? s.room[c] : 0,
+      e: [0, 1, 2, 3].map((d) => sideKind(s, x, z, d)), o: room && s.room[c] !== room ? s.room[c] : 0, ...(s.dye[c] ? { dye: s.dye[c] } : {}),
     });
     rooms.set(s.room[c], (rooms.get(s.room[c]) ?? 0) + 1);
   }
   for (const p of s.props) if (p.cells.some((c) => set.has(c))) out.props.push(p);
   let best = room || -1, bn = room ? 1e9 : 0;
   for (const [r, k] of rooms) if (k > bn) { bn = k; best = r; }
-  const fabric = (id: number): Fabric | null => { const q = s.rooms.find((r) => r.id === id); return q ? { biome: q.biome, wm: q.wm, fm: q.fm, cm: q.cm, ceil: q.ceil, floor: q.floor, light: q.light, hall: q.hall } : null; };
+  const fabric = (id: number): Fabric | null => { const q = s.rooms.find((r) => r.id === id); return q ? { biome: q.biome, wm: q.wm, fm: q.fm, cm: q.cm, dye: q.dye, ceil: q.ceil, floor: q.floor, light: q.light, hall: q.hall } : null; };
   out.room = fabric(best); for (const r of rooms.keys()) { const f = r !== best && fabric(r); if (f) out.next[r] = f; }
   return out;
 }
@@ -403,7 +405,7 @@ export function applyStamp(s: Sheet, st: Stamp, T: Iso, roomId: number): { cells
   for (const c of st.cells) {
     const x = isoCX(T, c.x, c.z), z = isoCZ(T, c.x, c.z), i = z * s.w + x;
     s.open[i] = 1; s.room[i] = roomId; s.frozen[i] = 1;
-    s.floorH[i] = c.f + up; s.ceilH[i] = c.c + up; s.tilt[i] = slopeTurn(c.t, T.k); s.fMat[i] = c.fm; s.cMat[i] = c.cm; s.wMat[i] = c.wm; s.wet[i] = c.wet; s.raw[i] = rawTurn(c.raw, T.k);
+    s.floorH[i] = c.f + up; s.ceilH[i] = c.c + up; s.tilt[i] = slopeTurn(c.t, T.k); s.fMat[i] = c.fm; s.cMat[i] = c.cm; s.wMat[i] = c.wm; s.wet[i] = c.wet; s.dye[i] = c.dye ?? 0; s.raw[i] = rawTurn(c.raw, T.k);
     cells.push(i);
   }
   const own = new Set(cells);

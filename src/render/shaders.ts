@@ -233,6 +233,8 @@ vec2 bent(vec3 n){ return vec2(n.x*uYaw.x+n.z*uYaw.y, n.z*uYaw.x-n.x*uYaw.y); }
 /* what a floor reflects. At the foot of a wall half of the picture is empty: there only the other half counts. Where nearly all of it is empty, there is nothing but haze, and one small lamp in it must not fill the whole spot */
 vec3 mirrored(vec2 q, float lod){ vec4 r = textureLod(uRefl,q,lod); if(r.a<.5){ vec4 t = textureLod(uRefl,q-vec2(0.,.014),lod); r = mix(r,t,clamp((t.a-r.a)*4.,0.,1.)*(1.-smoothstep(.02,.5,r.a))); }
   vec3 c = mix(r.rgb+(1.-r.a)*enc(uFog.rgb),r.rgb/max(r.a,.001),smoothstep(.15,.5,r.a)); return c/max(1.-max(c.r,max(c.g,c.b)),.002); }
+/* what is left of a colour, see washed() in world/mats.ts. uDye: which of the two everything has been in, and for how long */
+uniform vec2 uDye; vec3 washed(vec3 a, bool red){ float l = dot(a,vec3(.25,.65,.1)); return red?min(mix(vec3(l),a,.6)*vec3(1.12,.56,.67),vec3(.92)):mix(vec3(l),a,.1)*.5+vec3(.4,.4,.395); }
 /* whoever stands in the light of the projector, as it sees them (Renderer.cast). The lamp is not a point: close to it their edge is soft. r: how soft, as a part of how wide the picture is */
 /* the light of the projectors in the air between the eye and what it sees. It gets less with the square of the distance from the lens, so all of it along a line is a difference of two angles. 0: where the lens is, how strong. 1: which way, how far. 2: how wide, how low and how high one metre away */
 uniform vec4 uRay[24]; uniform vec3 uShine;
@@ -265,7 +267,7 @@ ${all ? HELP : ''}void main(){
       vec2 q = vUV; float v = q.y; float t = exp(-pow((v-.27)/.13,2.))+exp(-pow((v-.73)/.13,2.)); float e = smoothstep(0.,.05,min(min(q.x,1.-q.x)*1.6,min(q.y,1.-q.y)));
       float pr = .94+.06*sin(q.x*560.)*sin(q.y*280.); float fade = smoothstep(14.,3.,dist); pr = mix(1.,pr,fade); col = tint*I*(.62+.52*t)*mix(.55,1.,e)*pr;
     }
-    else if(id==202||id==203){ vec4 a = texture(uAtlas,vUV); if(a.a<.004) discard; ink = min(a.a*1.01,1.); vec3 al = s2l(min(a.rgb/a.a,vec3(1.)))*tint; col = al*(id==202?irr:vec3(I)); o1.a = step(.5,ink); } // blended with what is behind it, so that chalk is chalk and not a scatter of dots
+    else if(id==202||id==203){ vec4 a = texture(uAtlas,vUV); if(a.a<.004) discard; ink = min(a.a*1.01,1.); vec3 al = s2l(min(a.rgb/a.a,vec3(1.)))*tint; if((fl&48)!=0) al = washed(al,(fl&16)!=0); if(uDye.y>0.) al = mix(al,washed(al,uDye.x<1.5),uDye.y); col = al*(id==202?irr:vec3(I)); o1.a = step(.5,ink); } // blended with what is behind it, so that chalk is chalk and not a scatter of dots
     else if(id==206){ vec2 q = gl_FragCoord.xy/uRes; col = texture(uMirror,q).rgb; col = col/max(1.-max(col.r,max(col.g,col.b)),.002); col *= mix(vec3(.86,.90,.87),vec3(1.),uClear); }
     else if(id==208){ float g = vUV.y; col = mix(vec3(.75,.85,.92),vec3(.35,.55,.8),g)*I*tint; }
     else if(id==207) col = vec3(0.);
@@ -328,6 +330,7 @@ ${all ? HELP : ''}void main(){
       float s = texture(uNoise,vec3(fp.x*PER(.055),.5,fp.z*PER(.055))).r+.10*(nz2.r-.5); float in1 = smoothstep(.655,.675,s), rim = in1*(1.-smoothstep(.675,.72,s)); alb *= mix(vec3(1.),vec3(.80,.66,.46),clamp((in1*.35+rim*.45)*st,0.,1.));
     }
   } else { alb *= tint; cav *= vC.a; alb *= 1.-.25*st*smoothstep(.5,.8,nz2.r); }
+  if((fl&48)!=0) alb = washed(alb,(fl&16)!=0); if(uDye.y>0.) alb = mix(alb,washed(alb,uDye.x<1.5),uDye.y);
   // distant surfaces lose their relief gracefully
   float nf = 1./(1.+dist*dist*.02); nxy *= nf;
   vec3 N = normalize(N0+T*nxy.x+Bt*nxy.y);

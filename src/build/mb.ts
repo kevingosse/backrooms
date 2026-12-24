@@ -11,6 +11,7 @@ export const F_VLIT = 1;   // lit per vertex (props)
 export const FILM = 3;
 export const F_TRI = 2;    // triplanar texture from the free frame
 export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
+export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;
 export const F_ART = 8; // a picture may be painted over it, see props_art.ts
 /** the part of something that goes round. Below that they are parts of a body */
 export const SPIN = 20;

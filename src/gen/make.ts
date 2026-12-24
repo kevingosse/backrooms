@@ -4,7 +4,7 @@ import { wrapPi } from '../core/math.ts';
 import { buildMesh } from '../build/mesher.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import {
-  Anchor, CELL, CLOSE, EYE, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, HALF, HingeInfo, KinLink, addProp, applyStamp, LightPattern, PropInst, Sheet, Stamp, about, extractStamp, getEdge, floorAt, isOpen, ledge, onFoot, postAt, rimOf, setEdge, slope, slopeDir, slopeRise, slopeTurn, spokes, stampFits,
+  Anchor, CELL, CLOSE, EYE, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, HALF, HingeInfo, KinLink, addProp, applyStamp, LightPattern, PropInst, Sheet, Stamp, about, extractStamp, getEdge, floorAt, isOpen, ledge, onFoot, postAt, rimOf, setEdge, slope, slopeDir, slopeRise, slopeTurn, spokes, stampFits, propHash,
 } from '../world/sheet.ts';
 import { ATTRACTORS } from './attractors.ts';
 import { computeAnchors, wallAnchors } from './anchors.ts';
@@ -48,7 +48,7 @@ export interface KinSpec {
 export interface SheetSpec {
   seed: number; biome: number; exits: number; weird: number;
   /** seed: what the insides of its room were made with, once it has moved out of the sheet it was made in */
-  entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number }; kin?: KinSpec[];
+  entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number; /** what it has been washed with, see game/laundry.ts */ dye?: number }; kin?: KinSpec[];
   /** there is a mirror down to the floor somewhere, if there is a wall for it */
   glass?: boolean;
   /** the landmark room is known from somewhere else. This is what could be seen through its doors there, which some room may still be showing */
@@ -270,6 +270,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
       const R = g.room('attractor', def.biome, { quiet: true }); const { rev, turned } = spec.attractor; def.build(g, R, x, z, turned ? (rev >= 1000 ? rev - 1000 : rev + 1000) : rev, new RNG(hashInts(spec.attractor.seed ?? spec.seed, 5)));
       s.tags.ax = x; s.tags.az = z; s.tags.attractor = spec.attractor.id; s.tags.rev = spec.attractor.rev; s.tags.attractorRoom = R.id;
       const own = g.rooms.slice(R.id - 1); // more than one if there is something behind its walls
+      if (spec.attractor.dye) { for (const Q of own) { Q.dye = spec.attractor.dye; for (const c of Q.cells) s.dye[c] = Q.dye; } steep(s); }
       for (const Q of own) for (const c of Q.cells) { s.frozen[c] = 1; for (let d = 0; d < 4; d++) if (!isOpen(s, g.X(c) + DX[d], g.Z(c) + DZ[d]) && !g.ports.some((p) => g.c(p.x, p.z) === c && p.d === d)) setEdge(s, g.X(c), g.Z(c), d, E_WALL); }
       if (B) { const q = applyStamp(s, B.stamp, TX, R.id); nextDoor(g, R, B.stamp, TX, q.need, q.from); rim(B.stamp, TX); }
       if (door) { // whatever is behind that door reaches as far as the corridor we came out of
@@ -348,7 +349,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
   decorate(g, spec); makeWay(g, start); if (spec.raw) { leaveBare(g, spec.raw, hashInts(seed, 91)); annotate(g, hashInts(seed, 92)); }
   if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; } if (g.bare) blend(s, g.bare);
-  for (const f of g.after) f(); glow(s);
+  for (const f of g.after) f(); steep(s); glow(s);
   // 12. bookkeeping
   for (const R of g.rooms) if (R.cells.length) s.rooms.push(info(g, R));
   shade(s); pickSpawn(g);
@@ -360,7 +361,9 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
  * A fragment may show a bit of whatever was behind the landmark's doors. Give those cells rooms of their own again
  * and let them lead somewhere. Returns the cells the fragment's room itself has to continue into.
  */
-export const info = (g: Gen, R: Room): Sheet['rooms'][number] => { const [x0, z0, x1, z1] = g.bounds(R); return { id: R.id, kind: R.kind, biome: R.biome, x0, z0, x1, z1, area: R.cells.length, wm: R.wm, fm: R.fm, cm: R.cm, ceil: R.ceil, floor: R.floor, light: R.light, hall: R.hall, foreign: R.foreign, mood: R.mood }; };
+export const info = (g: Gen, R: Room): Sheet['rooms'][number] => { const [x0, z0, x1, z1] = g.bounds(R); return { id: R.id, kind: R.kind, biome: R.biome, x0, z0, x1, z1, area: R.cells.length, wm: R.wm, fm: R.fm, cm: R.cm, dye: R.dye, ceil: R.ceil, floor: R.floor, light: R.light, hall: R.hall, foreign: R.foreign, mood: R.mood }; };
+/** everything that stands in a room that has been washed has been washed as well */
+function steep(s: Sheet): void { for (const p of s.props) { const d = p.fixed || p.p.dye ? 0 : s.dye[Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL)]; if (d) { p.p = { ...p.p, dye: d }; p.id = propHash(p.type, p.seed, p.p); } } }
 export function nextDoor(g: Gen, R: Room, st: Stamp, T: Iso, need: number[], from: number[], tight = false): number[] {
   const s = g.s, r = g.r, by = new Map<number, Room>(), inside: number[] = [];
   for (const c of st.cells) {
@@ -375,7 +378,7 @@ export function nextDoor(g: Gen, R: Room, st: Stamp, T: Iso, need: number[], fro
   for (const i of order) {
     const c = need[i], a = from[i], t = s.tilt[a], x = g.X(c), z = g.Z(c); if ((t || N[i].floor) && g.mouth(x, z)) throw new Retry('kin need'); if (!t) { if (!g.open(N[i], x, z)) throw new Retry('kin need'); if (N[i] === R) inside.push(c); continue; }
     if ((slopeDir(t) ^ side[i]) & 1) { if (!g.open(N[i], x, z)) throw new Retry('kin need'); s.tilt[c] = t; s.floorH[c] = s.floorH[a]; s.ceilH[c] = s.ceilH[a]; beside.add(c); continue; }
-    if (s.open[c] && s.room[c] === N[i].id) continue; const f = s.floorH[a] + (slopeDir(t) === side[i] ? slopeRise(t) : 0), key = N[i].id + ' ' + f; let L = landing.get(key); if (!L) { L = g.room('nextdoor', N[i].biome, { wm: N[i].wm, fm: N[i].fm, cm: N[i].cm, ceil: N[i].ceil, floor: f }); landing.set(key, L); } if (!g.open(L, x, z)) throw new Retry('kin need'); g.join(L.id, N[i].id); N[i] = L;
+    if (s.open[c] && s.room[c] === N[i].id) continue; const f = s.floorH[a] + (slopeDir(t) === side[i] ? slopeRise(t) : 0), key = N[i].id + ' ' + f; let L = landing.get(key); if (!L) { L = g.room('nextdoor', N[i].biome, { dye: N[i].dye, wm: N[i].wm, fm: N[i].fm, cm: N[i].cm, ceil: N[i].ceil, floor: f }); landing.set(key, L); } if (!g.open(L, x, z)) throw new Retry('kin need'); g.join(L.id, N[i].id); N[i] = L;
   }
   need.forEach((c, i) => {
     if (N[i] === R || tight || beside.has(c)) return; const d = [0, 1, 2, 3].find((q) => from[i] + DX[q] + DZ[q] * g.W === c)!, long = N[i].hall ? r.irange(9, 16) : r.irange(4, 9), wide = N[i].hall ? r.irange(8, 14) : r.irange(2, 5);
@@ -530,7 +533,7 @@ export function flight(g: Gen, biome: number, size: (biome: number) => { a: numb
     const A = r.pick(rooms), w = i > tries * 0.6 ? 1 : r.weighted([[1, 2], [2, 5], [3, 1.5]] as const), a = r.pick(A.cells), d = r.int(4), t = (d + 1) & 3, f = DX[d] + DZ[d] * W, u = DX[t] + DZ[t] * W; let ok = true;
     for (let j = 0; j < w && ok; j++) { const c = a + u * j; if (!s.open[c] || s.room[c] !== A.id || s.frozen[c] || s.tilt[c] || s.floorH[c] !== A.floor) ok = false; for (let k = 1; k <= n + (o.into ? 1 : 3) && ok; k++) { const q = c + f * k; if (!g.free(g.X(q), g.Z(q)) || g.mouth(g.X(q), g.Z(q)) || (o.ok && !o.ok(q))) ok = false; } }
     for (let j = -1; j <= w && ok; j++) for (let k = 1; k <= n + 1; k++) { const q = a + u * j + f * k; if (s.open[q] && s.frozen[q]) ok = false; } if (!ok) continue; // nobody may look into it from the side
-    const end = A.floor + sign * n * rise, q = size(biome), N = o.into ?? g.room(q.kind === 'hall' ? 'room' : q.kind, biome, { floor: end }), Q = g.room('stairs', A.biome, { wm: A.wm, fm: A.fm, cm: A.cm, floor: A.floor, ceil: Math.max(240, Math.min(A.ceil, N.ceil, 330)), quiet: true, sealed: true }), shaft = steps > 0 && r.chance(0.35), top = Math.max(A.floor, end) + Q.ceil;
+    const end = A.floor + sign * n * rise, q = size(biome), N = o.into ?? g.room(q.kind === 'hall' ? 'room' : q.kind, biome, { floor: end }), Q = g.room('stairs', A.biome, { dye: A.dye, wm: A.wm, fm: A.fm, cm: A.cm, floor: A.floor, ceil: Math.max(240, Math.min(A.ceil, N.ceil, 330)), quiet: true, sealed: true }), shaft = steps > 0 && r.chance(0.35), top = Math.max(A.floor, end) + Q.ceil;
     for (let k = 1; k <= n; k++) for (let j = 0; j < w; j++) { const c = a + u * j + f * k; g.open(Q, g.X(c), g.Z(c)); s.floorH[c] = A.floor + (sign > 0 ? k - 1 : -k) * rise; s.tilt[c] = slope(sign > 0 ? d : (d + 2) & 3, rise, steps, shaft ? 0 : rise, steps > 0 && k === (sign > 0 ? n : 1)); s.ceilH[c] = shaft ? top : s.floorH[c] + Q.ceil; }
     const mine: number[] = []; for (let j = 0; j < w; j++) { const c = a + u * j + f * (n + 1); g.open(N, g.X(c), g.Z(c)); mine.push(c); }
     if (!o.into) { const c = r.pick(mine), rc = g.growRect(g.X(c), g.Z(c), r.chance(0.5) ? q.a : q.b, r.chance(0.5) ? q.b : q.a, N.id), x = rc[2] - rc[0] + 1, z = rc[3] - rc[1] + 1; if (Math.min(x, z) < 2 || x * z < 9) { g.erase([...N.cells, ...Q.cells]); N.cells = []; Q.cells = []; continue; } g.fillRect(N, rc); if (N.kind !== 'passage' && N.kind !== 'closet' && r.chance(0.38)) { const e = r.pick(N.cells); g.fillRect(N, g.growRect(g.X(e), g.Z(e), r.irange(3, 9), r.irange(3, 9), N.id)); } }
@@ -551,7 +554,7 @@ function bridge(g: Gen, biome: number, here?: Set<number>, there?: Set<number>, 
   for (let i = 0; i < q.length; i++) {
     const c = q[i], B = beside(c, false); if (!B) { for (const d of [g.r.int(4), 0, 1, 2, 3]) { const x = g.X(c) + DX[d], z = g.Z(c) + DZ[d], n = g.c(x, z); if (!g.free(x, z) || g.mouth(x, z) || prev[n] >= 0) continue; prev[n] = c; q.push(n); } continue; }
     const path = [c]; while (prev[path[path.length - 1]] !== path[path.length - 1]) path.push(prev[path[path.length - 1]]);
-    const A = beside(path[path.length - 1], true)!, C = g.room('corridor', biome, { wm: A.wm, fm: A.fm, cm: A.cm }); if (C.ceil > 300) C.ceil = 270; for (const p of path) g.open(C, g.X(p), g.Z(p));
+    const A = beside(path[path.length - 1], true)!, C = g.room('corridor', biome, { dye: A.dye, wm: A.wm, fm: A.fm, cm: A.cm }); if (C.ceil > 300) C.ceil = 270; for (const p of path) g.open(C, g.X(p), g.Z(p));
     if (g.r.chance(0.6)) for (const p of path) { for (const e of [1, 2]) if (g.free(g.X(p) + DX[e], g.Z(p) + DZ[e]) && !g.mouth(g.X(p) + DX[e], g.Z(p) + DZ[e])) { g.open(C, g.X(p) + DX[e], g.Z(p) + DZ[e]); break; } }
     const to = (Q: Room, set?: Set<number>): boolean => g.connect(C, Q, set && (g.shared(C, Q.id).get(Q.id) ?? []).filter((e) => set.has(e.c + DX[e.d] + DZ[e.d] * g.W))), a = to(A, here), b = to(B, there); return a && b;
   }

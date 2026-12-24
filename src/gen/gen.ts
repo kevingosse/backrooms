@@ -18,7 +18,7 @@ import { Hall, enclosed, fall, goesOn, layHall, level } from './halls.ts';
 
 export interface Room {
   id: number; kind: string; biome: number; cells: number[];
-  wm: number; fm: number; cm: number; ceil: number; floor: number;
+  wm: number; fm: number; cm: number; ceil: number; floor: number; /** see Sheet.dye */ dye?: number;
   light: LightPattern | null; style: string;
   /** the pattern of a large room */
   hall: Hall | null;
@@ -100,7 +100,7 @@ export class Gen {
   open(R: Room, x: number, z: number): boolean {
     const s = this.s, c = this.c(x, z);
     if (s.open[c]) return s.room[c] === R.id;
-    s.open[c] = 1; s.room[c] = R.id; s.wMat[c] = R.wm; s.fMat[c] = R.fm; s.cMat[c] = R.cm; s.ceilH[c] = R.floor + R.ceil; s.floorH[c] = R.floor - fall(R.hall, x, z); s.tilt[c] = 0;
+    s.open[c] = 1; s.room[c] = R.id; s.wMat[c] = R.wm; s.fMat[c] = R.fm; s.cMat[c] = R.cm; s.dye[c] = R.dye ?? 0; s.ceilH[c] = R.floor + R.ceil; s.floorH[c] = R.floor - fall(R.hall, x, z); s.tilt[c] = 0;
     R.cells.push(c);
     for (let d = 0; d < 4; d++) {
       const nx = x + DX[d], nz = z + DZ[d]; if (!isOpen(s, nx, nz)) continue;
@@ -388,7 +388,7 @@ export class Gen {
       const a = r.irange(3, Math.min(6, w - 4)), b = r.irange(3, Math.min(6, h - 4)), ix = r.irange(x0 + 2, x1 - 1 - a), iz = r.irange(z0 + 2, z1 - 1 - b), cs: number[] = [];
       let ok = true; for (let z = iz; z < iz + b; z++) for (let x = ix; x < ix + a; x++) { const c = this.c(x, z); if (!isOpen(this.s, x, z) || this.s.room[c] !== R.id || this.s.frozen[c] || this.flat.has(c) || this.s.floorH[c] !== R.floor || [1, -1, this.W, -this.W].some((o) => this.s.open[c + o] && this.s.frozen[c + o])) ok = false; cs.push(c); } // its walls would belong to somebody else as well
       if (ok) {
-        const I = this.room('inner', R.biome, { wm: R.wm, fm: r.chance(0.7) ? R.fm : undefined, cm: R.cm, ceil: r.chance(0.6) ? R.ceil : 240, floor: R.floor } as Partial<Room>); if (I.fm === undefined) I.fm = R.fm;
+        const I = this.room('inner', R.biome, { dye: R.dye, wm: R.wm, fm: r.chance(0.7) ? R.fm : undefined, cm: R.cm, ceil: r.chance(0.6) ? R.ceil : 240, floor: R.floor } as Partial<Room>); if (I.fm === undefined) I.fm = R.fm;
         const set = new Set(cs); R.cells = R.cells.filter((c) => !set.has(c));
         for (const c of cs) { this.s.room[c] = I.id; I.cells.push(c); this.s.fMat[c] = I.fm; this.s.ceilH[c] = I.floor + I.ceil; for (let d = 0; d < 4; d++) { const q = c + DX[d] + DZ[d] * this.W; if (!set.has(q)) setEdge(this.s, this.X(c), this.Z(c), d, E_WALL); } }
         this.connect(I, R); if (r.chance(0.35)) this.connect(I, R);

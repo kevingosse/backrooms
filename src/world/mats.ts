@@ -267,4 +267,9 @@ export const apart = (m: number): boolean => m === M.attic || m === M.nothing;
 export const isSky = (m: number): boolean => MATS[m].glow > 0 && MATS[m].layer === L.cloud, isDay = (m: number): boolean => isSky(m) && MATS[m].glow > 0.2;
 
 export const matAvg = (id: number): V3 => (id < MATS.length ? MATS[id].avg : id === X_WATER ? [0.1, 0.25, 0.27] : [0.2, 0.2, 0.2]);
+/** what is left of a colour. 1: there was something red in with it. 2: somebody has seen the stain and used far too much of it. The same as in the shader (GLSL washed) */
+export function washed(a: V3, dye: number): V3 {
+  if (!dye) return a; const l = a[0] * 0.25 + a[1] * 0.65 + a[2] * 0.1, m = (i: number, k: number): number => l + (a[i] - l) * k;
+  return dye === 1 ? [Math.min(0.92, m(0, 0.6) * 1.12), m(1, 0.6) * 0.56, m(2, 0.6) * 0.67] : [m(0, 0.1) * 0.5 + 0.4, m(1, 0.1) * 0.5 + 0.4, m(2, 0.1) * 0.5 + 0.395];
+}
 export { byName as matByName };
