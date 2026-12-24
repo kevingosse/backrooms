@@ -14,7 +14,7 @@ defProp('gully', (b) => {
   const R = 0.2, y = 0.004; b.tess = 0.4; b.mat(M.nothing).quad([-R, 0.003, R], [R, 0.003, R], [R, 0.003, -R], [-R, 0.003, -R]); b.mat(M.pMetal, 0x8f979a); for (const s of [-1, 1]) { b.box(0, y, s * (R - 0.012), 2 * R, 0.006, 0.024, { b: 0, skip: 'y' }); b.box(s * (R - 0.012), y, 0, 0.024, 0.006, 2 * R - 0.048, { b: 0, skip: 'y' }); }
   for (let i = -5; i <= 5; i++) b.box(i * 0.0312, y - 0.0005, 0, 0.014, 0.005, 2 * R - 0.046, { b: 0, skip: 'y' });
 });
-/** An umbrella, held at the height at which somebody holds one. That is all there is. c: its colour */
+/** An umbrella, held at the height at which somebody holds one. That is all there is. c: its colour, go: this one goes for a walk (game/rain.ts) */
 defProp('brolly', (b, p, r) => {
   const c = num(p, 'c', 0x17181b), lo = num(p, 'lo', 0), R = 0.555, top = 2.06, sag = 0.235, n = 8, k = lo ? 3 : 6, rim = 0.035; b.tess = 0.4;
   /** the cloth: tight between two ribs, and a little lower there than on them */
@@ -23,7 +23,7 @@ defProp('brolly', (b, p, r) => {
   b.mat(M.pMetal, 0xa9adae); for (let i = 0; i < n; i++) { const a = (i / n) * TAU, s = Math.sin(a), z = Math.cos(a), at = (q: number, d: number): V3 => [s * R * q, y(a, q) - d, z * R * q]; b.tube([at(0.04, 0.01), at(0.35, 0.008), at(0.7, 0.007), at(1.0, 0.004)], 0.0022, 4, false); b.cyl(at(0.98, 0.004), at(1.035, 0.004), 0.004, 0.0035, 6); if (!lo) b.cyl(at(0.5, 0.008), [s * 0.016, top - 0.3, z * 0.016], 0.0018, 0.0018, 4, { cap0: false, cap1: false }); }
   b.cyl([0, 1.16, 0], [0, top + 0.02, 0], 0.0055, 0.0055, 8, { cap0: false }).cyl([0, top + 0.005, 0], [0, top + 0.075, 0], 0.006, 0.0025, 8); b.mat(M.pPlastic, c).cyl([0, top - 0.315, 0], [0, top - 0.27, 0], 0.0125, 0.0125, 10).cyl([0, top - 0.012, 0], [0, top + 0.012, 0], 0.03, 0.02, 12);
   b.mat(M.pWood, 0x5d3a22); const hook: V3[] = [[0, 1.2, 0], [0, 1.02, 0]]; for (let i = 0; i <= 8; i++) { const t = (i / 8) * Math.PI; hook.push([0, 0.985 - Math.sin(t) * 0.042, -0.042 + Math.cos(t) * 0.042]); } hook.push([0, 1.01, -0.084]); b.tube(hook, 0.0105, lo ? 7 : 10);
-  b.occCyl(0, 0, top - 0.2, top, R * 0.94, { solid: false }); b.occCyl(0, 0, 0.94, top, 0.03, { light: false }); void r;
+  if (!num(p, 'go', 0)) b.occCyl(0, 0, top - 0.12, top - 0.04, R * 0.62, { solid: false }).occCyl(0, 0, 0.94, top, 0.03, { light: false }); void r;
 });
 /** a cloud, as far as it can be made of cotton wool. s: how wide (m), l: how long the thread is it hangs from */
 defProp('woolcloud', (b, p, r) => {

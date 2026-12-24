@@ -233,7 +233,7 @@ export class Game {
   /** how often that was not so. For the tests */ crooked = 0;
   private mv = new VisibleSet(); private sv = new VisibleSet();
   /** what is not where it was built. Glass: in the mirror */
-  private shifts(g: GpuSheet, glass = false): Moves | undefined { const l = [this.lift.moves(g), this.below.moves(g, glass) ?? this.laundry.moves(g) ?? this.yard.moves(g), this.seats.moves(g), this.swing.moves(g), this.left.moves(g)].filter((m) => m) as Moves[]; return l.length > 1 ? new Map(l.flatMap((m) => [...m])) : l[0]; }
+  private shifts(g: GpuSheet, glass = false): Moves | undefined { const l = [this.lift.moves(g), this.below.moves(g, glass) ?? this.laundry.moves(g) ?? this.yard.moves(g), this.seats.moves(g), this.swing.moves(g), this.left.moves(g), this.rain.moves(g)].filter((m) => m) as Moves[]; return l.length > 1 ? new Map(l.flatMap((m) => [...m])) : l[0]; }
   private mirror(): FrameOpts['mirror'] {
     const g = this.cur.g!, s = this.cur.s!; for (const i of g.mirrors) {
       const m = g.b.propMeshes[i]; if (!m.cells.some((c) => this.vis.has(c))) continue; const p = s.props[m.prop], a = (p.yaw * Math.PI) / 180, nx = Math.sin(a), nz = -Math.cos(a), d = -(nx * (p.x + nx * 0.012) + nz * (p.z + nz * 0.012)); if (nx * this.P.camX + nz * this.P.camZ + d < 0.01) continue;

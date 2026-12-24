@@ -27,6 +27,6 @@ export function weather(D: Deco, R: Room, pass: boolean): void {
   if (k === 'wind') { const c = D.spot(R, 1); if (c >= 0 && H > 2.7) { D.stand(c, 'windsock', r.int(4) * 90, { h: 2.1 }); D.hold(c, 0); } for (let i = 0; i < 2; i++) { const e = D.spot(R, 0); if (e >= 0 && H < 3.4) D.stand(e, 'fan', r.int(360), { v: 0, l: 0.35 }, { y: H }); } if (r.chance(0.6)) said('WIND|ONE DOES NOT SEE IT.|IT IS NOT HERE NOW.'); return; }
   if (r.chance(0.5)) said('TODAY|NONE.');
   function sign(): void { const c = D.spot(R, 0); if (c >= 0) { D.stand(c, 'wetfloor', r.irange(0, 359), {}); D.hold(c, 0); } }
-  function clouds(m: number, big: number): void { for (let i = 0; i < m; i++) { const c = D.spot(R, 0, (q) => s.ceilH[q] - s.floorH[q] >= 250); if (c < 0) return; const w = Math.round(r.range(0.5, big) * 100) / 100, top = D.cy(c) - D.fy(c); D.stand(c, 'woolcloud', r.irange(0, 359), { s: w, l: Math.round(Math.max(0.12, r.range(0.15, top - 2.1 - 0.35 * w)) * 100) / 100 }, { dx: r.range(-0.2, 0.2), dz: r.range(-0.2, 0.2), y: top }); } }
+  function clouds(m: number, big: number): void { for (let i = 0; i < m; i++) { const c = D.spot(R, 0, (q) => s.ceilH[q] - s.floorH[q] >= 250); if (c < 0) return; const w = Math.round(r.range(0.5, big) * 100) / 100, top = D.cy(c) - D.fy(c); /* just over their heads, and under the lamps */ D.stand(c, 'woolcloud', r.irange(0, 359), { s: w, l: Math.round(Math.max(0.08, top - r.range(1.98, 2.25) - 0.4 * w) * 100) / 100 }, { dx: r.range(-0.2, 0.2), dz: r.range(-0.2, 0.2), y: top }); } }
   void CELL;
 }

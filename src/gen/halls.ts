@@ -395,7 +395,7 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
   }
   if (h.kind === 'rain') { // whatever is out there in it, it was there before
     const what = rained(h), n = mod(U, 6) + 6 * mod(V, 6); o.push({ t: 'gully', u: 0, v: 3, yaw: 0, r: 0.2 });
-    if (what === 'brollies') for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { if (few(0.03)) continue; const red = n * 9 + j * 3 + i === all.int(40) * 3; o.push({ t: 'brolly', u: 0.5 + i * 2, v: 0.5 + j * 2, yaw: 180 + q.irange(-9, 9), p: { lo, c: red ? 0x9c1f1c : 0x17181b }, r: 0.45, solid: true, off: true }); }
+    if (what === 'brollies') { const e = new RNG(hashInts(h.seed, 3738)), red = [e.int(2), e.int(2), e.int(2), e.int(2)]; /* one of them is red, and that one is not always where it was */ for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const go = mod(U, 6) === red[0] && mod(V, 6) === red[1] && i === red[2] && j === red[3]; if (few(0.03) && !go) continue; o.push({ t: 'brolly', u: 0.5 + i * 2, v: 0.5 + j * 2, yaw: 180 + q.irange(-9, 9), p: go ? { c: 0x9c1f1c, go: 1 } : { lo, c: 0x17181b }, r: 0.45, solid: true, off: true }); } }
     if (what === 'beds' && !few(0.03)) for (const u of [1.5, 4.5]) o.push({ t: 'bed', u, v: 0.9, yaw: 180, p: { lo, w: 1, c: 0x7d8f96 }, r: 0.9, ru: 0.45, solid: true, off: true });
     if (what === 'washing' && !few(0.04)) o.push({ t: 'washing', u: 3, v: 4.6, yaw: odd ? 0 : 180, p: { k: few(0.2) ? 1 : 0 }, r: 0.6, ru: 1.6, solid: true, off: true });
     if (what === 'plants') for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (!few(0.04)) o.push({ t: 'plant', u: 0.5 + i * 2, v: 0.5 + j * 2, yaw: q.irange(0, 359), p: { lo, h: Math.round(q.range(0.9, 1.4) * 10) / 10, k: 0 }, r: 0.4, solid: true, off: true });

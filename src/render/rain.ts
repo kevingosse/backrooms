@@ -3,7 +3,7 @@
  * A drop that falls is a line, and a faint one. A drop that hangs in the air is a small ball of water, with the lamps in the lower half of it.
  */
 /** how it rains at this moment */
-export interface Rainfall { /** the how manieth drop it is (up to 4096, then from the beginning), how much of the time until the next one is over, how long that is (s), and how irregular they come, 0..1 */ clock: number[]; /** how fast time goes for it. 0: they hang in the air. Below 0: back up */ rate: number; /** x, z, how far around that, and how soft the edge is: three times. There it does not rain */ dry: number[] }
+export interface Rainfall { /** the how manieth drop it is (up to 4096, then from the beginning), how much of the time until the next one is over, how long that is (s), and how irregular they come, 0..1 */ clock: number[]; /** how fast time goes for it. 0: they hang in the air. Below 0: back up */ rate: number; /** x, z, how far around that, and how soft the edge is: three times. There it does not rain. An edge below 0 is an umbrella instead, that far up (m): there they land on it */ dry: number[] }
 
 const HASH = `float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v>>16u; v.x += v.y*1664525u; return float((v.x>>8u)&65535u)/65535.; }`;
 export const VS_RAIN = `precision highp float; precision highp int;
@@ -19,7 +19,7 @@ void line(vec3 A, vec3 B, float r, float k, int e){
 }
 void main(){
   int v = gl_VertexID, e = v%6, i = (v/6)&15, j = v/96; vec2 c = a0.xy+(vec2(float(i&3),float(i>>2))+.5)*.3+uShift; float low = (i<4?b0:i<8?b1:i<12?b2:b3)[i&3], H = a0.z-low; gl_Position = vec4(2.,2.,2.,1.); vQ = vec2(0.); vA = vec4(0.); vL = a1; vW = vec3(0.); if(H<.35) return;
-  float k = 1.; for(int q=0;q<3;q++){ vec4 d = uDry[q]; if(d.z>0.) k *= smoothstep(d.z,d.z+d.w,length(c-d.xy)); } if(k<=.01) return;
+  float k = 1.; for(int q=0;q<3;q++){ vec4 d = uDry[q]; float e = length(c-d.xy); if(d.z<=0.) continue; if(d.w>0.) k *= smoothstep(d.z,d.z+d.w,e); else if(e<d.z){ low = max(low,-d.w-.22*e*e/(d.z*d.z)); H = a0.z-low; } } if(k<=.01||H<.35) return;
   ivec2 g = ivec2(floor(vec2(uFree.x*c.x-uFree.y*c.y+uFree.z,uFree.y*c.x+uFree.x*c.y+uFree.w)/.3)); g = (g%640+640)%640; float T = sqrt(H/4.905);
   if(uLook.z<.5){ // on its way down
     float n = uDrip.x-float(j), a = (uDrip.y+float(j)-hash(ivec2(g.x+(int(floor(n+.5))&63)*641,g.y))*uDrip.w)*uDrip.z; if(a<0.||a>T) return; float t0 = max(a-uLook.y*.5,0.), t1 = min(a+uLook.y*.5,T);
