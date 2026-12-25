@@ -52,7 +52,7 @@ defProp('picture', (b, p) => {
 defProp('note', (b, p) => {
   const h = num(p, 's', 0.42), w = h / 1.3, k = num(p, 'k', 0); b.tess = 0.4; b.push(0, 0, 0, 0, 0, num(p, 'tilt', 0));
   if (k === 0) { const f = 0.018; b.mat(M.pPlastic, 0x25221e); for (const s of [-1, 1]) { b.box(s * (w / 2 + f / 2), 0, -0.009, f, h + 2 * f, 0.018, { b: 0.003, skip: 'Z' }); b.box(0, s * (h / 2 + f / 2), -0.009, w, f, 0.018, { b: 0.003, skip: 'Z' }); } poster(b, 'note' + num(p, 'i', 0), 0, 0, -0.005, w, h); }
-  else { poster(b, 'note' + num(p, 'i', 0), 0, 0, -0.003, w, h); b.mat(M.pPlastic, 0xd8cf9e); for (const s of [-1, 1]) b.push(s * (w / 2 - 0.01), h / 2 - 0.01, -0.004, 0, 0, s * 40).box(0, 0, 0, 0.06, 0.022, 0.001, { b: 0, skip: 'Z' }).pop(); } b.pop();
+  else { poster(b, 'note' + num(p, 'i', 0), 0, 0, -0.003, w, h); b.mat(M.pPlastic, 0xd8cf9e); for (const s of [-1, 1]) b.push(s * (w / 2 - 0.01), h / 2 - 0.01, -0.0072, 0, 0, s * 40).box(0, 0, 0, 0.06, 0.022, 0.0014, { b: 0, skip: 'Z' }).pop(); } b.pop(); // the tape well in front: ink is pulled forwards when it is drawn
 });
 defProp('paper', (b, p) => { const w = num(p, 'w', 0.4), h = num(p, 'h', 0.3); b.push(0, 0, 0, 0, 0, num(p, 'tilt', 0)); poster(b, String(p.i ?? 'kid0'), 0, 0, -0.0025, w, h); b.pop(); });
 defProp('floorpaint', (b, p) => { floorPoster(b, String(p.i ?? 'hop'), num(p, 'w', 1), num(p, 'l', 3)); });
