@@ -8,7 +8,7 @@
 import { IDENT, Iso, isoInv, isoMul, isoPX, isoPZ } from '../core/iso.ts';
 import { smooth, wrapPi } from '../core/math.ts';
 import type { RNG } from '../core/rng.ts';
-import type { GpuSheet, Level, Moves, Pose } from '../render/renderer.ts';
+import type { Body, GpuSheet, Level, Moves, Pose } from '../render/renderer.ts';
 import type { Deep } from '../world/deep.ts';
 import { CELL } from '../world/sheet.ts';
 import { Through, join, reaches } from '../world/through.ts';
@@ -38,10 +38,15 @@ export class Chain {
   private on(since: number): number { return strike(this.G.time - since); }
   get light(): number { return this.home === this.G.cur.id ? this.on(this.lit) : 1; }
 
+  /** the lamps here go out and come on again */
+  blink(): void { const G = this.G, o = G.cur.s!.deep!; this.lit = G.time; G.sensor.heard.push({ k: 'on', x: o.x, y: G.P.y + o.high - o.thick, z: o.z, v: 1 }); }
+
   /** how far the eye is from the floor of the last one down there, and from the ceiling of the last one up there */
   private far(way: 1 | -1, n = 99): number {
     let y = this.G.P.eye, D = this.G.cur.s!.deep!; for (const q of (way > 0 ? this.down : this.up).slice(0, n)) { y += (q.T.ty ?? 0) / 100; D = q.p.s!.deep!; } return way > 0 ? y : D.high - D.thick - y;
   }
+  /** how much of the light in there gets as far as this. 0: that is none of those that can be seen from here */
+  bright(p: Place): number { if (p === this.G.cur) return this.light; if (this.home !== this.G.cur.id) return 0; for (const way of [1, -1] as const) { const l = way > 0 ? this.down : this.up, i = l.findIndex((q) => q.p === p); if (i < 0) continue; const k = 1 - smooth(DIM, DARK, this.far(way, i + 1)); return k * k * this.on(l[i].lit); } return 0; }
   /** those that come round again first, if there are no others: what is furthest away on the other side */
   private round(way: 1 | -1): Place { const G = this.G, a = way > 0 ? this.up : this.down, b = way > 0 ? this.down : this.up, l = [...a.map((q) => q.p).reverse(), G.cur, ...b.map((q) => q.p)]; return l.find((p, i) => l.lastIndexOf(p) === i) ?? G.cur; }
   private put(way: 1 | -1, p: Place, seen: boolean): void {
@@ -65,8 +70,8 @@ export class Chain {
     const q = this.down[0]; for (const o of [...this.down, ...this.up]) if (o.p === a && a !== b) o.move = left; if (!q || q.p !== b) { this.home = -1; return; } this.down.shift(); this.up.unshift({ p: a, T: isoInv(T), lit: this.lit, move: a === b ? undefined : left }); this.lit = q.lit; this.home = b.id;
   }
 
-  /** every other storey that is in the picture, the nearest ones first. live: what is not in its place where they are */
-  levels(q: Pose, tan: number, aspect: number, live?: Moves): Level[] {
+  /** every other storey that is in the picture, the nearest ones first. live: what is not in its place where they are. folk: who is there, for an eye that is at p in there */
+  levels(q: Pose, tan: number, aspect: number, live?: Moves, folk?: (p: Place, eye: Pose) => Body[]): Level[] {
     const G = this.G, g = G.cur.g!, o = this.mouth(g), l: Level[] = []; this.ends = undefined; if (this.home !== G.cur.id || !o) return l; const D = G.cur.s!.deep!, by = reaches(o, D, q, tan, aspect), shut: Moves = new Map();
     for (const way of [1, -1] as const) {
       const e = way > 0 ? 0 : 1; let T = IDENT, from = 0, last: [Moves | undefined, Mouth, Deep] | null = null; for (const [i, s] of (way > 0 ? this.down : this.up).entries()) {
@@ -74,7 +79,8 @@ export class Chain {
         // it does not end there, then. And whatever shuts it off on this side is not there either
         if (last) { if (last[1].ends[e] >= 0) last[0]!.set(last[1].ends[e], null); } else if (o.ends[e] >= 0) shut.set(o.ends[e], null);
         const move: Moves = new Map(s.p === G.cur ? live : s.move); if (m.ends[1 - e] >= 0) move.set(m.ends[1 - e], null); last = [move, m, E]; from += E.high;
-        l.push({ g: s.p.g!, lamp: G.lampsOf(s.p), gain, pose: { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll }, free: isoMul(G.cur.free, isoInv(T)), vis: i < 2 ? m.wide : m.near, move, cut: way > 0 ? [0, -1, 0, E.high] : [0, 1, 0, E.thick] });
+        const pose: Pose = { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll };
+        l.push({ g: s.p.g!, lamp: G.lampsOf(s.p), gain, pose, folk: folk?.(s.p, pose), free: isoMul(G.cur.free, isoInv(T)), vis: i < 2 ? m.wide : m.near, move, cut: way > 0 ? [0, -1, 0, E.high] : [0, 1, 0, E.thick] });
       }
     }
     if (shut.size) this.ends = shut; return l;
