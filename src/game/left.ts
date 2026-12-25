@@ -40,7 +40,7 @@ const HIGH = 0.95, KEEP = 0.8, FIRST = 2 * Math.sqrt((2 * HIGH) / G9), BALL = FI
 export class Left {
   /** for how many seconds they have seen each of these; row: how many of them one after the other; all: how many chairs at once */
   met = { chair: 0, door: 0, disc: 0, ball: 0, swing: 0, row: 0, all: 0, sat: 0 };
-  heard: Heard[] = []; dial = 0.5; on: Going[] = []; /** when it may happen again */ due = 0;
+  heard: Heard[] = []; dial = 0.5; on: Going[] = []; /** where that is */ private of: GpuSheet | null = null; /** when it may happen again */ due = 0;
   /** how often it has happened */ n = 0; /** until when all the chairs are turning wherever one looks */ all = 0;
   private r: RNG; private V = new VisibleSet(); private lists = new WeakMap<GpuSheet, Thing[]>(); private scan = 0; private look = 0; private first = true; /** how many more there may be this time, how many there have been, and until when */ private more = 0; private row = 0; private until = 0; private steps: { l: Way; at: number; next: number } | null = null; /** a door that has just shut */ private shut: { x: number; y: number; z: number; t: number } | null = null; /** since when a chair that they have been looking at has not moved any more, and for how long they have been standing still */ private rested = -99; private calm = 0;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
@@ -85,10 +85,11 @@ export class Left {
     if (o.k === 'disc') { const R = DISC[(p.p.k as number) ?? 0], a = STEEP * Math.pow(clamp(t / e.T, 0, 1), 0.6); return { pin: [x, y, z], axis: [Math.cos(e.turn), 0, Math.sin(e.turn)], hop: [0, R * Math.sin(a), 0], a: [a] }; }
     const r = (p.p.r as number) ?? 0.12, l = 0.045 * t * t; return { pin: [x, y + r, z], axis: [-e.way[1], 0, e.way[0]], hop: [e.way[0] * l, bounce(t)[0], e.way[1] * l], a: [l / r] };
   }
-  moves(g: GpuSheet): Moves | undefined { if (this.G.cur.g !== g || !this.on.length) return undefined; const m: Moves = new Map(); for (const e of this.on) if (!e.o.leaf) m.set(e.o.i, this.pose(e)); return m; }
+  /** only where it is: through the eye in a door they look into another place, and there the same number is something else */
+  moves(g: GpuSheet): Moves | undefined { if (this.of !== g || this.G.cur.g !== g || !this.on.length) return undefined; const m: Moves = new Map(); for (const e of this.on) if (!e.o.leaf) m.set(e.o.i, this.pose(e)); return m; }
 
   private go(o: Thing): Going {
-    const r = this.r, k = (o.p.p.k as number) ?? 0, T = o.k === 'chair' ? r.range(3.4, 5.4) : o.k === 'door' ? r.range(1.9, 2.6) : o.k === 'disc' ? LIE[k] : o.k === 'swing' ? 1 : BALL, e: Going = { o, left: T, T, wait: true, age: 0, seen: 0, dir: r.chance(0.5) ? 1 : -1, turn: r.range(0, 6), beat: 0, way: [0, 0] };
+    this.of = this.G.cur.g; const r = this.r, k = (o.p.p.k as number) ?? 0, T = o.k === 'chair' ? r.range(3.4, 5.4) : o.k === 'door' ? r.range(1.9, 2.6) : o.k === 'disc' ? LIE[k] : o.k === 'swing' ? 1 : BALL, e: Going = { o, left: T, T, wait: true, age: 0, seen: 0, dir: r.chance(0.5) ? 1 : -1, turn: r.range(0, 6), beat: 0, way: [0, 0] };
     if (o.k === 'ball') for (let i = 0; i < 8; i++) { const a = r.range(0, 6.28), w: [number, number] = [Math.cos(a), Math.sin(a)]; if ([0.3, 0.6, 0.95].every((d) => free(this.G.cur, o.p.x + w[0] * d, o.p.z + w[1] * d))) { e.way = w; break; } }
     if (o.leaf) this.G.swing.let(o.leaf); return e;
   }
