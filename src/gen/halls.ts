@@ -616,7 +616,7 @@ export function items(h: Hall, q: RNG, U = 0, V = 0): Item[] {
       if (few(cars)) at(hood ? 'shroud' : 'car', 7, 9.4, 0, hood ? { c: 0xa9aba6 } : { on: 0, n: 4, c: paint }, { r: 1.7, ru: 0.7, solid: true, off: true });
       if (what && !few(0.05)) at(what, 3, 15.6, what === 'swings' ? 0 : 0, what === 'washing' ? { k: few(0.2) ? 1 : 0 } : {}, { r: 0.9, ru: 1.4, solid: true, off: true });
       if (!few(0.05)) for (const b of [14.25, 16.75]) at('boards', 8.5, b, 90, { l: 3 }, { r: 1.2, ru: 0.05, solid: true, off: true });
-      if (!s) for (const a of [1.5, 4.5, 7.5]) if (!few(0.05)) at('boards', a, 18, 0, { l: 3.6 }, { r: 0.05, ru: 1.45, solid: true, off: true });
+      if (!s) for (const a of [1.5, 4.5, 7.5]) if (!few(0.05) && !(a === 4.5 && mod(U, 4) === (h.seed & 3))) at('boards', a, 18, 0, { l: 3.6 }, { r: 0.05, ru: 1.45, solid: true, off: true }); // one garden in four has no fence at the back: there would be no way over to the next street
     }
   }
   return o;

@@ -41,5 +41,6 @@ for (let i = 0; i < 70 && Date.now() - t0 < 38000; i++) {
   const spec: SheetSpec = { seed: r.int(1e9), biome: AREA < 0 ? r.int(BIOMES.length) : AREA, exits: 3, weird: r.range(0.3, 1), entry: entryFrom(parent, h), kin }; if (i % 3 === 0) { const o = r.pick(IDS); spec.attractor = { id: o, rev: 0 }; spec.twins = 3; spec.biome = ATTRACTORS[o].biome; } if (i % 9 === 8 || i % 9 === 4) { if (i % 9 === 8) spec.loop = true; else spec.field = true; delete spec.kin; delete spec.attractor; }
   const s = make(spec, `sheet ${i} ${spec.attractor?.id ?? (spec.loop ? 'loop' : spec.field ? 'field' : '-')} biome ${spec.biome} seed ${spec.seed} weird ${spec.weird}`); if (!spec.loop) parent = s;
 }
+if (!part && (AREA < 0 || AREA === 10 || AREA === 11)) for (const [biome, seed] of [[10, 32], [10, 42], [11, 16]]) make({ seed, biome, exits: 3, weird: 0.5, field: true }, `endless street ${biome}:${seed}`); // these had a fence behind the gardens without a single gap in it
 console.log(`${n} sheets, ${bad.length} bad, least walkable ${(worst * 100).toFixed(0)}%, ${((100 * tot.lost) / tot.area).toFixed(2)}% of the floor cut off, ${peeks} rooms to look into only, retries ${retry}: ${JSON.stringify(why)}`); for (const b of bad.slice(0, 14)) console.log('  ' + b);
 console.log(bad.length ? 'FAIL' : 'walk: ok');
