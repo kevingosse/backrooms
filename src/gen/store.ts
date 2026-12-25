@@ -10,9 +10,11 @@ import { BIOMES, METRO, POOLS, STORAGE, STUDIO, WEATHER } from './biomes.ts';
 import type { Gen, Room } from './gen.ts';
 
 /** room: what has been made for it, or the hall it stands in. at: the cells in front of its door, d: where it is from there. k: what is in it. box: which cells it has, if it is one of those in a hall, which have no ceiling */
-export interface Unit { room: number; at: number[]; d: number; k: string; box?: [number, number, number, number] }
+export interface Unit { room: number; at: number[]; d: number; k: string; box?: [number, number, number, number]; /** in a room that has been put away: next to the door it was put in through, the cell where it had one of its own */ back?: number }
+/** can a room of this area be put away? */
+export const fits = (biome: number): boolean => !NOT.has(biome);
 /** One building, one colour */
-export const PAINT = [0xd8601c, 0xe2b31a, 0x1d4c9c, 0x2a7a40, 0xb0231d], paint = (seed: number): number => PAINT[hashInts(seed, 4141) % PAINT.length];
+export const PAINT = [0xd8601c, 0xe2b31a, 0x2860b0, 0x2a7a40, 0xb0231d], paint = (seed: number): number => PAINT[hashInts(seed, 4141) % PAINT.length];
 /** how wide its door is (cells), how much space it needs along the wall and away from it, and how often there is one */
 interface Need { n: 1 | 2; w: [number, number]; h: [number, number]; k: number }
 export const KEPT: Record<string, Need> = {
@@ -36,7 +38,8 @@ export function units(g: Gen, first: boolean, kept?: number[], today?: [number, 
   };
   const build = (q: { at: number[]; cells: [number, number][] }, d: number, k: string, biome: number, p: Partial<Room>): Room => {
     const C = g.rooms[s.room[q.at[0]] - 1], U = g.room(k === 'room' ? 'room' : 'unit', biome, { floor: C.floor, ...p }); if (k !== 'room') U.light = { px: 9, pz: 9, ox: 0, oz: 0, type: 'none', rot: 0, int: 0, col: 1 }; U.style = 'open'; U.sealed = true; for (const [x, z] of q.cells) g.open(U, x, z);
-    for (const c of q.at) { setEdge(s, g.X(c), g.Z(c), d, q.at.length > 1 ? E_WIDE : E_DOOR); g.flat.add(c); g.flat.add(c + o[d]); } g.join(C.id, U.id); g.units.push({ room: U.id, at: q.at, d, k }); return U;
+    for (const c of q.at) { setEdge(s, g.X(c), g.Z(c), d, q.at.length > 1 ? E_WIDE : E_DOOR); g.flat.add(c); g.flat.add(c + o[d]); } g.join(C.id, U.id); g.units.push({ room: U.id, at: q.at, d, k });
+    if (k === 'room') { const l = q.cells.map(([x, z]) => g.c(x, z)).filter((c) => s.room[c - o[d]] !== U.id && !q.at.includes(c - o[d])); if (l.length) { const away = (c: number): number => Math.min(...q.at.map((a) => Math.abs(g.X(c - o[d]) - g.X(a)) + Math.abs(g.Z(c - o[d]) - g.Z(a)))); l.sort((a, b) => away(b) - away(a)); g.units[g.units.length - 1].back = l[0]; } } return U;
   };
   const put = (k: string, n: number, w: number, h: number, biome = STORAGE, p: Partial<Room> = {}): Room | null => { for (const [c, d] of sides) { const q = space(c, d, n, w, h, r.int(w - n + 1)); if (!q || (k === 'pool' && s.floorH[c])) continue; return build(q, d, k, biome, p); } return null; };
   const scene = (): void => {

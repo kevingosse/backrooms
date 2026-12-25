@@ -1,6 +1,6 @@
 /** What there is where things are kept that are not needed at the moment: doors that roll up, what is written on them, and what goes from one to the next. */
 import type { MB } from '../build/mb.ts';
-import { M, X_SHADE } from '../world/mats.ts';
+import { M, X_EMIT, X_SHADE } from '../world/mats.ts';
 import { spread, strokes } from '../world/words.ts';
 import { PROPS, defProp, num } from './registry.ts';
 
@@ -35,6 +35,8 @@ export function stencil(b: MB, t: string, x: number, y: number, z: number, h: nu
 /** a shadow along an edge, darkest at the first two corners */
 const edge = (b: MB, a: [number, number, number], c: [number, number, number], d: [number, number, number], e: [number, number, number], k: number): void => { b.emit(X_SHADE, 0x000000, k).quad(a, c, d, e, [0.5, 0.5, 0.5, 1], 9); };
 
+/** how far below the floor there is light that nobody needs yet (m), see game/kept.ts */
+export const SINK = 0.04;
 /** how thick the posts between two doors are, as far as they belong to one of them, and how far they stand out from the wall */
 export const POST = 0.08, OUT = 0.07;
 /**
@@ -69,11 +71,23 @@ defProp('rolldrum', (b, p) => {
   b.mat(M.ribWall, c).surf(28, n * 3, (u, v) => [(v - 0.5) * (W - 0.1), y - Math.cos(u * T) * R, z - Math.sin(u * T) * R], { uv: (u, v) => [u * T * R, v * W] }); b.mat(M.pMetal, 0x8b9193); for (const s of [-1, 1]) b.box(s * (W / 2 - 0.03), y, z + 0.02, 0.006, 0.4, 0.38, { b: 0.0015 }).cyl([s * (W / 2 - 0.05), y, z], [s * (W / 2 - 0.02), y, z], 0.03, 0.03, 10);
   const x = W / 2 - 0.09, k: [number, number, number][] = [[x, y - 0.14, z - 0.05], [x, 1.02, -0.05], [x, 0.98, -0.065], [x, 1.02, -0.08], [x, y - 0.14, z + 0.03]]; b.mat(M.pMetal, 0xa9aeb0).tube(k, 0.0042, 5); b.occBox(0, y, z, W, 0.36, 0.36, { solid: false });
 });
+/** The same door from inside, once it has been pulled down, with what it was rolled up on above it. Origin as for 'rolldrum'. There is light under it as long as somebody is out there: until it is needed it lies below the floor, see game/kept.ts */
+defProp('rollback', (b, p, r) => {
+  const n = num(p, 'n', 2), h = num(p, 'h', 2.25), c = num(p, 'c', 0xd8601c), W = n * 1.2 - 0.2, z = -0.016; PROPS.rolldrum(b, p, r); b.tess = 0.5; const box = (x: number, y: number, q: number, sx: number, sy: number, sz: number, skip = 'Z'): unknown => b.box(x, y, q, sx, sy, sz, { b: 0.002, skip });
+  b.mat(M.ribWall, c).surf(n * 4, 5, (u, v) => [(0.5 - u) * W, 0.055 + v * (h - 0.02), z], { uv: (u, v) => [0.055 + v * (h - 0.02) + 0.037, u * W] });
+  b.mat(M.pPaint, 0x9fa5a6); for (const s of [-1, 1]) { box(s * (W / 2 + 0.022), (h + 0.06) / 2, -0.024, 0.056, h + 0.06, 0.046, 'yZ'); box(s * (W / 2 - 0.006), (h + 0.06) / 2, -0.041, 0.03, h + 0.06, 0.012, 'yZ'); for (const y of [0.25, 1.1, 1.95]) b.mat(M.pMetal, 0x8b9193).cyl([s * (W / 2 + 0.032), y, -0.047], [s * (W / 2 + 0.032), y, -0.053], 0.009, 0.008, 8).mat(M.pPaint, 0x9fa5a6); }
+  box(0, 0.045, z - 0.012, W - 0.03, 0.056, 0.036, 'xXZ'); b.mat(M.pPlastic, 0x060606).quad([W / 2, 0, z], [-W / 2, 0, z], [-W / 2, 0.02, z], [W / 2, 0.02, z], undefined, 9); // a gap. The floor out there is not quite level either
+  b.mat(M.pPlastic, 0x26292a).box(0, 0.16, z - 0.018, 0.16, 0.024, 0.03, { b: 0.004, skip: 'Z' }); { const x = W / 2 - 0.19, y = 0.975; b.mat(M.pMetal, 0xb9bdbc); box(x, y, z - 0.012, 0.2, 0.05, 0.008); box(x + 0.05, y, z - 0.02, 0.02, 0.07, 0.014); } // on this side there is nothing to open it with
+  edge(b, [W / 2, h, z - 0.004], [-W / 2, h, z - 0.004], [-W / 2, h - 0.22, z - 0.004], [W / 2, h - 0.22, z - 0.004], 9);
+  const from = b.verts, e = W / 2 - 0.02; b.emit(X_EMIT, 0xe6efff, 7).quad([e, 0.003 - SINK, z - 0.0305], [-e, 0.003 - SINK, z - 0.0305], [-e, 0.0165 - SINK, z - 0.0305], [e, 0.0165 - SINK, z - 0.0305], undefined, 9);
+  b.loose(from);
+  b.occBox(0, h / 2, -0.03, W + 0.1, h, 0.05, { light: false });
+});
 /** what everything is moved on. k: 0 nothing, 1 boxes, 2 a door, 3 a plant that comes along */
 defProp('trolley', (b, p, r) => {
   const L = 1.16, W = 0.62, k = num(p, 'k', 0); b.tess = 0.3; b.mat(M.pPaint, 0x2f3b45).box(0, 0.2, 0, W, 0.035, L, { b: 0.008 }); b.mat(M.pPlastic, 0x1c1d1f).box(0, 0.2205, 0, W - 0.05, 0.007, L - 0.05, { b: 0.002, skip: 'y' });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = sx * (W / 2 - 0.09), z = sz * (L / 2 - 0.13), a = r.range(-1, 1), wx = Math.cos(a) * 0.017, wz = Math.sin(a) * 0.017; b.mat(M.pMetal, 0x9ea3a5).box(x, 0.167, z, 0.07, 0.03, 0.07, { b: 0.003 }); b.mat(M.pPlastic, 0x26282a).cyl([x - wx, 0.075, z - wz], [x + wx, 0.075, z + wz], 0.075, 0.075, 18); }
-  b.mat(M.pMetal, 0xb4b9bb).tube([[-W / 2 + 0.05, 0.21, L / 2 - 0.04], [-W / 2 + 0.05, 0.88, L / 2 + 0.03], [-W / 2 + 0.1, 0.96, L / 2 + 0.045], [W / 2 - 0.1, 0.96, L / 2 + 0.045], [W / 2 - 0.05, 0.88, L / 2 + 0.03], [W / 2 - 0.05, 0.21, L / 2 - 0.04]], 0.0145, 10); b.emit(X_SHADE, 0x000000, 8).quad([-W * 0.72, 0.004, L * 0.64], [W * 0.72, 0.004, L * 0.64], [W * 0.72, 0.004, -L * 0.64], [-W * 0.72, 0.004, -L * 0.64], [0, 0, 1, 1]);
+  b.mat(M.pMetal, 0xb4b9bb).tube([[-W / 2 + 0.05, 0.21, L / 2 - 0.04], [-W / 2 + 0.05, 0.88, L / 2 + 0.03], [-W / 2 + 0.1, 0.96, L / 2 + 0.045], [W / 2 - 0.1, 0.96, L / 2 + 0.045], [W / 2 - 0.05, 0.88, L / 2 + 0.03], [W / 2 - 0.05, 0.21, L / 2 - 0.04]], 0.0145, 10); b.emit(X_SHADE, 0x000000, 8).quad([-W * 0.64, 0.004, L * 0.6], [W * 0.64, 0.004, L * 0.6], [W * 0.64, 0.004, -L * 0.6], [-W * 0.64, 0.004, -L * 0.6], [0, 0, 1, 1]);
   b.occBox(0, 0.2, 0, W, 0.05, L, { light: false }); const y = 0.224;
   if (k === 1) { b.push(0.06, y, -0.24, 4); PROPS.carton(b, { t: 'KITCHEN', w: 0.5, h: 0.36, l: 0.46 }, r); b.pop(); b.push(-0.04, y, 0.26, -7); PROPS.carton(b, { w: 0.52, h: 0.32, l: 0.42 }, r); b.pop(); b.push(0, y + 0.362, -0.2, 12); PROPS.carton(b, { t: 'KITCHEN|(OTHER)', w: 0.44, h: 0.3, l: 0.36 }, r); b.pop(); }
   if (k === 2) { b.push(0.1, y + 0.02, -0.12, 90, 0, 0, 0.98); PROPS.door(b, { k: 1, c: 0x9a8468 }, r); b.pop(); }

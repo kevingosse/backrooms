@@ -40,6 +40,10 @@ export function facade(D: Deco): void {
     const u = g.units.find((q) => q.room === N.id); if (!u && N.biome === STORAGE && !r.chance(N.kind === 'hinge' ? 0.4 : 0.3)) continue; const h = e === E_WIDE ? 2.25 : 2.1;
     for (let i = 0; i < l.length; ) { const n = e === E_WIDE && i + 1 < l.length ? 2 : 1; door(l[i], d, n, { h, up: Math.round(h * 100) - 7, t: u?.k === 'today' ? DAYS[g.week!.now] : number() }); i += n; }
   }
+  for (const u of g.units) if (u.k === 'room') { // what it is rolled up on, and room for the door it will have again
+    const m = u.at.length, x = u.at.reduce((a, c) => a + g.X(c) + 0.5, 0) / m, z = u.at.reduce((a, c) => a + g.Z(c) + 0.5, 0) / m, e = CELL / 2 + HALF; addProp(s, 'rolldrum', x * CELL + DX[u.d] * e, g.rooms[u.room - 1].floor / 100, z * CELL + DZ[u.d] * e, (u.d * 90) % 360, { n: m, h: m > 1 ? 2.25 : 2.1, c: c0 });
+    for (const c of [...u.at.map((a) => a + o[u.d]), ...(u.back === undefined ? [] : [u.back])]) { D.taken[c] = Math.max(D.taken[c], 1); D.wall[c * 4 + ((u.d + 2) & 3)] = 1; }
+  }
   if (g.week) g.week.at.forEach((c, i) => { if (i !== g.week!.now) { done[c * 4 + g.week!.d] = 1; door(c, g.week!.d, 1, { t: DAYS[i], lock: 1 }); } });
   // and those that stand in a hall
   for (const u of g.units) if (u.box) { for (const c of u.at) done[c * 4 + u.d] = 1; door(u.at[0], u.d, 2, { h: 2.25, up: 218, t: number() }, 0); }
@@ -60,13 +64,13 @@ export function facade(D: Deco): void {
 
 /** what there is in the corridors, and in the few rooms that people work in */
 export function storage(D: Deco, R: Room, pass: boolean): void {
-  const r = D.r, s = D.g.s, W = (type: string, n: number, p: PropParams = {}, y = 0, deep = true): boolean => { const q = D.run(R, n, deep); if (!q) return false; D.on(q, type, p, y); D.use(q, deep); return true; };
-  const cart = (): void => { const c = D.spot(R, 0, (q) => !D.doorway(q)); if (c < 0) return; const long = [0, 1].map((e) => { let n = 0; for (const d of [e, e + 2]) for (let q = c; between(D.g, q, d) === E_OPEN && s.room[beside(D.g, q, d)] === R.id && s.floorH[beside(D.g, q, d)] === s.floorH[c] && n < 20; q = beside(D.g, q, d)) n++; return n; }), d = long[0] > long[1] ? 0 : 1; D.stand(c, 'trolley', d * 90 + r.pick([0, 180]) + r.irange(-9, 9), { k: r.weighted([[0, 3], [1, 4], [2, 1.4], [3, 1.4]] as const) }, { dx: d ? 0 : r.sign() * 0.18, dz: d ? r.sign() * 0.18 : 0 }); D.hold(c, 0); };
+  const r = D.r, s = D.g.s, W = (type: string, n: number, p: PropParams = {}, y = 0, deep = true, out?: number): boolean => { const q = D.run(R, n, deep); if (!q) return false; D.on(q, type, p, y, 0, { out }); D.use(q, deep); return true; };
+  const cart = (): void => { const c = D.spot(R, 0, (q) => !D.doorway(q)); if (c < 0) return; const long = [0, 1].map((e) => { let n = 0; for (const d of [e, e + 2]) for (let q = c; between(D.g, q, d) === E_OPEN && s.room[beside(D.g, q, d)] === R.id && s.floorH[beside(D.g, q, d)] === s.floorH[c] && n < 20; q = beside(D.g, q, d)) n++; return n; }), d = long[0] > long[1] ? 0 : 1; D.stand(c, 'trolley', d * 90 + r.pick([0, 180]) + r.irange(-6, 6), { k: r.weighted([[0, 3], [1, 4], [2, 1.4], [3, 1.4]] as const) }, { dx: d ? 0 : r.sign() * 0.12, dz: d ? r.sign() * 0.12 : 0 }); D.hold(c, 0); };
   if (R.hall) { for (let i = r.irange(1, 3); i > 0; i--) cart(); aloft(D, R); return; } if (pass) { if (r.chance(0.5)) cart(); if (r.chance(0.3)) { const c = D.spot(R, 0); if (c >= 0) { D.stand(c, 'carton', r.irange(-20, 20), { t: r.pick(BOXED) }, { dx: r.range(-0.3, 0.3), dz: r.range(-0.3, 0.3) }); D.hold(c, 0); } } return; }
   const k = r.weighted([['office', 2.4], ['packing', 2.4], ['waiting', 1]] as const);
   if (k === 'office') { W('desk', 2, { w: 1.6 }); W('filecab', 1, { n: r.irange(3, 4), open: r.chance(0.3) ? 1 : 0 }); W('hooks', 1, {}, 1.5, false); W('corkboard', 1, {}, 1.45, false); const c = D.spot(R, 1); if (c >= 0) { D.stand(c, 'swivel', r.irange(0, 359), { c: 0x2c2f33 }); D.hold(c, 0); } }
-  else if (k === 'packing') { W('foldtable', 2, {}); W('shelf', 1, { fill: 1 }); for (let i = r.irange(2, 4); i > 0; i--) { const c = D.spot(R, 0); if (c < 0) break; D.stand(c, 'carton', r.int(4) * 90 + r.irange(-12, 12), { t: r.pick(BOXED) }); D.hold(c, 0); } cart(); }
-  else { W('vending', 1, {}); for (let i = 0; i < 3; i++) W('chair', 1, { c: 0x2f3338 }, 0, false); }
+  else if (k === 'packing') { W('foldtable', 2, {}, 0, true, 0.42); W('shelf', 1, { fill: 1 }); for (let i = r.irange(2, 4); i > 0; i--) { const c = D.spot(R, 0); if (c < 0) break; D.stand(c, 'carton', r.int(4) * 90 + r.irange(-12, 12), { t: r.pick(BOXED) }); D.hold(c, 0); } cart(); }
+  else { W('vending', 1, {}); for (let i = 0; i < 3; i++) W('chair', 1, { c: 0x2f3338 }, 0, true, 0.27); }
   if (r.chance(0.6)) W('extinguisher', 1, {}, 0.9, false);
 }
 

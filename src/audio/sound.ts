@@ -197,7 +197,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -281,6 +281,19 @@ export class Sound {
       for (const [k, g] of [[0.004, 0.6], [0.15, 0.5], [0.33, 1]]) { const f = S.r.range(2700, 4100); S.tone(o, q + k, { f, g: 0.026 * g, a: 0.001, d: 0.07 }); S.tone(o, q + k, { f: f * 1.51, g: 0.012 * g, a: 0.001, d: 0.045 }); S.noise(o, q + k, { f: 5200, q: 1.6, g: 0.03 * g, a: 0.001, d: 0.008 }); }
       S.tone(o, q + 0.33, { type: 'sawtooth', f: 100, g: 0.016, a: 0.02, d: 0.5 });
     });
+  }
+  /** A door that somebody has pulled down behind them, and what can be heard through it. Never as loud as it would be */
+  private locked(t: number): void {
+    const G = this.G, S = this.S, r = S.r; for (const e of G.kept.heard.splice(0)) {
+      const sp = this.spot(e.x, e.z, e.y), d = Math.hypot(e.x - G.P.x, e.z - G.P.z), o = sp.in, q = t + 0.015; sp.until = G.time + 3; o.gain.value = clamp(1.5 / (1 + d * 0.22), 0.12, 1) * (e.k === 'down' ? 0.6 : 1) /* it is meant to be noticed, not to frighten anybody */; sp.lp.frequency.value = e.k === 'down' ? 6500 : e.k === 'step' ? clamp(900 - e.off * 60, 380, 900) : e.k === 'switch' ? 900 : 2600; sp.send.gain.value = e.k === 'down' ? 0.45 : 0.3;
+      if (e.k === 'down') { // one slat after the other, faster and faster, and then the floor
+        for (let i = 0, k = 0; i < 13; i++, k += 0.046 - i * 0.0019) { const g = 0.45 + i * 0.045; S.noise(o, q + k, { f: r.range(1500, 2600), q: 1.3, g: 0.12 * g, a: 0.001, d: 0.016 }); S.tone(o, q + k, { f: r.range(300, 420), f2: r.range(210, 260), g: 0.05 * g, a: 0.001, d: 0.03 }); } const z = q + 0.42;
+        S.noise(o, q, { f: 700, f2: 1500, q: 0.6, g: 0.07, a: 0.12, d: 0.34 }); S.thud(o, z, 0.42); S.noise(o, z, { type: 'lowpass', f: 900, g: 0.26, a: 0.001, d: 0.07 }); for (const [f, g, k] of [[118, 0.13, 0.32], [241, 0.08, 0.26], [413, 0.045, 0.2], [677, 0.022, 0.15]]) S.tone(o, z, { f: f * r.range(0.97, 1.03), g, a: 0.001, d: k });
+        for (let i = 0, k = 0.03; i < 6; i++, k += r.range(0.024, 0.05)) S.noise(o, z + k, { f: r.range(1300, 2500), q: 1.6, g: 0.075 * (1 - i / 7), a: 0.001, d: 0.02 });
+      } else if (e.k === 'bolt') { S.noise(o, q, { f: 1700, f2: 2700, q: 1.6, g: 0.1, a: 0.03, d: 0.13 }); S.noise(o, q + 0.02, { f: 780, f2: 960, q: 3, g: 0.07, a: 0.03, d: 0.12 }); for (const [k, g] of [[0.15, 1], [0.185, 0.5]]) { S.noise(o, q + k, { f: 1900, q: 1.1, g: 0.17 * g, a: 0.001, d: 0.018 }); S.tone(o, q + k, { f: 330, f2: 205, g: 0.12 * g, a: 0.001, d: 0.045 }); } }
+      else if (e.k === 'lock') { for (const [k, f, g] of [[0, 2500, 0.05], [0.13, 2050, 0.07], [0.38, 2900, 0.15], [0.402, 2300, 0.1]]) { S.noise(o, q + k, { f, q: 2, g, a: 0.0008, d: 0.013 }); S.tone(o, q + k, { f: f * 0.62, g: g * 0.35, a: 0.001, d: 0.04 }); } S.noise(o, q + 0.52, { f: 1500, q: 1.2, g: 0.05, a: 0.001, d: 0.03 }); }
+      else if (e.k === 'step') S.step(o, q, 'grit', 0.55); else { S.noise(o, q, { f: 1100, q: 1, g: 0.2, a: 0.001, d: 0.016 }); S.tone(o, q, { f: 150, f2: 90, g: 0.16, a: 0.001, d: 0.045 }); }
+    }
   }
   private muffled(t: number): void {
     const G = this.G, S = this.S; for (const e of G.snow.heard.splice(0)) {

@@ -4,7 +4,7 @@ import { wrapPi } from '../core/math.ts';
 import { buildMesh } from '../build/mesher.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import {
-  Anchor, CELL, CLOSE, EYE, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, HALF, HingeInfo, KinLink, addProp, applyStamp, LightPattern, PropInst, Sheet, Stamp, about, deeper, extractStamp, getEdge, floorAt, isOpen, ledge, onFoot, postAt, rimOf, setEdge, slope, slopeDir, slopeRise, slopeTurn, spokes, stampFits, propHash,
+  Anchor, CELL, CLOSE, EYE, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, HALF, HingeInfo, KinLink, addProp, applyStamp, LightPattern, PropInst, Sheet, Stamp, about, deeper, extractStamp, getEdge, floorAt, isOpen, ledge, onFoot, postAt, rimOf, setEdge, slope, slopeDir, slopeRise, slopeTurn, spokes, stampFits, propHash, StampCell,
 } from '../world/sheet.ts';
 import { ATTRACTORS } from './attractors.ts';
 import { computeAnchors, wallAnchors } from './anchors.ts';
@@ -157,6 +157,12 @@ export function cutDoor(s: Sheet, id: number, x: number, z: number, yaw: number)
   for (const back of [-0.06, 0, 0.08]) for (const side of [-0.1, 0, 0.1]) { const X = x - fx * back - fz * side, Z = z - fz * back + fx * side, c = at(X, Z); if (c < 0 || s.room[c] !== room) continue; for (const q of [-0.12, 0, 0.12]) { V.compute(s, X, Z, floorAt(s, c, X, Z) / 100 + EYE, yaw + q, -0.15, Math.tan((61 / 2) * (Math.PI / 180)), 1.85, 60, 0.05); for (let i = 0; i < V.n; i++) set.add(V.list[i]); } }
   const dark = asleep(s), still = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim || p.type === 'crt' || p.type === 'mirror').flatMap((p) => p.cells)); for (const c of set) if (s.ident[c] || s.tilt[c] || s.cMat[c] === M.foilCeil || still.has(c) || s.room[c] === dark || (s.cabin && (s.cabin.room === s.room[c] || c === inFront(s, s.cabin))) || s.rotor?.room === s.room[c]) return [];
   return set.size > 70 ? [] : [{ stamp: extractStamp(s, [...set], room), target: id, anchor: 0, x, z, yaw, lead: true, eye: true }];
+}
+/** A room that has been put away (store.ts), as it is where it belongs: what it was put away through is shut, and next to that is a door that goes on to the rest of it. Everything else is the same */
+export function cutKept(s: Sheet, id: number, room: number): KinSpec[] {
+  const K = s.rooms.find((q) => q.id === room)?.kept, [cut] = K?.back === undefined ? [] : cutRoom({ s, id, room, whole: true, n: 1 }); if (!K || !cut || cut.anchor >= 0) return []; const side = (K.d + 2) & 3, step = DX[K.d] + DZ[K.d] * s.w, shut = new Set(K.at.map((c) => c + step)), st = cut.stamp;
+  if (!st.props.some((p) => p.type === 'rolldrum')) return []; const turn = (c: StampCell, k: number): StampCell => ({ ...c, e: c.e.map((v, d) => (d === side ? k : v)) });
+  return [{ ...cut, stamp: { ...st, rim: [] /* there are walls all round now */, cells: st.cells.filter((c) => !c.o /* what reaches in through the wall still does */).map((c) => { const i = c.z * s.w + c.x; return shut.has(i) ? turn(c, E_WALL) : i === K.back ? turn(c, E_DOOR) : c; }), props: st.props.filter((p) => !(p.type === 'rolldoor')).map((p) => (p.type === 'rolldrum' ? { ...p, type: 'rollback', id: propHash('rollback', p.seed, p.p) } : p)) } }];
 }
 /** parts of an ordinary room, to be built somewhere else: whoever sees nothing but them might as well be there */
 function cutRoom(l: Lift): KinSpec[] {
