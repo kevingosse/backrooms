@@ -8,7 +8,7 @@ import { V3 } from '../core/math.ts';
 import { MB } from '../build/mb.ts';
 import { M, X_EMIT, X_FRAME, X_STEP } from '../world/mats.ts';
 import { ABOVE, ALONG, ARC, COS, LEVEL, LONG, MIDST, PITCH, RISE, SIN, SLOPE, STEPS, UP, straightFor, upTo, way } from '../world/ride.ts';
-import { PropParams, defProp, num } from './registry.ts';
+import { PROPS, PropParams, defProp, num } from './registry.ts';
 
 /** beyond the bends the steps go on for so long before they disappear under the plate. How long that one is, and how far the sides go on */
 export const COMB = 0.52, PLATE = 1.0, NEWEL = 0.66;
@@ -101,12 +101,12 @@ defProp('stairway', (b, p) => {
 
 /** a lamp that stands on the side of such stairs: a foot of brass, and a ball of milky glass */
 function globe(b: MB, x: number, y: number, z: number): void {
-  b.push(x, y - 0.05, z); b.mat(M.pPaint, 0x8a6a34).lathe(0, 0, [[0.085, 0], [0.085, 0.07], [0.05, 0.1], [0.024, 0.14], [0.02, 0.62], [0.034, 0.65], [0.06, 0.68], [0.06, 0.7]], 12); b.emit(X_EMIT, 0xffe2b4, 7).sphere(0, 0.84, 0, 0.15, 0.15, 0.15, 16); b.lightSphere([0, 0.84, 0], 0.15, [27, 22, 14.5], 0, 10).up(); b.occCyl(0, 0, 0, 0.98, 0.09, { light: false }); b.pop();
+  b.push(x, y - 0.05, z); b.mat(M.pPaint, 0x8a6a34).lathe(0, 0, [[0.085, 0], [0.085, 0.07], [0.05, 0.1], [0.024, 0.14], [0.02, 0.62], [0.034, 0.65], [0.06, 0.68], [0.06, 0.7]], 14); b.emit(X_EMIT, 0xffe2b4, 7).sphere(0, 0.84, 0, 0.15, 0.15, 0.15, 24); b.lightSphere([0, 0.84, 0], 0.15, [27, 22, 14.5], 0, 10).up(); b.occCyl(0, 0, 0, 0.98, 0.09, { light: false }); b.pop();
 }
 
 /** the vault over a very long one: l metres of it along z, w wide, beginning y above the floor and h high from there. There is a ring every 2.4 m, and both ends are in the middle between two of them */
 defProp('vaulting', (b, p) => {
-  const w = num(p, 'w', 5.84) / 2, l = num(p, 'l', 12), y0 = num(p, 'y', 2.05), h = num(p, 'h', 1.8), N = 18, m = Math.max(1, Math.round(l / 0.6)), at = (u: number, k = 0): [number, number] => { const a = (1 - u) * Math.PI; return [(w - k) * Math.cos(a), y0 + (h - k) * Math.sin(a)]; };
+  const w = num(p, 'w', 5.84) / 2, l = num(p, 'l', 12), y0 = num(p, 'y', 2.05), h = num(p, 'h', 1.8), N = 28, m = Math.max(1, Math.round(l / 0.6)), at = (u: number, k = 0): [number, number] => { const a = (1 - u) * Math.PI; return [(w - k) * Math.cos(a), y0 + (h - k) * Math.sin(a)]; };
   b.mat(M.ceilPlaster, 0xe9e0c8).surf(N, m, (u, v) => { const q = at(u); return [q[0], q[1], v * l]; }, { uv: (u, v) => [u * (w + h) * 1.55, v * l] });
   for (let z = 1.2; z < l; z += 2.4) { b.mat(M.pPaint, 0xd3c8ac); const e = 0.09, k = 0.055; b.surf(N, 1, (u, v) => { const q = at(u, k); return [q[0], q[1], z - e + v * 2 * e]; }, { uv: [8, 0.18] }); for (const s of [-1, 1]) b.surf(N, 1, (u, v) => { const q = at(u, s < 0 ? v * k : (1 - v) * k); return [q[0], q[1], z + s * e]; }, { uv: [8, 0.06] }); }
   for (const s of [-1, 1]) b.mat(M.pWood, 0x5a3a24).box(s * (w - 0.03), y0 - 0.045, l / 2, 0.06, 0.09, l, { b: 0, skip: s < 0 ? 'xzZ' : 'XzZ', tess: 1.2 });
@@ -114,7 +114,7 @@ defProp('vaulting', (b, p) => {
 
 /** a picture with a lamp behind it. What is on it is one of ten, and they are the same all the way along: game/ride.ts */
 defProp('filmframe', (b, p) => {
-  const w = num(p, 'w', 0.96), h = num(p, 'h', 0.64), e = 0.035, d = 0.05, i = num(p, 'i', 0); b.mat(M.pPaint, 0x77797a);
+  const w = num(p, 'w', 0.84), h = num(p, 'h', 0.56), e = 0.035, d = 0.05, i = num(p, 'i', 0); b.mat(M.pPaint, 0x77797a);
   for (const s of [-1, 1]) { b.box((s * (w + e)) / 2, 0, -d / 2, e, h + 2 * e, d, { b: 0, skip: 'Z', tess: 0.9 }); b.box(0, (s * (h + e)) / 2, -d / 2, w, e, d, { b: 0, skip: 'xXZ', tess: 0.9 }); }
   const z = -0.034, u = (i % 5) / 5, v = i < 5 ? 0.5 : 0; b.mat(X_FRAME, 0xffffff).quad([w / 2, -h / 2, z], [-w / 2, -h / 2, z], [-w / 2, h / 2, z], [w / 2, h / 2, z], [u, v, u + 0.2, v + 0.5], 9);
 });
@@ -129,4 +129,13 @@ defProp('lookout', (b) => {
   b.box(0, sill / 2, (d - e) / 2, w - 2 * e, sill, 0.03, { b: 0 }); for (const x of [-1, 1]) b.box((x * (w - e)) / 2, sill / 2, 0, 0.03, sill, d - 2 * e, { b: 0 }); b.box(0, sill + 0.012, 0.02, w + 0.03, 0.024, d + 0.02, { b: 0.004, skip: '' }); b.box(0, h + 0.03, 0, w + 0.06, 0.06, d + 0.06, { b: 0.008 });
   for (const x of [-1, 1]) b.box((x * (w - e)) / 2, 1.52, 0.02, 0.022, h - sill, 0.022, { b: 0 }); b.box(0, 0.42, -0.16, 0.36, 0.045, 0.34, { b: 0.01 }); b.box(0, 0.21, -0.16, 0.05, 0.42, 0.05, { b: 0 });
   b.occBox(0, h / 2, 0, w, h, d, { light: false }); b.occBox(0, sill / 2, 0, w - 0.06, sill, d - 0.06, { solid: false }); b.occBox(0, h + 0.03, 0, w, 0.05, d, { solid: false });
+});
+
+/** how many different things there are that take the stairs by themselves */
+export const CARGO = 6;
+/** What stands on one of the steps, all alone. Nobody ever sees it where it has been built, there it only waits (game/ride.ts). Nothing of it is in anybody's way */
+defProp('cargo', (b, p, r) => {
+  const n = [b.occ.length, b.col.length, b.lights.length], put = (type: string, q: PropParams, k = 1, z = 0): void => { b.push(0, 0, z, 0, 0, 0, k); PROPS[type](b, q, r); b.pop(); };
+  switch (num(p, 'k', 0)) { case 0: put('suitcase', {}); break; case 1: put('chair', { wood: 1 }, 0.86); break; case 2: put('plant', { h: 1.1 }); break; case 3: put('floorlamp', { h: 1.55, on: 1, i: 8 }); break; case 4: put('door', { w: 0.8, n: 0 }, 0.98, 0.03); break; default: put('mannequin', { v: 0 }); }
+  b.occ.length = n[0]; b.col.length = n[1]; b.lights.length = n[2];
 });

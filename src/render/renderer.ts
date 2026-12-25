@@ -439,8 +439,8 @@ export class Renderer {
   }
   private state3d(): void { const gl = this.gl; gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW); gl.disable(gl.BLEND); }
 
-  private makeRefl(rw: number, rh: number): RT {
-    const gl = this.gl, lv = 6, tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, lv, gl.RGBA16F, rw, rh);
+  private makeRefl(rw: number, rh: number, lv = 6): RT {
+    const gl = this.gl, tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, lv, gl.RGBA16F, rw, rh);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const fb = gl.createFramebuffer()!, dp = makeTex(gl, rw, rh, gl.DEPTH_COMPONENT24, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dp, 0);
@@ -508,7 +508,7 @@ export class Renderer {
 
   /** ten pictures in a row of somebody who walks through here, see game/ride.ts. And how far the lamps behind them are on */ private reel: RT | null = null; private still: RT | null = null; backlit = 0;
   private shoot(e: NonNullable<FrameOpts['reel']>, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[] }): void {
-    const gl = this.gl, W = 384, H = 256; if (!this.reel) { this.reel = this.makeRefl(W * 5, H * 2); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } const t = (this.still ??= makeRT(gl, W * 2, H * 2, gl.RGBA16F, gl.LINEAR, true)), q = e.pose, m = m4mul(m4(), m4persp(m4(), e.tan, W / H, 0.05, 90), m4view(m4(), q.x, q.y, q.z, q.yaw, q.pitch, 0));
+    const gl = this.gl, W = 480, H = 320; if (!this.reel) { this.reel = this.makeRefl(W * 5, H * 2, 12); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } const t = (this.still ??= makeRT(gl, W * 2, H * 2, gl.RGBA16F, gl.LINEAR, true)), q = e.pose, m = m4mul(m4(), m4persp(m4(), e.tan, W / H, 0.05, 90), m4view(m4(), q.x, q.y, q.z, q.yaw, q.pitch, 0));
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, W * 2, H * 2); this.clear(e.fog); this.scene(e.g, m, q, e.free, e.vis, { ...com, lamp: e.lamp, fog: e.fog, soak: e.soak, gain: e.gain, oldMix: 0, w: W * 2, h: H * 2, folk: e.folk });
     const x = (e.i % 5) * W, y = e.i < 5 ? H : 0; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.reel.fb); gl.blitFramebuffer(0, 0, W * 2, H * 2, x, y, x + W, y + H, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(gl.TEXTURE_2D, this.reel.tex); gl.generateMipmap(gl.TEXTURE_2D);
   }

@@ -510,7 +510,7 @@ function loopSheet(spec: SheetSpec, seed: number, tryNo: number): Sheet {
   const low = run ? 270 : R.ceil, gate = deep ? [mid - 1, mid, mid + 1] : run ? [mid, mid + 1] : [cx, cx + 1], A = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: low }); for (const x of gate) { g.open(A, x, HEAD - 1); setEdge(s, x, HEAD, 0, E_WIDE); } g.join(A.id, R.id);
   const outside = (p: Port) => g.c(p.x + DX[p.d], p.z + DZ[p.d]), group = (f: (p: Port) => boolean) => { const m = new Map<number, number[]>(); for (const p of g.ports) if (f(p)) { const k = p.room * 8 + p.d, l = m.get(k); if (l) l.push(outside(p)); else m.set(k, [outside(p)]); } return [...m.values()]; };
   for (const t of group((p) => p.z < HEAD)) route(g, A, t, 2); must.push(A.id, R.id);
-  if (far) { const Z = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: low, floor: high(N) }); const e = HEAD + N; for (const x of gate) { g.open(Z, x, e); setEdge(s, x, HEAD + N - 1, 2, run ? E_WIDE : E_DOOR); } g.join(Z.id, R.id); for (const t of group((p) => p.z > HEAD + N)) route(g, Z, t, 2); must.push(Z.id); g.lights(Z); }
+  if (far) { const Z = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: low, floor: high(N) }); const e = HEAD + N; for (const x of gate) { g.open(Z, x, e); setEdge(s, x, HEAD + N - 1, 2, run ? E_WIDE : E_DOOR); } g.join(Z.id, R.id); for (const t of group((p) => p.z > HEAD + N)) route(g, Z, t, 2); must.push(Z.id); g.lights(Z); g.more(Z); }
   // furnish one stretch, repeat it
   const lamp = r.weighted(B.light.type), I = r.range(B.light.int[0], B.light.int[1]), num = 7, dc = r.pick([0xc9a67c, 0xb7a88c, 0xa98a62]), hotel = spec.biome === 3; R.light = { px: PERIOD / 2, pz: PERIOD / 2, ox: cx, oz: HEAD + 1, type: day ? 'skyglow' : open ? DIM.type : lamp, rot: 90, int: day ? SKY : open ? DIM.int : I, col: day ? 8 : open ? DIM.col : B.light.col };
   const hang = (z: number): void => { if (open && !day) g.fixture(R, DIM.type, cx + 1, z, 90, DIM.int, 1, { c: DIM.col }); else if (open) g.fixture(R, 'skyglow', cx + 1, z, 90, SKY, 1, { w: (PERIOD / 2) * CELL, l: 2 * CELL, c: 8 }); else g.fixture(R, lamp === 'slot' ? 'square' : lamp, cx + 1, z, 90, I); };
@@ -541,7 +541,7 @@ function loopSheet(spec: SheetSpec, seed: number, tryNo: number): Sheet {
   if (up?.steps) g.rails(R, R.cells, 2);
   for (const p of s.props) p.fixed = true;
   if ((globalThis as unknown as { DBG?: (g: Gen) => void }).DBG) (globalThis as unknown as { DBG: (g: Gen) => void }).DBG(g);
-  prune(g, must); g.lights(A); if (train) s.tags.train = 1; if (run) { s.tags.run = deep ? 2 : 1; s.tags.gate = HEAD; } Object.assign(s.tags, { loop: PERIOD, loopUp: storey, loopZ0: HEAD + LAND, loopZ1: HEAD + N, loopX: run ? mid : cx, loopRoom: R.id, fog: run ? 0.019 : day ? 0.018 : air ? 0.014 : train ? 0.012 : 0.036 });
+  prune(g, must); g.lights(A); g.more(A); if (train) s.tags.train = 1; if (run) { s.tags.run = deep ? 2 : 1; s.tags.gate = HEAD; } if (deep) Object.assign(s.tags, { haze0: 0.27, haze1: 0.235, haze2: 0.17 }); /* what the lamps make of the air */ Object.assign(s.tags, { loop: PERIOD, loopUp: storey, loopZ0: HEAD + LAND, loopZ1: HEAD + N, loopX: run ? mid : cx, loopRoom: R.id, fog: run ? 0.019 : day ? 0.018 : air ? 0.014 : train ? 0.012 : 0.036 });
   for (const Q of g.rooms) if (Q.cells.length) s.rooms.push(info(g, Q));
   s.spawn = { x: run ? (mid + 0.5) * CELL : (cx + 1) * CELL, z: (HEAD + 1.5) * CELL, yaw: Math.PI }; return s;
 }

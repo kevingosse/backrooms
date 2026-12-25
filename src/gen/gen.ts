@@ -333,6 +333,18 @@ export class Gen {
     if (!placed && area < 40) { const c = R.cells.filter((q) => !s.frozen[q]); if (c.length) { const q = c[(c.length / 2) | 0]; this.fixture(R, L.type === 'slot' ? 'square' : L.type, this.X(q) + 0.5, this.Z(q) + 0.5, 0, L.int); } }
   }
 
+  /** In a corridor with bends the pattern hardly ever finds room for a lamp. One more wherever it is too far to the next one */
+  more(R: Room, far = 4): void {
+    const s = this.s, own = new Set(R.cells), L = R.light, d = new Map<number, number>(); if (!L || L.type === 'none' || L.type === 'skyglow' || isSky(R.cm)) return;
+    const from = (l: number[]): void => { for (const c of l) d.set(c, 0); for (let i = 0; i < l.length; i++) for (const n of [l[i] - 1, l[i] + 1, l[i] - this.W, l[i] + this.W]) if (own.has(n) && (d.get(n) ?? 1e9) > d.get(l[i])! + 1) { d.set(n, d.get(l[i])! + 1); l.push(n); } };
+    from(s.props.filter((p) => p.type === L.type && p.p.on === 1).map((p) => this.c(Math.floor(p.x / CELL), Math.floor(p.z / CELL))).filter((c) => own.has(c)));
+    for (let k = 0; k < 24; k++) {
+      let b = -1, bd = far; for (const c of R.cells) { const e = d.get(c) ?? 99; if (e > bd && !s.frozen[c]) { bd = e; b = c; } } if (b < 0) return; if (bd === 99) for (const c of R.cells) if ((d.get(c) ?? 99) === 99 && !s.frozen[c]) { b = c; break; }
+      const run = (e: number): [number, number] => { let u = 0, v = 0; while (u < 5 && own.has(b - e * (u + 1))) u++; while (v < 5 && own.has(b + e * (v + 1))) v++; return [u, v]; }, h = run(1), v = run(this.W), wide = (q: [number, number]): number => (q[0] + q[1] < 3 ? (q[1] - q[0]) / 2 : 0), x = this.X(b) + 0.5 + wide(h), z = this.Z(b) + 0.5 + wide(v), along = h[0] + h[1] >= v[0] + v[1], q = along ? h : v; // in the middle of it, and along it
+      this.fixture(R, L.type === 'slot' && Math.min(q[0], q[1]) < 1 ? 'square' : L.type, x, z, along ? 0 : 90, L.int, 1, { c: L.col }); from([b]);
+    }
+  }
+
   // ------------------------------------------------------------------ interiors
 
   private roomConnected(R: Room): boolean {

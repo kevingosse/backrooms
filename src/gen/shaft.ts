@@ -4,6 +4,8 @@
  */
 import { addProp, CELL, HALF, PropInst } from '../world/sheet.ts';
 import { RISE, SLOPE } from '../world/ride.ts';
+import { hashInts } from '../core/rng.ts';
+import { CARGO } from './props_ride.ts';
 import type { Gen, Room } from './gen.ts';
 
 export interface Shaft {
@@ -13,7 +15,7 @@ export interface Shaft {
   lamp: string; I: number; on: (x: number, z: number, d: number, type: string, p: Record<string, number | string>, y: number) => PropInst; /** how high it is after so many cells (cm) */ high: (o: number) => number;
 }
 /** how high up the pictures hang, where the vault begins, and how high it goes from there (m) */
-export const FRAMES = 10, HUNG = 1.62, SPRING = 2.06, CROWN = 1.8;
+export const FRAMES = 10, HUNG = 1.77, SPRING = 2.5, CROWN = 1.68;
 
 export function shaft(g: Gen, R: Room, o: Shaft): void {
   const s = g.s, mx = (o.x + o.wide / 2) * CELL, B = Math.round((o.wide * CELL - 2 * HALF) * 100) / 100, z0 = o.z + o.land, z1 = z0 + o.rep * o.period + 1, end = z1 + o.land, ten = (RISE * o.period) / 100, up = o.sign > 0, total = o.high(1e6) / 100;
@@ -22,7 +24,8 @@ export function shaft(g: Gen, R: Room, o: Shaft): void {
   if (o.deep) {
     const v = (z: number, n: number, y: number, gz: number): void => { add('vaulting', z, y, 0, { w: B, l: Math.round(n * CELL * 100) / 100, y: SPRING, h: CROWN, ...(gz ? { gz: Math.round(gz * 1e4) / 1e4 } : {}) }); }; v(o.z, o.land, 0, 0); for (let q = 0; q < o.rep; q++) v(z0 + q * o.period, o.period, (o.sign * q * RISE * o.period) / 100, o.sign * SLOPE); v(z1 - 1, 1, (o.sign * o.rep * RISE * o.period) / 100, o.sign * SLOPE); v(z1, o.land, total, 0);
     for (const [z, y] of [[o.z + 0.42, 0], [end - 0.42, total]]) for (const k of [-1, 1]) add('globelamp', z, y, 0, {}, k * (B / 2 - 0.34));
+    add('cargo', o.z + 0.75, 0, 0, { k: hashInts(s.tags.seed as number, 1901) % CARGO }, B / 2 - 0.62);
     add('lookout', up ? z0 - 2.62 : z1 + 2.62, y0, yaw, {}, up ? 0.855 : -0.855);
   } else { for (const [z, y] of [[o.z + 2, 0], [end - 2, total]]) { void y; g.fixture(R, 'square', o.x + o.wide / 2, z, 90, o.I); } for (let q = 0; q < o.rep; q++) for (const k of [2.5, 7.5]) g.fixture(R, o.lamp === 'slot' ? 'square' : o.lamp, o.x + o.wide / 2, z0 + q * o.period + k, 90, o.I); }
-  for (let z = z0; z < z0 + o.rep * o.period; z++) for (const e of [3, 1]) o.on(e === 3 ? o.x : o.x + o.wide - 1, z, e, 'filmframe', { i: (z - z0) % FRAMES }, HUNG);
+  for (let z = z0; z < z0 + o.rep * o.period; z++) for (const e of [3, 1]) { const x = e === 3 ? o.x : o.x + o.wide - 1; addProp(s, 'filmframe', (e === 3 ? x : x + 1) * CELL + (e === 3 ? HALF : -HALF), Math.round(o.high(z - o.z + 0.5)) / 100 + (o.deep ? HUNG : 1.72), (z + 0.5) * CELL, (e * 90 + 180) % 360, { i: (z - z0) % FRAMES }, { seed: 7 }); } // upright: whoever walks in them walks on a level floor
 }
