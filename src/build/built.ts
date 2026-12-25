@@ -22,6 +22,8 @@ export interface Built {
   way: Uint8Array;
   /** what falls from the ceiling, and on what */
   rain?: Rain;
+  /** snow with nothing under it: which of the things it is, where, and how far it would have to fall (m), four numbers each. See gen/drape.ts */
+  falls?: Float32Array;
   /** what the cloud looks like, if there is one: see world/cloud.ts */
   cloud?: Uint8Array;
   ms: { gen: number; mesh: number; bake: number };

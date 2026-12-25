@@ -7,9 +7,9 @@ export const L = {
   veneer: 8, hotelcarpet: 9, damask: 10, vct: 11, fabric: 12, metal: 13, turf: 14, brick: 15, siding: 16,
   stucco: 17, kids: 18, terrazzo: 19, fur: 20, stripes: 21, bigtile: 22, foliage: 23,
   mosaic: 24, glaze: 25, cloud: 26, plank: 27, shingle: 28, paving: 29, tarmac: 30, net: 31, aircarpet: 32, slat: 33,
-  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40, panel: 41, shower: 42,
+  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40, panel: 41, shower: 42, snow: 43,
 } as const;
-export const LAYERS = 43;
+export const LAYERS = 44;
 
 export interface Mat {
   name: string; layer: number;
@@ -221,6 +221,7 @@ export const M = {
   // a ceiling that shows the floor
   foilCeil: def('foilCeil', L.paint, 0x7d8082, { rough: 0.04, nrm: 0, stain: 0 }), sunWall: def('sunWall', L.concrete, 0x77787a, { free: 1, rough: 0.9, nrm: 0.9, stain: 0.9 }), sunFloor: def('sunFloor', L.concrete, 0x6d6e70, { free: 1, rough: 0.86, nrm: 0.6, stain: 0.8 }),
   pWool: def('pWool', L.stucco, 0xf1f1ee, { rough: 0.98, nrm: 0.35, stain: 0.04, sheen: 0.7, scale: 3 }),
+  snow: def('snow', L.snow, 0xf3f6fb, { free: 1, rough: 0.95, nrm: 0.8, stain: 0, sheen: 0.12 }), snowWall: def('snowWall', L.panel, 0x4a5a63, { rough: 0.5, nrm: 0.8, stain: 0.7 }),
 } as const;
 
 export type MatName = keyof typeof M;

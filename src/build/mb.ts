@@ -14,7 +14,7 @@ export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;
 export const F_ART = 8; // a picture may be painted over it, see props_art.ts
 /** the part of something that goes round. Below that they are parts of a body */
-export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24;
+export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25;
 
 export interface Occ { /** box, cylinder, ellipsoid, box with a round hole through it along its z */ t: 0 | 1 | 2 | 3; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** the hole: its middle, seen from the middle of the box, and its radius */ ox?: number; oy?: number; r?: number }
 export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number }
@@ -66,6 +66,7 @@ export class MB {
   /** which part of a body this is, for those that move. 0 for everything else */
   part = 0;
   /** what goes round and round: which vertices, and where the upright line is that they go round. See turning() */ spins: { from: number; to: number; x: number; z: number }[] = [];
+  /** where there is snow with nothing under it, seen from above, and how far it would have to fall (m). See gen/drape.ts */ falls: [number, number, number][] = [];
   /** light in the air: where there is any, seen from above. A cell it goes through looks different from one that is dark. See haze() */ airs: [number, number][] = [];
   /** only what one bumps into is wanted */ dry = false; /** everything from here on can be painted over */ fresco = false;
   tess = 0.22;
@@ -398,12 +399,16 @@ export class MB {
   }
 
   /** everything that has been built since `from` goes round the upright line through x, z, w radians per second. No further out than 58 cm, or it gets into the next cell */
+  /** where nothing has been able to lie down on it, because somebody was there (gen/drape.ts): x, z, how far around */ bare: [number, number, number][] = [];
+  kept(x: number, z: number, r: number): this { const p = this.lp(x, 0, z); this.bare.push([p[0], p[2], r]); return this; }
   haze(x: number, z: number): this { const p = this.lp(x, 0, z); this.airs.push([p[0], p[2]]); return this; }
   /** everything built since `from` is a part that can move by itself: a seat, a leaf of a door. It stands still until somebody sets it moving, see Turn in render/renderer.ts. i: which one of them it is, if there are several */
   loose(from: number, i = 0): this { for (let k = from; k < this.verts; k++) { this.m[k * 4 + 1] = i; this.m[k * 4 + 3] = LOOSE; } return this; }
   /** and this stays below it, on the floor: its shadow */
   lies(from: number): this { for (let k = from; k < this.verts; k++) { this.m[k * 4 + 1] = 15; this.m[k * 4 + 3] = LIES; } return this; }
   /** the same for what lies on the water: it bobs and swings about that line, a little. n: which one of 32, so that they do not all do the same; big: 0 paper, 1 something with a bit of weight, 2 as large as furniture */
+  /** everything since `from` stays up h metres above the floor until somebody touches it: one piece, with its middle at x, z */
+  falling(from: number, x: number, z: number, h: number): this { const p = this.lp(x, 0, z), k = Math.max(0, Math.min(255, Math.round(h * 100))); this.spins.push({ from, to: this.verts, x: p[0], z: p[2] }); for (let i = from; i < this.verts; i++) { this.m[i * 4 + 1] = k; this.m[i * 4 + 3] = DROPS; } return this; }
   afloat(from: number, x: number, z: number, n: number, big = 1): this { const p = this.lp(x, 0, z); this.spins.push({ from, to: this.verts, x: p[0], z: p[2] }); for (let i = from; i < this.verts; i++) { this.m[i * 4 + 1] = (n & 31) + big * 32; this.m[i * 4 + 3] = AFLOAT; } return this; }
   turning(from: number, x: number, z: number, w: number): this { const p = this.lp(x, 0, z), k = Math.max(1, Math.min(255, Math.round(128 + w * 20))); this.spins.push({ from, to: this.verts, x: p[0], z: p[2] }); for (let i = from; i < this.verts; i++) { this.m[i * 4 + 1] = k; this.m[i * 4 + 3] = SPIN; } return this; }
   private lp(x: number, y: number, z: number): V3 { return xf(this.M, x, y, z); }

@@ -29,7 +29,7 @@ const LOOSE = new Set(['chair', 'swivel', 'plant', 'bin', 'boxes', 'barrel', 'co
 const FLAT = new Set(['picture', 'note', 'clock', 'paper', 'sign']);
 /** what has a front, and stands on its own */
 const LOOKS = new Set(['filmcamera', 'filmlamp', 'dirchair', 'chair', 'swivel', 'wheelchair', 'guardchair', 'schooldesk', 'crt', 'monitor', 'mannequin', 'gnome', 'standee', 'coatstand']);
-const LAMPS = new Set(['troffer', 'batten', 'downlight', 'spotlight', 'dome', 'slot', 'square', 'halo']);
+const LAMPS = new Set(['troffer', 'batten', 'downlight', 'spotlight', 'dome', 'slot', 'square', 'halo', 'yardlamp']);
 /** there is no room for anything else up there */
 const HANGS = new Set([...LAMPS, 'fan', 'bladefan', 'umbrella', 'pendant']);
 const touch = (p: PropInst) => { p.id = propHash(p.type, p.seed, p.p); };

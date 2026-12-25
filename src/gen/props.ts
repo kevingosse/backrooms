@@ -34,4 +34,5 @@ import './props_rotor.ts';
 import './props_left.ts';
 import './props_weather.ts';
 import './props_sun.ts';
+import './props_snow.ts';
 export { PROPS, buildProp } from './registry.ts';

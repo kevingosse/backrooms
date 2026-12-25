@@ -239,6 +239,9 @@ const LAYER_SRC: string[] = [
     float lime = exp(-max(d-17.,0.)/(9.+16.*k))*(.6+.9*s), ring = 1.-smoothstep(16.5,17.5,d), hole = 1.-smoothstep(4.5,5.5,d), w = (d-10.8)/6.4;
     c = vec3(.5)*(1.02+.05*n); c *= mix(vec3(1.),vec3(.78,.68,.52),clamp(lime*.8,0.,.8)); c = mix(c,vec3(.10,.105,.11),gap); c = mix(c,vec3(.33,.34,.35)*(1.+.4*sin(a*2.+k*6.)),ring); c = mix(c,vec3(.012),hole);
     h = (1.-gap)*1.4*smoothstep(2.,12.,e)+ring*4.*sqrt(max(0.,1.-w*w)); r = mix(mix(.55,.95,gap),.22,ring);`,
+  /* 43 */ `// snow that has been lying for a while: soft, a little sunken, and made of grains when one comes close
+    float a = fbm(uv,vec2(5.),3,3.), b = fbm(uv,vec2(21.),3,7.), d = fbm(uv,vec2(90.),2,11.), g = h1(floor(uv*1024.),3.), e = h1(floor(uv*512.),9.);
+    c = vec3(.5)*(1.+a*.030+b*.028+d*.03+(g-.5)*.05+(e-.5)*.05); c *= mix(vec3(1.),vec3(.965,.985,1.02),smoothstep(-.1,.5,-b)); h = a*3.4+b*1.5+d*.34+(e-.5)*.22; r = .95;`,
 ];
 /** colour and height, or roughness, of one material */
 export const layerSource = (i: number) => `precision highp float; precision highp int; in vec2 vUv; uniform float uWhich; out vec4 o0;

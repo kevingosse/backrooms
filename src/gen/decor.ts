@@ -99,7 +99,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (const R of g.rooms) {
     if (!R.cells.length || R.kind === 'attractor') continue; const B = BIOMES[R.biome], n = R.cells.length, area = n * 1.44, hinge = R.kind === 'hinge' || R.kind === 'stairs'; if (hinge) continue;
     if (g.stage && R.hall?.kind === 'stage') { vast(D, R, R.hall); backstage(D, R, g.stage); fittings(D, R); continue; } if (R.kind === 'set') { const q = g.stage?.sets.find((t) => t.room === R.id); if (q) dress(D, R, q); continue; }
-    if (pure(R.hall)) { vast(D, R, R.hall!); continue; }
+    if (pure(R.hall)) { vast(D, R, R.hall!); /* and nobody else puts anything there */ if (R.hall!.kind === 'snow') for (const c of R.cells) D.taken[c] = 2; continue; }
     fittings(D, R);
     if (R.style === 'cubicles') cubicles(D, R);
     const pass = R.kind === 'passage' || R.kind === 'corridor'; if (R.hall && R.hall.kind !== 'bath') { if (R.biome === AIRPORT && !g.torus && R.hall.kind !== 'runway') panes(D, R, r.chance(0.5) ? [0, 2] : [1, 3]); if (R.hall.kind === 'platform' || R.hall.kind === 'tunnel') mouths(D, R, R.hall); vast(D, R, R.hall); if (R.biome === MALL && !g.torus) shops(D, R, 0.9); if (R.biome === PARKING && !g.torus) pipes(D, R, 3); if (R.hall.kind === 'gym' && !g.torus) bars(D, R); continue; }
