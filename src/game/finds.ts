@@ -56,6 +56,7 @@ const HALLS: Record<number, [string, string][]> = {
   [STUDIO]: [['stage', 'it was built as far as you looked'], ['takes', 'the same room, until it is right'], ['stock', 'some more of everything'], ['soaked', 'somebody asked for water'], ['sense', 'lights out, please']],
   [MUSEUM]: [['gallery', 'pictures of where you have been'], ['collection', 'everything they know about us'], ['soaked', 'please do not touch. It is wet'], ['sense', 'please do not wake the collection']],
   [WEATHER]: [['rain', 'it has been raining for a while'], ['sun', 'half a sun is enough'], ['snow', 'only the snow has stayed']],
+  [STORAGE]: [['rows', 'row after row'], ['sense', 'they keep it dark in there']],
 };
 /** the largest rooms of all */
 const ENDLESS: Record<number, string> = { [LOBBY]: 'yellow, without an end', [OFFICE]: 'every desk there is', [POOLS]: 'water, without a shore', [HOTEL]: 'guests are still expected', [UTILITY]: 'what everything stands on', [CLINIC]: 'beds, as far as one can see', [HOME]: 'one home for all', [MALL]: 'all the shops there are', [PARKING]: 'all the spaces there are', [SCHOOL]: 'school does not end', [STREET]: 'the whole neighbourhood', [NIGHT]: 'nobody has found the edge of it', [AIRPORT]: 'gates A1 to A1', [METRO]: 'the next platform, and the next', [CINEMA]: 'every seat in the house', [STUDIO]: 'they have not got it right yet', [MUSEUM]: 'it is open all night', [WEATHER]: 'it is raining everywhere', [STORAGE]: 'nothing is ever thrown away' };

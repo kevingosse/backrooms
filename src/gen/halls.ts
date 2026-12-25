@@ -16,6 +16,7 @@ import { EARLIER, EXHIBITS, LATEST, VISITOR } from './museum.ts';
 import { GONE, PIECES, UNTITLED } from './decor_museum.ts';
 import { RAILS, SKY, lean, type Gen, type Room } from './gen.ts';
 import type { PropParams } from './registry.ts';
+import { rows } from './store.ts';
 
 export interface Hall {
   kind: string;
@@ -240,6 +241,10 @@ const PLANS: Partial<Record<number, readonly (readonly [Plan, number])[]>> = {
     w: [24, 36], h: [24, 36], lamp: { type: 'none', px: 12, pz: 12, int: [1, 1] },
     make(r) { return { ...DRY, kind: 'snow', ceil: r.pick([540, 600]), px: 12, pz: 12, wm: M.snowWall, fm: M.snow, cm: M.cineBlack }; },
   }, 2.5]],
+  [STORAGE]: [[{ // one row behind the other. The light comes in from above, for those that have been left open. See store.ts
+    w: [27, 36], h: [24, 36], lamp: { type: 'batten', px: 9, pz: 3, int: [26, 32] },
+    make(r) { return { ...DRY, kind: 'rows', ceil: r.pick([480, 480, 540]), px: 9, pz: 12 }; },
+  }, 1]],
 };
 /** what was not right about it. No two of them next to each other are wrong in the same way */
 const WRONG = ['two', 'up', 'big', 'small', 'back', 'in', 'door', 'pics', 'many', 'none', 'who', 'dog', 'lying', 'low', 'high', 'swap', 'dark', 'clay', 'paper', 'right'] as const;
@@ -302,7 +307,7 @@ function soak(R: Room, seed: number, want: string[] = []): void {
   if (h.kind === 'platform') Object.assign(h, { water: 'canal' }); else Object.assign(h, { water: 'wade', deep: r.pick([-15, -15, -30]), rim: 0, bed: R.fm, sunk: 0 });
 }
 /** How often there is nobody in a hall, and it has been told so: see doze.ts. In a hotel or a home the lamps are not of that kind */
-const DOZE: Record<number, Record<string, number>> = { [PARKING]: { bays: 0.24, deck: 0.34 }, [UTILITY]: { store: 0.34, bare: 0.4, cistern: 0.1 }, [OFFICE]: { cubicles: 0.24, desks: 0.22 }, [SCHOOL]: { lockers: 0.2, stacks: 0.2 }, [STUDIO]: { stock: 0.3 }, [MALL]: { aisles: 0.2 }, [MUSEUM]: { collection: 0.2 } };
+const DOZE: Record<number, Record<string, number>> = { [PARKING]: { bays: 0.24, deck: 0.34 }, [UTILITY]: { store: 0.34, bare: 0.4, cistern: 0.1 }, [OFFICE]: { cubicles: 0.24, desks: 0.22 }, [SCHOOL]: { lockers: 0.2, stacks: 0.2 }, [STUDIO]: { stock: 0.3 }, [MALL]: { aisles: 0.2 }, [MUSEUM]: { collection: 0.2 }, [STORAGE]: { rows: 0.5 } };
 function nod(R: Room, seed: number, want: string[] = []): void {
   const h = R.hall!, p = DOZE[R.biome]?.[h.kind] ?? 0, r = new RNG(hashInts(seed, 91)); if (!p || h.roof || h.water === 'sea' || !r.chance(want.includes('asleep') ? 1 : want.includes('sense') ? Math.max(p, 0.4) : p)) return; h.sense = true;
 }
@@ -726,7 +731,7 @@ export function layHall(g: Gen, R: Room): void {
   const h = R.hall!, s = g.s, inv = isoInv(h.L), own = new Set(R.cells), U = (c: number): number => isoCX(inv, g.X(c), g.Z(c)), V = (c: number): number => isoCZ(inv, g.X(c), g.Z(c));
   if (h.kind === 'beach') beach(g, R, h, V); else if (h.water && h.water !== 'canal') { basins(g, R, h, own, U, V); stairways(g, R, h, own); }
   if (h.kind === 'street') street(g, R, h, own, U, V); if (h.kind === 'runway') for (const c of R.cells) if (!s.frozen[c]) s.fMat[c] = mod(U(c), h.px) < 12 ? M.roadWet : M.lawn;
-  if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') { tracks(g, R, h, own, U, V); if (h.water) for (const c of R.cells) if (!s.frozen[c] && s.floorH[c] < R.floor) s.wet[c] = 255; } if (h.kind === 'screen') for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
+  if (h.kind === 'rows') rows(g, R, h.L, h.seed); if (h.kind === 'takes') takes(g, R, h, own, U, V); if (h.kind === 'platform') { tracks(g, R, h, own, U, V); if (h.water) for (const c of R.cells) if (!s.frozen[c] && s.floorH[c] < R.floor) s.wet[c] = 255; } if (h.kind === 'screen') for (const c of R.cells) if (!s.frozen[c] && !V(c)) s.wMat[c] = h.px > 16 ? M.cineRed : M.cineGold; // curtains. They have been opened
   const o = DX.map((x, d) => x + DZ[d] * g.W); let low = false;
   for (const c of R.cells) { if (s.frozen[c]) continue; for (const e of [0, 3]) { const k = edgeOf(h, U(c), V(c), e), d = (e + h.L.k) & 3, n = c + o[d]; if (k === E_OPEN || !own.has(n) || s.frozen[n] || getEdge(s, g.X(c), g.Z(c), d) !== E_OPEN || R.clear?.has(c) || R.clear?.has(n)) continue; setEdge(s, g.X(c), g.Z(c), d, k); if (k === E_HALF) low = true; } }
   if (low) for (let again = true; again; ) { // a cubicle whose way in has ended up against a wall

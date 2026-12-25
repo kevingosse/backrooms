@@ -45,7 +45,7 @@ defProp('batten', (b, p) => {
   if (on) b.emit(X_EMIT, col, 14, fl); else b.mat(M.pPlastic, 0xc9c9c0);
   b.cyl([-l / 2 + 0.03, y - 0.085, 0], [l / 2 - 0.03, y - 0.085, 0], 0.014, 0.014, 8);
   b.mat(M.pPlastic, 0xe8e8e0); for (const s of [-1, 1]) b.box(s * (l / 2 - 0.02), y - 0.075, 0, 0.03, 0.05, 0.034);
-  if (on) { const k = hex(col); b.lightRect([0, y - 0.09, 0], [l / 2, 0, 0], [0, 0, 0.04], [k[0] * I * 4, k[1] * I * 4, k[2] * I * 4], fl, num(p, 'r', 10)); }
+  if (on) { const k = hex(col); b.lightRect([0, y - 0.09, 0], [l / 2, 0, 0], [0, 0, 0.04], [k[0] * I * 4, k[1] * I * 4, k[2] * I * 4], fl, num(p, 'r', 10)); const u = I * num(p, 'up', 0); /* past its own back */ if (u) b.lightRect([0, y + 0.01, 0], [0, 0, 0.04], [l / 2, 0, 0], [k[0] * u, k[1] * u, k[2] * u], fl, num(p, 'r', 10)).up(); }
 });
 
 /** round recessed downlight */

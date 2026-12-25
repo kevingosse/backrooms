@@ -291,7 +291,7 @@ export class Gen {
   fixture(R: Room, type: string, cx: number, cz: number, rot: number, I: number, on = 1, extra: Record<string, number | string> = {}): PropInst {
     const x = Math.min(this.W - 1, Math.max(0, Math.floor(cx))), z = Math.min(this.H - 1, Math.max(0, Math.floor(cz)));
     const p: Record<string, number | string> = { i: Math.round(I * 10) / 10, c: BIOMES[R.biome].light.col, on, ...extra };
-    if (type === 'batten') p.drop = R.ceil > 285 ? Math.min(1.2, Math.round((R.ceil - 270) / 10) / 10 + 0.25) : 0;
+    if (type === 'batten') { p.drop = R.ceil > 285 ? Math.min(1.2, Math.round((R.ceil - 270) / 10) / 10 + 0.25) : 0; if (R.hall?.kind === 'rows') p.up = 0.9; }
     if (type === 'slot') p.l = 2.4; if (type === 'halo') p.drop = R.ceil > 300 ? 0.4 : 0.2;
     const s = this.s, c = this.c(x, z), t = s.tilt[c], tall = Math.max(R.ceil, t ? s.ceilH[c] - s.floorH[c] : 0); if (tall > 330) p.r = Math.round(10 + (tall - 330) / 60); // high rooms: it has to get down here
     if (t && !slopeUp(t) && tall > R.ceil) p.i = Math.round(+p.i * Math.pow(tall / R.ceil, 0.9) * 10) / 10;
