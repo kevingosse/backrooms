@@ -383,7 +383,7 @@ export class Director {
     }
     if (!o.p.g) return false; if (o.to === undefined) o.to = this.land(o.p); const to = o.to; if (!to) return false; const moves = G.P.speed > 0.35; let now = false;
     if (S.lost) now = S.black > 1.2; else if (moves) { now = this.night && S.black > 1 && this.nights++ > 0 && t > this.nextDark; this.night = false; } else if (S.black > 1) this.night = true;
-    if (!now) { if (moves && !S.lost && !S.busy && t > this.nextDark && S.stay > lerp(80, 28, c) && S.way > 25 && (c >= 0.8 || this.susp < lerp(1.1, 3.5, c)) && G.P.size === 1 && S.bare()) S.lose(4.5); return false; }
+    if (!now) { if (moves && !S.lost && !S.busy && t > this.nextDark && S.stay > lerp(45, 15, c) * (S.met.other > 3 ? 1 : 2) && S.way > 25 && (c >= 0.8 || this.susp < lerp(1.1, 3.5, c)) && G.P.size === 1 && S.bare()) S.lose(4.5); return false; }
     if (G.P.size !== 1) return false; const { l, p: b } = o; this.dim = null; if (!l) b.keep = false; this.nextDark = t + lerp(420, 150, c) * this.r.range(0.7, 1.4); this.nextPull = Math.max(this.nextPull, t + 25); this.nextLead = Math.max(this.nextLead, t + 25); this.nextDrift = Math.max(this.nextDrift, t + 20); G.appear(b, to, l ? l.id : BIOMES[b.spec.biome].name);
     if (l) { if (b === l.next) this.arrive(l); l.pulls++; l.visits++; l.seen = t; this.pulls++; this.owed = 0; this.armed = false; } else this.ledOn++; this.say(`the light was off for a moment: ${l ? l.id : BIOMES[b.spec.biome].name}`); return true;
   }

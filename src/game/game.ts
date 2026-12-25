@@ -153,8 +153,8 @@ export class Game {
   private lit = -9;
   /** It was black, and when the light goes on again they are somewhere else. This is the one move for which nothing has to look the same: there was nothing to be seen. to: where they stand then (m), and which way they look */
   appear(b: Place, to: { x: number; z: number; yaw: number }, note: string): void {
-    const P = this.P, s = b.s!, w = this.cur.s!.w, here = this.cell, c = Math.floor(to.z / CELL) * s.w + Math.floor(to.x / CELL); this.swap(b, { ...isoFromCells(Math.round(wrapPi(to.yaw - P.yaw) / (Math.PI / 2)) & 3, here % w, (here / w) | 0, c % s.w, (c / s.w) | 0), ty: Math.round(floorAt(s, c, to.x, to.z) - P.y * 100) }, 'dark', note);
-    const a = wrapPi(to.yaw - P.yaw), cs = Math.cos(a), sn = Math.sin(a), vx = P.vx; P.x = to.x; P.z = to.z; P.yaw = wrapPi(to.yaw); P.vx = vx * cs - P.vz * sn; P.vz = vx * sn + P.vz * cs; this.air(); this.R.firstExpo = true; this.lit = this.time; this.sensor.heard.push({ k: 'on', x: P.x, y: P.y + 2.5, z: P.z, v: 1.4 }); this.see();
+    const P = this.P, s = b.s!, w = this.cur.s!.w, here = this.cell, c = Math.floor(to.z / CELL) * s.w + Math.floor(to.x / CELL), k = Math.round(wrapPi(to.yaw - P.yaw) / (Math.PI / 2)) & 3, T: Iso = { ...isoFromCells(k, here % w, (here / w) | 0, c % s.w, (c / s.w) | 0), ty: Math.round(floorAt(s, c, to.x, to.z) - P.y * 100) }, I = isoInv(T);
+    const a = wrapPi(to.yaw - P.yaw - (k * Math.PI) / 2), cs = Math.cos(a), sn = Math.sin(a), vx = P.vx; P.x = isoPX(I, to.x / CELL, to.z / CELL) * CELL; P.z = isoPZ(I, to.x / CELL, to.z / CELL) * CELL; P.yaw = wrapPi(P.yaw + a); P.vx = vx * cs - P.vz * sn; P.vz = vx * sn + P.vz * cs; /* a step and a turn that nobody sees, and from there it is a move like any other */ this.swap(b, T, 'dark', note); this.air(); this.R.firstExpo = true; this.lit = this.time; this.sensor.heard.push({ k: 'on', x: P.x, y: P.y + 2.5, z: P.z, v: 1.4 }); this.see();
   }
 
   /** a place without an edge: whoever walks out of the block in the middle is put back into it, on the other side. That is not a trick to be noticed, it is how such a place is made */
