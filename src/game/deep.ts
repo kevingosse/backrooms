@@ -27,7 +27,7 @@ interface Shaft { /** the cells of the opening, its corners, and where it begins
 interface Loose { /** which of the meshes, and which of them is its shadow */ i: number; shade: number; p: PropInst; R: number }
 /** where it is, how fast it goes, which way round it is compared to how it has been built, and how it turns (rad/s). how: 0 it lies or stands there, 1 it is going over the edge, 2 it falls. deep: how many storeys it has fallen. lit: how much of the light it is in is that of where it is now */
 interface Thing { at: V3; v: V3; q: Quat; w: V3; how: 0 | 1 | 2; deep: number; lit: number; /** while it goes over: about which point of the edge, which way, how far already and how fast, and where it was */ tip?: { x: number; z: number; ux: number; uz: number; a: number; va: number; back: number; q: Quat } }
-interface State { place: number; ball: Thing | null; chair: Thing | null; /** whoever is down there. 0 does what they do, 1 looks at them, 2 is not there any more. For how long they have been looked at, and for how long they have not */ who: 0 | 1 | 2; gaze: number; off: number; t: number; as: Body | null; scrape: number }
+interface State { place: number; ball: Thing | null; chair: Thing | null; /** whoever is down there. 0 does what they do, 1 looks at them, 2 is not there any more. For how long they have been looked at, and for how long they have not */ who: 0 | 1 | 2; gaze: number; off: number; t: number; as: Body | null; /** on which storey they were themselves when that one stopped: there is nobody on that one */ from: number; scrape: number }
 export interface Heard { k: 'bounce' | 'edge' | 'scrape' | 'tips' | 'past'; x: number; y: number; z: number; v: number }
 
 export class Deep {
@@ -52,13 +52,13 @@ export class Deep {
   private here(): State | null { return this.at?.place === this.G.cur.id ? this.at : null; }
   private begin(o: Shaft): State {
     const lies = (l: Loose | null, falls = false): Thing | null => l && { at: [l.p.x, l.p.y, l.p.z], v: [0, falls ? -FASTEST : 0, 0], q: STILL, w: falls ? [this.r.range(0.7, 1.1), this.r.range(-0.6, 0.6), this.r.range(-0.8, 0.8)] : [0, 0, 0], how: falls ? 2 : 0, deep: 0, lit: falls ? 1 : 0 };
-    return { place: this.G.cur.id, ball: lies(o.ball), chair: lies(o.chair, !!o.chair && o.chair.shade < 0), who: 0, gaze: 0, off: 0, t: 0, as: null, scrape: 0 };
+    return { place: this.G.cur.id, ball: lies(o.ball), chair: lies(o.chair, !!o.chair && o.chair.shade < 0), who: 0, gaze: 0, off: 0, t: 0, as: null, from: 0, scrape: 0 };
   }
 
   /** whoever is there as well, n storeys further down */
   private folk(o: Shaft, n: number): Body[] {
     const q = this.here(); if (o.rev !== 2 || Math.abs(n) > PEOPLE || q?.who === 2) return []; const you = this.G.others.you(); if (!q || !q.as) return n ? [you] : [];
-    if (!n && !this.storey) return []; const T = storeys(this.G.cur.s!.deep!.T, n), P = this.G.P, x = isoPX(T, P.camX / CELL, P.camZ / CELL) * CELL, z = isoPZ(T, P.camX / CELL, P.camZ / CELL) * CELL, y = P.eye + (T.ty ?? 0) / 100, b = q.as, dx = x - b.x, dz = z - b.z, k = clamp(q.t / 1.6, 0, 1), e = k * k * (3 - 2 * k);
+    if (this.storey + n === q.from) return []; const T = storeys(this.G.cur.s!.deep!.T, n), P = this.G.P, x = isoPX(T, P.camX / CELL, P.camZ / CELL) * CELL, z = isoPZ(T, P.camX / CELL, P.camZ / CELL) * CELL, y = P.eye + (T.ty ?? 0) / 100, b = q.as, dx = x - b.x, dz = z - b.z, k = clamp(q.t / 1.6, 0, 1), e = k * k * (3 - 2 * k);
     return [{ ...b, nod: lerp(b.nod ?? 0, clamp(Math.atan2(y - b.y - 1.62, Math.hypot(dx, dz)), -1.2, 1.05), e), turn: clamp(wrapPi(Math.atan2(dx, -dz) - b.yaw), -1.15, 1.15) * e }];
   }
   /** and those on this very storey: whoever has fallen past them meets them again on every one */
@@ -71,7 +71,8 @@ export class Deep {
     /** how steep it gets at the lower (-1) or upper edge of the picture, in the middle or in the corners */ const steep = (v: number): number => Math.max(...[0, 1.05 * G.aspect].map((u) => { const y = (S + v * t * C) * v, f = C - v * t * S; return !u && f <= 0.02 ? 1e4 : y / Math.max(0.02, Math.hypot(f, u * t)); }), 0);
     /** how far below this floor, and how far above this ceiling, the picture gets by the far end of the opening */
     const down = steep(-1) * far - q.y - D.thick, up = steep(1) * far - (D.high - D.thick - q.y);
-    for (const [way, by] of [[1, down], [-1, up]]) for (let i = 1; i <= MOST && by > (i - 1) * D.high - OUT; i++) {
+    /** and whoever falls with them has their feet in the next one already, or their head still in the last */ const own = o.rev === 2, low = Math.max(OUT, own ? G.P.y + 1.85 * G.P.size - D.high + D.thick : 0), high = Math.max(OUT, own ? 0.1 - G.P.y - D.thick : 0);
+    for (const [way, by, out] of [[1, down, low], [-1, up, high]]) for (let i = 1; i <= MOST && by > (i - 1) * D.high - out; i++) {
       const T = storeys(D.T, way * i); l.push({ pose: { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y: q.y + (T.ty ?? 0) / 100, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll }, free: isoMul(G.cur.free, isoInv(T)), vis: i < 3 ? o.wide : o.near, folk: this.folk(o, way * i), move, cut: way > 0 ? [0, -1, 0, D.high] : [0, 1, 0, D.thick] });
     }
     return l;
@@ -80,8 +81,10 @@ export class Deep {
   /** right after they have moved: whoever has fallen so far that their eyes are below the floor is up here again */
   fall(): void {
     const G = this.G, P = G.P, D = G.cur.s!.deep; if (this.at?.place !== G.cur.id) this.storey = this.run = 0; if (!D) return; if (P.grounded) { if (this.run) this.met.out++; this.run = 0; }
-    while (P.y < 0 && P.eye < 0 && hollow(G.cur.s!, G.cell)) { G.see(); G.swap(G.cur, D.T, 'deep'); this.storey++; if (!this.run++) this.met.in++; this.met.most = Math.max(this.met.most, this.run); }
+    while (P.y < 0 && P.eye < 0 && hollow(G.cur.s!, G.cell)) { G.see(); G.swap(G.cur, D.T, 'deep'); }
   }
+  /** that was one more */
+  next(): void { this.storey++; if (!this.run++) this.met.in++; this.met.most = Math.max(this.met.most, this.run); }
 
   /** is something not where it has been built, and could they see that? */
   inTheWay(): boolean {
@@ -145,7 +148,7 @@ export class Deep {
     t.lit = Math.min(1, t.lit + dt * 3); this.past(t, was);
   }
   /** one can hear it go by */
-  private past(t: Thing, was: number): void { const y = this.G.P.eye; if (t.how === 2 && t.v[1] < -3 && was > y !== t.at[1] > y && was > t.at[1]) this.say('past', t.at, clamp((-t.v[1] + this.G.P.vy) / FASTEST, 0, 1)); }
+  private past(t: Thing, was: number): void { const y = this.G.P.eye, v = (-t.v[1] + this.G.P.vy) / FASTEST; /* not if they fall as fast as it does */ if (t.how === 2 && v > 0.3 && was > y && t.at[1] <= y) this.say('past', t.at, Math.min(1, v)); }
 
   private chair(o: Shaft, q: State, t: Thing, dt: number): void {
     const P = this.G.P, D = this.G.cur.s!.deep!, r = this.r, p = t.at, was = p[1];
@@ -184,8 +187,8 @@ export class Deep {
     if (!n) return true; const e = (n > 0 ? -0.2 : G.cur.s!.deep!.high - 0.2) - P.eye, k = e / dy, u = P.camX + dx * k, v = P.camZ + dz * k; return k > 0 && k < 1.02 && this.over(o, u, v) > -0.25;
   }
   private who(o: Shaft, q: State, dt: number): void {
-    const G = this.G, P = G.P; if (q.who === 2) return; const b = q.as ?? G.others.you(), seen = [1, -1, ...(this.storey ? [0] : [])].some((n) => this.inView(o, b, n));
-    if (!q.as) { q.gaze = seen && P.grounded ? q.gaze + dt : Math.max(0, q.gaze - dt * 0.5); q.t = P.speed < 0.05 ? q.t + dt : 0; if (q.gaze > lerp(9, 5, this.dial) && q.t > 0.9) { q.as = { ...b, step: 0 }; q.t = 0; q.who = 1; q.off = 0; } return; }
+    const G = this.G, P = G.P; if (q.who === 2) return; const b = q.as ?? G.others.you(), seen = [1, -1, 0].some((n) => (q.as ? this.storey + n !== q.from : n) && this.inView(o, b, n));
+    if (!q.as) { q.gaze = seen && P.grounded ? q.gaze + dt : Math.max(0, q.gaze - dt * 0.5); q.t = P.speed < 0.05 ? q.t + dt : 0; if (q.gaze > lerp(9, 5, this.dial) && q.t > 0.9) { q.as = { ...b, step: 0 }; q.from = this.storey; q.t = 0; q.who = 1; q.off = 0; } return; }
     q.t += dt; q.off = seen ? 0 : q.off + dt; if (q.t > 1.2 && seen && !this.met.up) this.met.up = 1; if (q.off > 0.3) { q.who = 2; q.as = null; }
   }
 
