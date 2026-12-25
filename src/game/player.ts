@@ -7,7 +7,7 @@ import { clamp, damp, wrapPi } from '../core/math.ts';
 import { COMB, ARC, SLOPE, forward, tread as stepAt, upTo } from '../world/ride.ts';
 import type { Col } from '../build/mb.ts';
 import { Built } from '../build/built.ts';
-import { CELL, EYE, HALF, Sheet, ceilAt, floorAt, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
+import { CELL, EYE, E_DOOR, HALF, Sheet, ceilAt, floorAt, getEdge, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 
 /** nobody gets closer to a mirror than this (m). They are on its other side then */
 const CLOSEST = 0.012;
@@ -30,6 +30,7 @@ export class Player {
   bar: [number, number, number, number] | null = null; sway = 0;
   /** stairs that go by themselves, see ride.ts: how far their steps have got, how fast they are (m/s). And the ones they stand on, and how far along the way that is */
   step = 0; pace = 0; lane: Col | null = null; laneAt = 0; /** they stand on the plate at one of its ends */ plate = false;
+  /** a lift that does not stop, see belt.ts: where they can be in front of it and in it, and how high the floor is there (m) */ cage: { keep(P: Player, h: number): void; floor(x: number, z: number, y: number): number } | null = null;
   /** wings of a door that they push, or that push them. See rotor.ts */ mill: ((h: number, wx: number, wz: number) => void) | null = null;
   /** they see themselves in it: then they cannot get closer than this (m), for they are in their own way. And somebody they cannot walk through, see double.ts */
   self = 0; met: [number, number] | null = null; /** things that go about and are in the way wherever they are at the moment: x, z, how large they are, and how fast they go if they are being pushed. See dance.ts and deep.ts */ round: [number, number, number, number?, number?][] = []; /** where they would like to go, and how fast (m/s) */ want: [number, number] = [0, 0]; private gap = 0;
@@ -49,7 +50,7 @@ export class Player {
     const f = i.fwd / Math.max(1, l), sd = i.side / Math.max(1, l), hill = this.uphill(s, sy * f + cy * sd, -cy * f + sy * sd), tx = (sy * f + cy * sd) * max * hill, tz = (-cy * f + sy * sd) * max * hill, acc = !this.grounded && s.deep && (f || sd) ? 40 : f || sd ? 9 : 11; /* whoever falls past a floor has to be quick */
     this.want = [tx, tz]; this.vx = damp(this.vx, tx, acc, dt); this.vz = damp(this.vz, tz, acc, dt);
     const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, all = glasses(s); this.through = null;
-    for (let k = 0; k < n; k++) { this.x += (this.vx + this.cx) * h; this.z += (this.vz + this.cz) * h; this.pane = all.length ? this.facing(all) : null; this.mill?.(h, tx, tz); this.resolve(b, s); this.vertical(b, s, h); if (this.pane) this.enter(this.pane); else this.gap = this.self; this.cx = damp(this.cx, this.goX, 7, h); this.cz = damp(this.cz, this.goZ, 7, h); }
+    for (let k = 0; k < n; k++) { this.x += (this.vx + this.cx) * h; this.z += (this.vz + this.cz) * h; this.pane = all.length ? this.facing(all) : null; this.mill?.(h, tx, tz); this.resolve(b, s); this.cage?.keep(this, h); this.vertical(b, s, h); if (this.pane) this.enter(this.pane); else this.gap = this.self; this.cx = damp(this.cx, this.goX, 7, h); this.cz = damp(this.cz, this.goZ, 7, h); }
     const sp = Math.hypot(this.vx, this.vz); this.speed = sp;
     if (this.grounded && sp > 0.25) { const p0 = Math.floor(this.bob / Math.PI); this.bob += (sp * dt * (sp > 3 ? 3.35 : 4.15) * (this.stair ? 1.32 : 1)) / Math.sqrt(k0); if (Math.floor(this.bob / Math.PI) !== p0) this.onStep(clamp(sp / 4.3, 0.35, 1)); }
     this.dist += sp * dt; this.bobAmp = damp(this.bobAmp, clamp(sp / 2.2, 0, 1.5) * (this.stair ? 1.5 : 1), 7, dt); const s1 = Math.sin(this.yaw), c1 = Math.cos(this.yaw); this.roll = damp(this.roll, -(this.vx * c1 + this.vz * s1) * 0.0022, 6, dt);
@@ -79,11 +80,11 @@ export class Player {
     const X = Math.floor(this.x / CELL), Z = Math.floor(this.z / CELL), t = isOpen(s, X, Z) ? s.tilt[Z * s.w + X] : 0; this.stair = t !== 0 && slopeSteps(t) > 0; if (this.winding && s.spiral) { this.stair = true; const w = roundUp(s.spiral, this.x, this.z), g = x * w[0] + z * w[1]; return 1 - (g > 0 ? 0.34 : 0.22) * Math.abs(g); } if (!t) return 1;
     const g = (slopeRise(t) / 100 / CELL) * (x * DX[slopeDir(t)] + z * DZ[slopeDir(t)]); return 1 - Math.min(0.45, Math.abs(g) * (this.stair ? (g > 0 ? 0.76 : 0.56) : 0.6));
   }
-  private passable(s: Sheet, x: number, z: number, d: number): boolean { return passable(s, x, z, d, this.y, this.x, this.z, BODY * this.size); }
+  private passable(s: Sheet, x: number, z: number, d: number): boolean { if (s.belt && isOpen(s, x, z) && isOpen(s, x + DX[d], z + DZ[d]) && getEdge(s, x, z, d) === E_DOOR && hollow(s, z * s.w + x) !== hollow(s, (z + DZ[d]) * s.w + x + DX[d])) return true; /* whether they can go in there is not up to the floor */ return passable(s, x, z, d, this.y, this.x, this.z, BODY * this.size); }
   /** would there be room for them if they were this tall? */
   fits(b: Built, size: number): boolean { const { x, z, vx, vz, size: was } = this; this.size = size; this.resolve(b, b.sheet); const ok = Math.hypot(this.x - x, this.z - z) < 0.004; Object.assign(this, { x, z, vx, vz, size: was }); return ok; }
 
-  private pushBox(x0: number, z0: number, x1: number, z1: number): void {
+  pushBox(x0: number, z0: number, x1: number, z1: number): void {
     const qx = clamp(this.x, x0, x1), qz = clamp(this.z, z0, z1), dx = this.x - qx, dz = this.z - qz, d2 = dx * dx + dz * dz, rad = RAD * this.size;
     if (d2 >= rad * rad) return;
     if (d2 > 1e-10) { const d = Math.sqrt(d2), k = (rad - d) / d; this.x += dx * k; this.z += dz * k; this.slide(dx / d, dz / d); return; }
@@ -127,7 +128,7 @@ export class Player {
   }
   private vertical(b: Built, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;
-    for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z) || (s.deep && hollow(s, q)) || ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz)))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
+    for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z)) continue; if (hollow(s, q)) { const f = this.cage && s.belt ? this.cage.floor(this.x + ox, this.z + oz, this.y) : -1e9; if (f <= this.y + STEP + 0.001 && f > g) g = f; continue; } if ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
     this.goX = this.goZ = 0; this.winding = this.plate = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
     if (c >= 0 && c < b.colStart.length - 1) for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
       const o = b.col[b.colList[i]]; if (o.lane) { const g1 = this.rides(o, b.sheet, c, g); if (g1 > g) g = g1; continue; } if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;

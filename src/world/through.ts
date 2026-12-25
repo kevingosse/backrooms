@@ -1,5 +1,6 @@
 /** What there is around an opening from one storey into the next, see world/deep.ts */
 import { Iso, rotVX, rotVZ } from '../core/iso.ts';
+import { fromBelt, shafts } from './belt.ts';
 import { Deep, hollow } from './deep.ts';
 import { M } from './mats.ts';
 import { CELL, PropInst, Sheet } from './sheet.ts';
@@ -21,8 +22,17 @@ const alive = (p: PropInst): boolean => p.type.startsWith('mirror') || ['frosted
  * the picture as well. And whoever looks in from another place has to see what they will see when they are in there
  */
 export function amiss(s: Sheet): string | null {
+  if (s.belt) return odd(s);
   const o = through(s), D = s.deep; if (!o || !D) return null; for (let i = 0; i < o.wide.n; i++) { const c = o.wide.list[i]; if (hollow(s, c)) continue; if (s.floorH[c] < -D.thick * 100 || s.ceilH[c] > D.high * 100) return 'another height in sight of an opening'; if (D.chain && (s.wet[c] || [M.rainCeil, M.foilCeil].includes(s.cMat[c]) || [M.rainFloor, M.snow].includes(s.fMat[c]))) return 'weather in sight of an opening'; }
   const at = (x: number, z: number): boolean => { const X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X >= 0 && Z >= 0 && X < s.w && Z < s.h && o.wide.has(Z * s.w + X); }; return D.chain && s.props.some((p) => alive(p) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([x, z]) => at(p.x + x, p.z + z))) ? 'something alive in sight of an opening' : null;
+}
+
+/** What can be seen of a place by whoever rides past it (world/belt.ts), at any height. They keep to the middle of the cabin, and so far away from its open side */
+export function past(s: Sheet): VisibleSet { const B = s.belt!, v = new VisibleSet(); let n = 0; for (const u of [0.35, 0.85]) for (const e of [1, -1]) for (const d of [0.3, 0.85]) { const [x, z] = fromBelt(B, u * e, d); v.compute360(s, x, z, s.far, 720, n++ > 0); } return v; }
+/** Heights do not matter there: what is above the edge of a floor is one place, and what is below it another, wherever one stands. But as before nothing may be in sight that is only there for whoever is in that place */
+function odd(s: Sheet): string | null {
+  const v = past(s), [a, b] = shafts(s.belt!, CELL, s.w); if (!hollow(s, a) || !hollow(s, b)) return 'no shafts where they should be'; for (let i = 0; i < v.n; i++) { const c = v.list[i]; if (s.wet[c] || [M.rainCeil, M.foilCeil].includes(s.cMat[c]) || [M.rainFloor, M.snow].includes(s.fMat[c])) return 'weather in sight of the cabins'; }
+  const at = (x: number, z: number): boolean => { const X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X >= 0 && Z >= 0 && X < s.w && Z < s.h && v.has(Z * s.w + X); }; return s.props.some((p) => !p.p.cab && alive(p) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([x, z]) => at(p.x + x, p.z + z))) ? 'something alive in sight of the cabins' : null;
 }
 
 /** b is what is below a: where whoever is in a would be in b. The openings are one above the other. k: how it has been turned for that (quarter turns) */

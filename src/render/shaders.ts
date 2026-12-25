@@ -1,3 +1,4 @@
+import { BELT_GLSL } from './belt.ts';
 import { SENSE_GLSL } from './sense.ts';
 import { SLANT } from './soles.ts';
 import { uvOf } from '../world/atlas.ts';
@@ -24,6 +25,8 @@ uniform vec4 uSun; /* see render/foil.ts */
 vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
 ${SENSE_GLSL}
 ${RIDE_GLSL}
+#ifdef BELT${BELT_GLSL}
+#endif
 uniform float uStep; /* how far all those steps have got, on their way to where the next one was */ uniform vec2 uLung; /* how full the lungs are of a room that lives, and its pulse */
 out vec3 vP; out vec3 vN; out vec2 vUV; centroid out vec2 vLM; centroid out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
 void main(){
@@ -54,7 +57,7 @@ void main(){
   if(aM.w>20.5&&aM.w<21.5){ /* something that floats. Which way it leans must not depend on which way the place has been turned */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float b = floor(aM.y/32.), h = (aM.y-b*32.)*.61, a = (b<.5?1.:b<1.5?.7:.05)*(.30*sin(uTime*.16+h)+.10*sin(uTime*.41+h*2.3)), c = cos(a), s = sin(a);
     vec2 e = vec2(c*d.x-s*d.y,s*d.x+c*d.y), q = vec2(uFree.x*e.x-uFree.y*e.y,uFree.y*e.x+uFree.x*e.y), k = (b<.5?.010:b<1.5?.055:.016)*vec2(sin(uTime*(b<1.5?.93:.44)+h*1.7),sin(uTime*(b<1.5?1.11:.53)+h*2.9));
     vP.xz += e-d; vP.y += dot(q,k)+(b<.5?.0015:b<1.5?.005:.022)*sin(uTime*(b<1.5?1.3:.61)+h); vN.xz = vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z)-vec2(uFree.x*k.x+uFree.y*k.y,-uFree.y*k.x+uFree.x*k.y)*vN.y; vUV = aUV-g*8.-4.; vM.yw = vec2(0.); }
-  if(aM.w>26.5){ /* it breathes, or it has a pulse (28). aM.y: how far it comes out, along its own normal, or to one of the four sides (29 and more) */ vec3 d = aM.w<28.5?aN.xyz:aM.w<29.5?vec3(0.,0.,-1.):aM.w<30.5?vec3(1.,0.,0.):aM.w<31.5?vec3(0.,0.,1.):vec3(-1.,0.,0.); float q = abs(aM.w-28.)<.5?uLung.y:uLung.x; vP += d*(aM.y*.0005*q); if((int(aM.z+.5)&64)!=0) vC.r = .5+(aC.r-.50196)*q; vM.yw = vec2(0.); }
+  if(aM.w>26.5&&aM.w<32.5){ /* it breathes, or it has a pulse (28). aM.y: how far it comes out, along its own normal, or to one of the four sides (29 and more) */ vec3 d = aM.w<28.5?aN.xyz:aM.w<29.5?vec3(0.,0.,-1.):aM.w<30.5?vec3(1.,0.,0.):aM.w<31.5?vec3(0.,0.,1.):vec3(-1.,0.,0.); float q = abs(aM.w-28.)<.5?uLung.y:uLung.x; vP += d*(aM.y*.0005*q); if((int(aM.z+.5)&64)!=0) vC.r = .5+(aC.r-.50196)*q; vM.yw = vec2(0.); }
   else if(aM.w>25.5){ /* a step of stairs that go by themselves. How far along the way it is and which way is up, how long that way is, and whether it goes up (0), down (1) or stands still (2) */ float k = floor(aUV.x/64.), s = aUV.x-k*64.-8., d = floor(aUV.y/64.), L = aUV.y-d*64., q = d<.5?uStep:d<1.5?fract(1.-uStep):0.;
     vec2 e = rideAt(s+q*${PITCH.toFixed(6)},L)-rideAt(s,L), u = k<.5?vec2(0.,1.):k<1.5?vec2(-1.,0.):k<2.5?vec2(0.,-1.):vec2(1.,0.); vP.xz += u*e.x; vP.y += e.y; vUV = vec2(dot(aP.xz,vec2(u.y,-u.x)),s); vM.w = 0.;
     if(q>0.){ /* and it comes into the light the next one stood in */ ivec2 b = ivec2(t)+ivec2(${CORNERS},0); if(b.x>=int(uLMSize.x+.5)) b += ivec2(-int(uLMSize.x+.5),1); float S = reach(vP.xz); vec3 n = lit(texelFetch(uLM,b,0),uLamp*S); if(uOldMix>0.){ vec4 o = texelFetch(uOld,b,0); if(o.r>=0.) n = mix(n,lit(o,uLampOld*(uIsle[0].w>.5?S:1.)),uOldMix); } vL.rgb = mix(vL.rgb,n,q); } }
@@ -62,9 +65,14 @@ void main(){
     if(uPin.w>.5){ float h = aM.y*.01, t = uSwing[0].x-.05-length(g-uPin.xz)*.30-.09*fract(g.x*7.31+g.y*3.77), T = sqrt(h/4.905); if(t>0.){ float q = smoothstep(T,T+.13,t); vP.y -= min(4.905*t*t,h); vP.y = uPin.y+(vP.y-uPin.y)*mix(1.,.55,q); vP.xz += (aP.xz-g)*.10*q; /* it falls to pieces */ vec3 w = sin(aP.yzx*vec3(83.,67.,71.)+aP.zxy*vec3(37.,49.,41.))*q; vP += vec3(w.x*.016,(w.y-q)*.012*step(uPin.y+.004,vP.y),w.z*.016); vN = normalize(vN+w*.5); } } vM.yw = vec2(0.); }
   else if(aM.w>22.5||abs(uPin.w-2.)<.5||uPin.w>3.5){ if(uPin.w>.5){ int i = abs(uPin.w-2.)<.5||uPin.w>3.5?0:int(aM.y+.5); float a = uSwing[i>>2][i&3], c = cos(a), s = sin(a); vec3 d = aP-uPin.xyz, k = uAxis; vP += (d*c+cross(k,d)*s+k*(dot(k,d)*(1.-c)))-d+(aM.w>23.5?uHop*vec3(1.,0.,1.):uHop); vN = vN*c+cross(k,vN)*s+k*(dot(k,vN)*(1.-c)); if(uPin.w>2.5&&aM.w<23.5) vL.rgb = mix(vL.rgb,uManL.rgb*(.47+.62*vN.y+.25*vN.y*vN.y),uManL.w); } if(aM.w>22.5) vM.yw = vec2(0.); }
   else if(aM.w>21.5&&dot(uTurn.zw,uTurn.zw)>.5){ vec2 d = aP.xz-uTurn.xy; vP.xz += vec2(uTurn.w*d.x-uTurn.z*d.y,uTurn.z*d.x+uTurn.w*d.y)-d; vN.xz = vec2(uTurn.w*vN.x-uTurn.z*vN.z,uTurn.z*vN.x+uTurn.w*vN.z); vM.w = 0.; }
+#ifdef BELT
+  if(aM.w>32.5){ vL.rgb = passed(vP,vN,aM.y); vM.yw = vec2(0.); } else if(uCab[0].w>.5&&(int(aM.z+.5)&1)!=0) vL.rgb = aboard(vP,vN);
+#endif
   vClip = vec2(dot(vec4(vP,1.),uClip), max(aN.w,0.));
   gl_Position = uVP*vec4(vP,1.);
 }`;
+/** the same for places with cabins in them that never stop */
+export const VS_BELT = '#define BELT\n' + VS_MAIN;
 
 /**
  * The film. q: x from 0 to 2.2, y from 0 at the bottom to 1. Every screen shows the same, and which part of it depends on nothing

@@ -44,6 +44,7 @@ import './props_wax.ts';
 import './props_grown.ts';
 import './props_bedded.ts';
 import './props_fans.ts';
+import './props_belt.ts';
 import './props_ride.ts';
 import './props_board.ts';
 import './props_rest.ts';

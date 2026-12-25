@@ -151,6 +151,8 @@ export interface Sheet {
   spiral?: Spiral;
   /** it goes on in itself, further down and further up */
   deep?: import('./deep.ts').Deep;
+  /** two shafts with cabins in them that never stop, behind one of its walls */
+  belt?: import('./belt.ts').Belt;
   /** what was cut out of the room somebody was standing in, see SheetSpec.lift */
   cut?: unknown;
   desc: Uint32Array[];

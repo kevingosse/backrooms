@@ -12,6 +12,7 @@ import { BIOMES, CLEAR, POOLS } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
 import { matAvg, washed } from '../world/mats.ts';
 import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
+import { BANDS, SHAFT as OFF, alongBelt, fromBelt, outOf } from '../world/belt.ts';
 import { hollow, storeys } from '../world/deep.ts';
 import { CORE, HOLE, RISE, STEPS, THICK, TREAD, inShaft, FIRST } from '../world/spiral.ts';
 import { CELL, E_OPEN, E_WALL, HALF, Sheet, WATER, ceilC, edgeSpan, floorC, homes, sideKind, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
@@ -369,7 +370,7 @@ const nIndex = (n: V3): number => (n[1] > 0.5 ? 4 : n[1] < -0.5 ? 5 : n[2] < -0.
 
 let dirL = new Float32Array(1 << 18);
 const process_debug = (): boolean => (globalThis as unknown as { BAKE_DEBUG?: boolean }).BAKE_DEBUG === true;
-export interface BakeResult { data: Float32Array; h: number; avg: V3; ms: number; cellLight: Float32Array }
+export interface BakeResult { data: Float32Array; h: number; avg: V3; ms: number; cellLight: Float32Array; /** what can be seen of this place through the ways into its shafts, see world/belt.ts */ belt?: Float32Array }
 
 /** does another step rise behind step i of the stair in cell c? */
 function backed(s: Sheet, c: number, i: number): boolean { const t = s.tilt[c], d = slopeDir(t); if (i < slopeSteps(t) - 1) return true; const u = s.tilt[c + DX[d] + DZ[d] * s.w]; return !!u && slopeDir(u) === d && slopeSteps(u) > 0 && slopeRise(u) > 0; }
@@ -589,8 +590,10 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const nvp = m.pv.length / 3, share = new Map<number, number>(), sh2 = new Float32Array(4); let kept = 0;
   // what hangs in an opening may reach into the storey above and into the one below: there it is as bright as it is there. And what is inside the floor is as bright as at the edge of it
   const shaft = new Uint8Array(hol ? nvp : 0), rim = [1e9, 1e9, -1e9, -1e9]; if (hol) { for (const q of m.propMeshes) if (hol[q.cell]) shaft.fill(1, q.lmStart, q.lmStart + q.vCount); for (let c = 0; c < hol.length; c++) if (hol[c]) { const a = (c % W) * CELL, b = ((c / W) | 0) * CELL; rim[0] = Math.min(rim[0], a); rim[1] = Math.min(rim[1], b); rim[2] = Math.max(rim[2], a + CELL); rim[3] = Math.max(rim[3], b + CELL); } }
+  // and what never stays where it is has its light worked out while it moves
+  const rides = new Uint8Array(s.belt ? nvp : 0); if (s.belt) for (const q of m.propMeshes) { const p = s.props[q.prop]; if (p.p.cab || p.type === 'beltwall') rides.fill(1, q.lmStart, q.lmStart + q.vCount); }
   for (let i = 0; i < nvp; i++) {
-    let nx = m.pn[i * 3], nz = m.pn[i * 3 + 2]; const ny = m.pn[i * 3 + 1];
+    if (rides[i]) continue; let nx = m.pn[i * 3], nz = m.pn[i * 3 + 2]; const ny = m.pn[i * 3 + 1];
     let x = m.pv[i * 3] + nx * 0.02, y = m.pv[i * 3 + 1] + ny * 0.02, z = m.pv[i * 3 + 2] + nz * 0.02;
     if (shaft[i]) { const D = s.deep!; for (let k = 0; k < 9 && (y < -D.thick || y > D.high - D.thick); k++) { const T = y < 0 ? below! : over1!, a = isoPX(T, x / CELL, z / CELL) * CELL; z = isoPZ(T, x / CELL, z / CELL) * CELL; x = a; y += T.ty! / 100; const b = rotVX(T.k, nx, nz); nz = rotVZ(T.k, nx, nz); nx = b; } if (y < 0) { x = Math.max(rim[0] + 0.006, Math.min(rim[2] - 0.006, x)); z = Math.max(rim[1] + 0.006, Math.min(rim[3] - 0.006, z)); } }
     const c = cellAt(x, z, 0), o = (m.vertRow * ATLAS_W + i) * 4;
@@ -635,5 +638,20 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     cellLight[c] = l / 4;
   }
   if (home) for (let c = 0; c < n; c++) cellLight[c] = cellLight[home[c]];
-  return { data, h: m.atlasH, avg: [ar / cnt, ag / cnt, ab / cnt], ms: Date.now() - t0, cellLight };
+  let belt: Float32Array | undefined; if (s.belt) { // from both ways in, and all over them
+    const B = s.belt, [ox, oz] = outOf(B), [ax, az] = alongBelt(B, 1, 0), N = 16; belt = new Float32Array(BANDS * 3); let pts = 0; spotNo++;
+    for (const e of [OFF, -OFF]) for (const u of [-0.36, -0.12, 0.12, 0.36]) for (const y of [0.35, 0.85, 1.35, 1.85]) {
+      const [x, z] = fromBelt(B, e + u, -0.03), c = cellAt(x, z, 0); pts++;
+      for (let b = 0; b < BANDS; b++) for (let k = 0; k < N; k++) {
+        const sn = ((b + ((pts * 0.618 + k * 0.381) % 1)) / BANDS) * 2 - 1, cs = Math.sqrt(1 - sn * sn), a = ((k + ((pts * 0.755 + b * 0.57) % 1)) / N) * Math.PI, dx = (ox * Math.sin(a) + ax * Math.cos(a)) * cs, dz = (oz * Math.sin(a) + az * Math.cos(a)) * cs;
+        if (!trace(c, x, y, z, dx, sn, dz, 60)) continue; if (hitSide === 6 && !inside(hitCell, y + sn * hitT)) back(hitCell * SL, 0.6); else back(met(x, y, z, dx, sn, dz), 1); for (let q = 0; q < 3; q++) belt[b * 3 + q] += RB[q] / N;
+      }
+      for (const li of lightCell[c]) { // and the lamps themselves, as large as they are seen from here
+        const l = LT[li], dx = l.d.x - x, dy = l.d.y - y, dz = l.d.z - z, r = Math.hypot(dx, dy, dz); if (l.d.flick >= FILM || dx * ox + dz * oz < 0) continue; let v = form(l, x, y, z, dx / r, dy / r, dz / r); if (v < 1e-5) continue; v *= (vis(l, c, x, y, z) * (l.d.flick ? 0.5 : 1) * BANDS) / 2 / l.n;
+        for (let j = 0; j < l.n; j++) { const qy = l.pts[j * 3 + 1] - y, b = Math.min(BANDS - 1, Math.max(0, Math.floor(((qy / Math.hypot(l.pts[j * 3] - x, qy, l.pts[j * 3 + 2] - z)) * 0.5 + 0.5) * BANDS))); for (let q = 0; q < 3; q++) belt[b * 3 + q] += v * l.col[q]; }
+      }
+    }
+    for (let i = 0; i < belt.length; i++) belt[i] /= pts;
+  }
+  return { data, h: m.atlasH, avg: [ar / cnt, ag / cnt, ab / cnt], ms: Date.now() - t0, cellLight, belt };
 }

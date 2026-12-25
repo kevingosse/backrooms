@@ -21,7 +21,7 @@ const plain = { ident: false };
 interface Room { S: Site; w: number; h: number; hx: number; hz: number; /** something at the edge: on side d, so far away from it, so far along it (m). What hangs down into the opening has to be inside of it (below 0), or it belongs to the floor and ends where that ends. It faces the opening, or is turned by so much. eye: it looks at the middle of it */ rim(d: number, out: number, t: number, type: string, p?: PropParams, o?: { turn?: number; y?: number; eye?: boolean }): PropInst | null; /** something on a wall, n cells wide, where there is one that is free */ wall(type: string, p: PropParams, y?: number, n?: number): PropInst | null }
 interface Look { /** walls, floor, ceiling, height */ skin: [number, number, number, number][]; /** what is between two storeys, see `cutfloor`, and whether the floor is something soft */ k: 0 | 1 | 2; soft: 0 | 1; /** its lamps: which, how bright, how far apart */ light: [string, number, number?, number?, number?]; size?: [number, number]; /** next to it there is often something that is higher or lower: so it is not open to the sides */ shy?: 1; /** what colour things are written in on its walls */ ink: number; put(D: Room): void }
 
-const LOOKS: Record<number, Look> = {
+export const LOOKS: Record<number, Look> = {
   // somebody was on the phone
   [LOBBY]: { skin: [[M.wpYellow, M.carpetY, M.ceilY, 270]], k: 0, soft: 1, light: ['troffer', 8.4], ink: 0x6e5a1e, put(D) { D.rim(0, -0.04, -0.35, 'overedge', { k: 0, l: 0.45, dn: 1.25, sway: 0.03 }); D.rim(2, 0.3, 0.5, 'wetfloor', {}, { turn: 160 }); D.wall('plant', { h: 1.5 }); } },
   // they have had a meeting about it

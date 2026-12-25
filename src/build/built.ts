@@ -26,5 +26,7 @@ export interface Built {
   falls?: Float32Array;
   /** what the cloud looks like, if there is one: see world/cloud.ts */
   cloud?: Uint8Array;
+  /** how bright it is in front of the cabins, from straight down to straight up: see world/belt.ts */
+  belt?: Float32Array;
   ms: { gen: number; mesh: number; bake: number };
 }

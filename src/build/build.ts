@@ -52,7 +52,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   return {
     sheet: s, vb: m.vb, ib: m.ib, chunks: m.chunks, chunksW: m.chunksW, chunksH: m.chunksH, propMeshes: m.propMeshes, water: m.water,
     faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
-    col, colStart, colList, way, rain, falls: m.falls.length ? new Float32Array(m.falls) : undefined, cloud: nimbus && fields(Number(nimbus.p.v ?? 0)), ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
+    col, colStart, colList, way, rain, falls: m.falls.length ? new Float32Array(m.falls) : undefined, cloud: nimbus && fields(Number(nimbus.p.v ?? 0)), belt: b.belt, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
   };
 }
 /** what does not go out when the lamps do: things that have a light of their own. What is as small as the one on a smoke detector does not count, and nor do the tubes of such lamps */
@@ -74,4 +74,4 @@ function lower(s: Sheet, m: MeshResult, data: Float32Array): void {
   }
 }
 /** buffers to hand over rather than copy when posting a Built between threads */
-export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer, ...(b.rain ? [b.rain.at.buffer as ArrayBuffer, b.rain.y.buffer as ArrayBuffer] : []), ...(b.cloud ? [b.cloud.buffer as ArrayBuffer] : []), ...(b.falls ? [b.falls.buffer as ArrayBuffer] : [])];
+export const transferables = (b: Built): Transferable[] => [b.vb, b.ib.buffer as ArrayBuffer, b.lm.buffer as ArrayBuffer, b.faceIdx.buffer as ArrayBuffer, b.faceStart.buffer as ArrayBuffer, b.cellLight.buffer as ArrayBuffer, b.floorLight.buffer as ArrayBuffer, b.way.buffer as ArrayBuffer, ...(b.rain ? [b.rain.at.buffer as ArrayBuffer, b.rain.y.buffer as ArrayBuffer] : []), ...(b.cloud ? [b.cloud.buffer as ArrayBuffer] : []), ...(b.falls ? [b.falls.buffer as ArrayBuffer] : []), ...(b.belt ? [b.belt.buffer as ArrayBuffer] : [])];
