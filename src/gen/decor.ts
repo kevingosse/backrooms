@@ -98,6 +98,8 @@ const DOORC = [0x9a8468, 0xb7a88c, 0x8b6f52, 0xc9c0a8];
 
 export function decorate(g: Gen, spec: SheetSpec): void {
   const D = (g.deco = new Deco(g, new RNG(hashInts(g.s.seed, 4242)), spec.weird)), r = D.r, s = g.s;
+  // whoever furnishes the other rooms does not get to see the landmark: what stands in it is not the same every time, and the other rooms have to be
+  const shown = s.props.filter((p) => p.ident); if (shown.length) s.props = s.props.filter((p) => !p.ident);
   if (g.rooms.some((R) => R.biome === STORAGE)) facade(D);
   for (const R of g.rooms) {
     if (!R.cells.length || R.kind === 'attractor') continue; const B = BIOMES[R.biome], n = R.cells.length, area = n * 1.44, hinge = R.kind === 'hinge' || R.kind === 'stairs'; if (hinge) continue; if (R.kind === 'unit') { const u = g.units.find((q) => q.room === R.id); if (u) unit(D, u); continue; }
@@ -119,7 +121,7 @@ export function decorate(g: Gen, spec: SheetSpec): void {
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;
   // the larger mistakes
   const big = plain.filter((R) => R.cells.length > 11); let k = Math.round(spec.weird * 5 + r.next() * 1.5); for (let i = 0; i < 40 && k > 0 && big.length; i++) { const R = big[(i * 7) % big.length], n = s.props.length; D.hole = -1; if (!mistake(D, R)) continue; k--; const l = s.props.slice(n); if (D.hole >= 0) s.odd.push({ id: D.did, x: (g.X(D.hole) + 0.5) * CELL, z: (g.Z(D.hole) + 0.5) * CELL }); else if (l.length) s.odd.push({ id: D.did, x: l.reduce((a, p) => a + p.x, 0) / l.length, z: l.reduce((a, p) => a + p.z, 0) / l.length }); }
-  aim(g); if (!g.torus) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); sea(D, plain, spec); dropped(D, plain, spec); swinging(D, plain, spec); measured(D, plain, spec); } trodden(D, spec);
+  s.props.push(...shown); aim(g); if (!g.torus) { otherwise(D, plain, !!spec.glass); described(D, plain, spec); beyond(D, plain, spec); fronts(D, plain, spec); fans(D, plain, spec); seasonal(D, plain, spec); labels(D, plain, spec); outlook(D, spec); sea(D, plain, spec); dropped(D, plain, spec); swinging(D, plain, spec); measured(D, plain, spec); } trodden(D, spec);
 }
 /** Behind some of the windows at night there is more than the night, see render/yard.ts. All those in one wall look out at the same yard, each of them from where it is */
 function outlook(D: Deco, spec: SheetSpec): void {
@@ -132,7 +134,7 @@ function outlook(D: Deco, spec: SheetSpec): void {
 /** What there is of the other side. A mirror that goes down to the floor, where there is no other one: only on dull floors, for what a floor shows is not to be seen in it. And what somebody has written for those who come out of it */
 function otherwise(D: Deco, rooms: Room[], sure: boolean): void {
   const r = D.r, s = D.g.s, high = (c: number): number => D.cy(c) - D.fy(c), dull = (R: Room): boolean => R.cells.every((c) => !s.wet[c] && (MATS[s.fMat[c]]?.rough ?? 0) > GLOSSY), glass = r.next(), wide = r.chance(0.6) ? 2 : 1, wood = r.pick([0x6b4a2c, 0x2a2320, 0xb9b2a0, 0x8a6a3a]);
-  if (sure || glass < 0.09) for (const R of r.shuffle(rooms.filter(dull))) { const q = D.run(R, wide, true, (c, d) => high(c) > 2.45 && !D.doorway(c) && s.floorH[c] === R.floor && !s.tilt[c] && !s.props.some((p) => p.y > D.fy(c) + 0.3 && Math.hypot(p.x - (D.g.X(c) + 0.5 + DX[d] * 0.5) * CELL, p.z - (D.g.Z(c) + 0.5 + DZ[d] * 0.5) * CELL) < 0.5)); if (!q) continue; const m = D.on(q, 'mirror', { w: wide * CELL - 0.3, h: 2.1, floor: 1, c: wood }, 1.05); D.use(q); for (const c of q.cells) D.taken[c] = 2; s.odd.push({ id: 'glass', x: m.x, z: m.z }); break; }
+  if (sure || glass < 0.09) for (const R of r.shuffle(rooms.filter(dull))) { const q = D.run(R, wide, true, (c, d) => high(c) > 2.45 && !D.doorway(c) && s.floorH[c] === R.floor && !s.tilt[c] && !s.props.some((p) => !p.ident && p.y > D.fy(c) + 0.3 && Math.hypot(p.x - (D.g.X(c) + 0.5 + DX[d] * 0.5) * CELL, p.z - (D.g.Z(c) + 0.5 + DZ[d] * 0.5) * CELL) < 0.5)); if (!q) continue; const m = D.on(q, 'mirror', { w: wide * CELL - 0.3, h: 2.1, floor: 1, c: wood }, 1.05); D.use(q); for (const c of q.cells) D.taken[c] = 2; s.odd.push({ id: 'glass', x: m.x, z: m.z }); break; }
   if (r.chance(0.25)) for (const R of rooms) { const n = r.chance(0.5) ? 2 : 1, q = D.run(R, n, false, (c) => high(c) > 2.1 && !D.doorway(c)); if (!q) continue; const t = r.pick(OTHERWISE), a = matAvg(s.wMat[q.cells[0]]), h = r.pick([1.35, 1.55, 1.7]); D.on(q, 'word', { t, h: fitted(t, r.pick([0.09, 0.12, 0.16]), n * CELL - 0.25), mir: 1, c: a[0] * 0.3 + a[1] * 0.6 + a[2] * 0.1 < 0.09 ? CHALK : GRAPHITE, tilt: r.irange(-4, 4) }, h); D.use(q); break; }
 }
 /** is there a lamp close enough to read by? */

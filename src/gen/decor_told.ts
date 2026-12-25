@@ -51,7 +51,7 @@ export const wall = (D: Deco, R: Room, n: number, deep: boolean, high = 2.2): Ru
 };
 /** a free spot on the floor with nothing hanging down to where the top of it will be */
 export const floor = (D: Deco, R: Room, rad: number, top: number): number => {
-  const g = D.g, s = g.s, ok = bright(D, R); return D.spot(R, rad, (c) => { if (tall(D, c) < top + 0.05 || !ok(c) || s.wet[c] || s.tilt[c] || R.clear?.has(c)) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); return !s.props.some((p) => { const d = Math.hypot(p.x - x, p.z - z), low = p.y - f - (typeof p.p.drop === 'number' ? p.p.drop : 0) - 0.25; return d < 1.1 && p.y - f > 1.2 && low < top; }); });
+  const g = D.g, s = g.s, ok = bright(D, R); return D.spot(R, rad, (c) => { if (tall(D, c) < top + 0.05 || !ok(c) || s.wet[c] || s.tilt[c] || R.clear?.has(c)) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); return !s.props.some((p) => { if (p.ident) return false; const d = Math.hypot(p.x - x, p.z - z), low = p.y - f - (typeof p.p.drop === 'number' ? p.p.drop : 0) - 0.25; return d < 1.1 && p.y - f > 1.2 && low < top; }); });
 };
 /** what one drives on */
 const ROAD = new Set<number>([M.road, M.roadWet, M.asphalt, M.parkFloor, M.concFloor, M.stageFloor, M.dryFloor]);
@@ -70,7 +70,7 @@ export const crossing = (D: Deco, R: Room, r: RNG, n: number, w: number, on = 0)
 };
 export const put = (D: Deco, q: { x: number; z: number; c: number }, type: string, yaw: number, p: PropParams): PropInst => D.stand(q.c, type, (yaw + 360) % 360, p, { dx: q.x - (D.g.X(q.c) + 0.5) * CELL, dz: q.z - (D.g.Z(q.c) + 0.5) * CELL });
 /** nothing but the ceiling above the middle of a cell, and room around it, for what hangs there and needs it */
-const overhead = (D: Deco, c: number, low: number, high: number): boolean => { const g = D.g, s = g.s, h = tall(D, c); if (h < low || h > high || s.wet[c] || s.tilt[c] || isSky(s.cMat[c])) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); for (let d = 0; d < 4; d++) if (sideKind(s, g.X(c), g.Z(c), d) !== E_OPEN || s.ceilH[c + DX[d] + DZ[d] * g.W] !== s.ceilH[c]) return false; return !s.props.some((p) => p.y - f > 1.5 && Math.hypot(p.x - x, p.z - z) < 1.05); };
+const overhead = (D: Deco, c: number, low: number, high: number): boolean => { const g = D.g, s = g.s, h = tall(D, c); if (h < low || h > high || s.wet[c] || s.tilt[c] || isSky(s.cMat[c])) return false; const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, f = D.fy(c); for (let d = 0; d < 4; d++) if (sideKind(s, g.X(c), g.Z(c), d) !== E_OPEN || s.ceilH[c + DX[d] + DZ[d] * g.W] !== s.ceilH[c]) return false; return !s.props.some((p) => !p.ident && p.y - f > 1.5 && Math.hypot(p.x - x, p.z - z) < 1.05); };
 const above = (D: Deco, R: Room, low: number, high: number): number => D.spot(R, 1, (c) => overhead(D, c, low, high));
 /** how far down a fan hangs so that nobody walks into it */
 const rod = (h: number): number => Math.round(Math.max(0.2, Math.min(h - 2.24, h < 3 ? 0.36 : h - 2.6)) * 100) / 100;

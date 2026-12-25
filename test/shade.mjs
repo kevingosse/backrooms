@@ -1,17 +1,18 @@
-// whoever stands in the light of a projector. node test/shade.mjs out.jpg [places 14:2,14:3,14:15,14:26#1]
+// whoever stands in the light of a projector. node test/shade.mjs out.jpg [places 14:2,14:3,14:15,14:small]. small: the first small room with a picture in it
 // They are in the picture, as large as they are close to the lamp, and that stays so when they are put somewhere else. Then there is somebody next to them in the light:
 // one hears them come, but wherever one looks in the hall there is nobody, and whenever one has looked they have got further. Their own shadow may be late, or leave.
 // From behind a screen one can see that somebody is standing in front of it
 import { open } from './browser.mjs';
 import { writeFileSync } from 'node:fs';
-const [out = 'shade.jpg', places = '14:2,14:3,14:15,14:26#1'] = process.argv.slice(2), { browser, page, errors } = await open({ w: 1280, h: 720, query: '?manual&nostart', quiet: true });
+const [out = 'shade.jpg', places = '14:2,14:3,14:15,14:small'] = process.argv.slice(2), { browser, page, errors } = await open({ w: 1280, h: 720, query: '?manual&nostart', quiet: true });
 try {
   const r = await page.evaluate(async (places) => {
     const B = window.__bk, G = B.G, nap = () => new Promise((r) => setTimeout(r, 2)), W = 480, H = 270, N = 6, shots = [], log = [], bad = [], still = { fwd: 0, side: 0, run: false, dyaw: 0, dpitch: 0 }, I = { k: 0, tx: 0, tz: 0, ty: 0 }; B.size(1280, 720); G.proof = true;
     const draw = (t) => { for (let i = 0; i < 3; i++) G.render(t); }, look = () => { const c = document.createElement('canvas'); c.width = 160; c.height = 90; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(G.R.canvas, 0, 0, 160, 90); return x.getImageData(0, 0, 160, 90).data; };
     const snap = (t) => { draw(0.1); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(G.R.canvas, 0, 0, W, H); x.font = '12px monospace'; x.fillStyle = '#f33'; x.fillText(t, 5, 13); shots.push(c); }; let n = 0;
     const step = async (i = {}) => { G.step(1 / 60, { ...still, ...i }); if (++n % 12 === 0) { G.W.tick(); await nap(); } }, wait = async (o) => { const since = performance.now(); while (!o.g && !o.failed) { G.W.tick(); await nap(); if (performance.now() - since > 400000) throw new Error('timeout'); } };
-    for (const where of places.split(',')) {
+    for (let where of places.split(',')) {
+      if (where.endsWith(':small')) for (let e = 1, b = +where.split(':')[0]; e < 40 && where.endsWith('small'); e++) { const q = G.W.request({ seed: e, biome: b, exits: 3, weird: 0.5 }, 9); await wait(q); const i = q.s ? G.shade.all(q.s).findIndex((k) => k.D < 10) : -1; G.W.drop(q); if (i >= 0) where = `${b}:${e}#${i}`; }
       const [id, no = '0'] = where.split('#'), [b, seed] = id.split(':').map(Number), p = G.W.request({ seed, biome: b, exits: 3, weird: 0.5 }, 9), wrong = (t) => bad.push(`${where}: ${t}`); await wait(p); if (!p.s) { wrong('there is no such place'); continue; } G.anew(11); G.enter(p); G.fade = 1; const s = p.s, S = G.shade, k = S.all(s)[+no]; if (!k) { wrong('no picture with a lamp in front of it'); continue; }
       const yaw = k.yaw + Math.PI, put = (u, d, y = yaw) => { const x = k.x + k.nz * u + k.nx * d, z = k.z - k.nx * u + k.nz * d; G.P.place(x, z, y, s.floorH[Math.floor(z / 1.2) * s.w + Math.floor(x / 1.2)] / 100, 0.05); G.see(); return B.feet.free(p, x, z); }, at = (T) => { G.time = Math.ceil(G.time / 108 + 1) * 108 + T; };
       /** where they are well in the picture, and there is room next to them */
