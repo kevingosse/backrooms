@@ -263,9 +263,11 @@ export const X_ZEBRA = 231;    // what is painted across a road, see gen/props_h
 export const X_DROPS = 232;    // rain. How strongly it glows says what: 1 what falls, 2 where it lands. uv: metres
 export const X_SUDS = 233;     // the glass of a washing machine, and what stands or runs behind it. uv: -1 to 1. How strongly it glows says how full it is: 0 not at all, 16 the large one, see game/laundry.ts
 export const X_DRUM = 234;     // what goes round in a small one. uv: how far round, and how deep (1 to 2: the back of it). How strongly it glows says how fast
-export const isInk = (m: number): boolean => m === X_SUDS || m === X_ATLAS || m === X_ATLASE || m === X_CLOCK || m === X_SHADE || m === X_WORD || m === X_ART || m === X_GAP || m === X_ZEBRA || m === X_DROPS;
+export const isInk = (m: number): boolean => m === X_SUDS || m === X_ATLAS || m === X_ATLASE || m === X_CLOCK || m === X_SHADE || m === X_WORD || m === X_ART || m === X_GAP || m === X_ZEBRA || m === X_DROPS || m === X_RIPPLE;
 export const X_PANE = 236;     // milky glass with a pattern etched into it, see gen/props_rotor.ts. uv: metres, from its lower corner that is closer to the middle
 export const X_FOIL = 237;     // mirror foil, see render/foil.ts
+export const X_GLINT = 238;    // the eyes of a cat, see gen/props_third.ts. How strongly it glows says how large it is, as with X_EYE. Every pair has a colour of its own, and that says when it blinks
+export const X_RIPPLE = 239;   // water in something that is not a room: what is below it is really there. uv: metres. How strongly it glows says how fast it runs along v: 1 is 0.15 m/s
 export const X_VIEW = 235;     // a window that one can look out of, see render/yard.ts. uv: metres, to the right of the middle for those who look out, and up from the floor. 1: the room that is there on every floor
 export const X_RUSH = 212;     // what goes by outside the window of a train. How strongly it glows says which way: 1 or 2
 export const X_OUT = 211;      // an apron as large as the horizon, a floor below. Black: at night
@@ -281,7 +283,7 @@ export const noseOf = (floor: number): number => NOSE.get(floor) ?? M.edgeBlack;
 const PLAIN = new Set([X_EMIT, X_PANEL, X_ATLAS, X_ATLASE, X_WATER, X_MIRROR, X_VOID, X_SKY, X_SHADE, X_WORD]);
 export const isRare = (m: number): boolean => m >= X_EMIT && !isSight(m) && !PLAIN.has(m);
 /** it can be seen in the dark */
-const LIT = new Set([X_EMIT, X_PANEL, X_ATLASE, X_SCREEN, X_SKY, X_TV, X_OUT, X_FILM, X_BULB, X_LIVE, X_TEXT, X_CUE, X_FLAME, X_GROUND, X_TAPE, X_LIFT, X_VIEW]);
+const LIT = new Set([X_EMIT, X_PANEL, X_ATLASE, X_SCREEN, X_SKY, X_TV, X_OUT, X_FILM, X_BULB, X_LIVE, X_TEXT, X_CUE, X_FLAME, X_GROUND, X_TAPE, X_LIFT, X_VIEW, X_GLINT]);
 export const shines = (m: number): boolean => LIT.has(m);
 /** it has a program of its own, see render/yard.ts and render/pane.ts */
 export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE || m === X_FOIL;

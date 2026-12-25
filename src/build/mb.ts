@@ -94,6 +94,9 @@ export class MB {
     this.mat(id, color); this.a = Math.max(1, Math.min(255, Math.round((intensity / 16) * 255))); this.flick = flick; return this;
   }
 
+  /** only another colour */
+  tint(c: number): this { this.rgb = [(c >> 16) & 255, (c >> 8) & 255, c & 255]; return this; }
+
   push(x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0, s = 1): this {
     this.stack.push(this.M);
     const [sy, cy] = yawSC(yaw), [sp, cp] = yawSC(pitch), [sr, cr] = yawSC(roll);

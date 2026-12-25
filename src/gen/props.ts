@@ -36,4 +36,6 @@ import './props_weather.ts';
 import './props_sun.ts';
 import './props_snow.ts';
 import './props_store.ts';
+import './props_horse.ts';
+import './props_third.ts';
 export { PROPS, buildProp } from './registry.ts';
