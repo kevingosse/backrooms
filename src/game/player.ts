@@ -1,6 +1,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import { BODY, RAD, STEP, passable } from '../world/flood.ts';
 import { Glass, beside, faces, front, glasses, seenIn } from '../world/glass.ts';
+import { FASTEST, hollow } from '../world/deep.ts';
 import { fence, inShaft, overHole, tread, uphill as roundUp } from '../world/spiral.ts';
 import { clamp, damp, wrapPi } from '../core/math.ts';
 import { COMB, ARC, SLOPE, forward, tread as stepAt, upTo } from '../world/ride.ts';
@@ -126,17 +127,17 @@ export class Player {
   }
   private vertical(b: Built, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;
-    for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z) || ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz)))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
+    for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z) || (s.deep && hollow(s, q)) || ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz)))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
     this.goX = this.goZ = 0; this.winding = this.plate = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
     if (c >= 0 && c < b.colStart.length - 1) for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
       const o = b.col[b.colList[i]]; if (o.lane) { const g1 = this.rides(o, b.sheet, c, g); if (g1 > g) g = g1; continue; } if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;
       const a = (o.yaw * Math.PI) / 180, rx = this.x - o.x, rz = this.z - o.z, lx = rx * Math.cos(a) + rz * Math.sin(a), lz = -rx * Math.sin(a) + rz * Math.cos(a);
       if (o.t === 1 ? Math.hypot(rx, rz) < o.hx + 0.1 : Math.abs(lx) < o.hx + 0.1 && Math.abs(lz) < o.hz + 0.1) { g = o.y1; this.lane = null; this.goX = o.run ? Math.sin(a) * o.run : 0; this.goZ = o.run ? -Math.cos(a) * o.run : 0; }
     }
-    if (g < -1e8) { this.vy = 0; return; }
+    if (g < -1e8 && !(s.deep && hollow(s, c))) { this.vy = 0; return; }
     if (this.y > g + 0.002) { // falling, or stepping down a small riser without leaving the ground
       if (this.grounded && this.y - g < STEP + 0.02) { this.y = g; this.vy = 0; return; }
-      this.grounded = false; this.vy -= 9.8 * h; this.y += this.vy * h; if (this.y <= g) { this.y = g; this.onLand(-this.vy); this.vy = 0; this.grounded = true; }
+      this.grounded = false; this.vy -= 9.8 * h; if (s.deep) this.vy = Math.max(this.vy, -FASTEST); this.y += this.vy * h; if (this.y <= g) { this.y = g; this.onLand(-this.vy); this.vy = 0; this.grounded = true; }
     } else { this.y = g; this.vy = 0; this.grounded = true; }
   }
 }

@@ -11,7 +11,8 @@ import { V3 } from '../core/math.ts';
 import { BIOMES, CLEAR, POOLS } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
 import { matAvg, washed } from '../world/mats.ts';
-import { DX, DZ } from '../core/iso.ts';
+import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
+import { hollow, storeys } from '../world/deep.ts';
 import { CORE, HOLE, RISE, STEPS, THICK, TREAD, inShaft, FIRST } from '../world/spiral.ts';
 import { CELL, E_OPEN, E_WALL, HALF, Sheet, WATER, ceilC, edgeSpan, floorC, homes, sideKind, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 import { ATLAS_W, Face, K_CEIL, K_EDGE, K_FLOOR, K_FRONT, K_LIP, K_TREAD, K_ZIG, MeshResult } from './mesher.ts';
@@ -32,6 +33,15 @@ let occStart = new Int32Array(0), occList = new Int32Array(0), P = new Float32Ar
 /** how high and how low the things in a cell reach: most rays pass over all of them */
 let occTop = new Float32Array(0), occBot = new Float32Array(0);
 let hitCell = 0, hitSide = 0, hitT = 0; // side 0-3 walls, 4 floor, 5 ceiling, 6 occluder, 7 the wall of the round shaft
+
+// --- openings through which this place goes on in itself, one storey further down or up (world/deep.ts). A ray that leaves by one goes on in here, and where it ends is hitX.. then and not where it was going
+let hol: Uint8Array | null = null, below: Iso | null = null, over1: Iso | null = null, went = false, hitX = 0, hitY = 0, hitZ = 0;
+function setupDeep(s: Sheet): void { hol = null; went = false; const D = s.deep; if (!D) return; hol = new Uint8Array(s.w * s.h); for (let c = 0; c < hol.length; c++) if (s.open[c] && hollow(s, c)) hol[c] = 1; below = D.T; over1 = isoInv(D.T); }
+/** through the opening in cell c, t from here */
+function through(c: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t: number, tMax: number): boolean {
+  const T = dy < 0 ? below! : over1!, x = (ox + dx * t) / CELL, z = (oz + dz * t) / CELL, X = isoPX(T, x, z) * CELL, Z = isoPZ(T, x, z) * CELL, Y = oy + dy * t + (T.ty ?? 0) / 100, a = rotVX(T.k, dx, dz), b = rotVZ(T.k, dx, dz);
+  const r = trace(isoCZ(T, c % W, (c / W) | 0) * W + isoCX(T, c % W, (c / W) | 0), X, Y, Z, a, dy, b, tMax - t); if (r && !went) { hitX = X + a * hitT; hitY = Y + dy * hitT; hitZ = Z + b * hitT; went = true; } hitT += t; return r;
+}
 
 // --- the round staircase. All of it but the column is one shape, and a ray asks for it once, when it gets to one of its cells
 let round = new Uint8Array(0), RX = 0, RZ = 0, RY = 0, RIM = 0, RUP = false, RLOW = 0, RHIGH = 0, ROFF = 0, rT = 0, rSide = 0;
@@ -71,7 +81,7 @@ function roundHit(ox: number, oy: number, oz: number, dx: number, dy: number, dz
 }
 
 function setupScene(s: Sheet, m: MeshResult): void {
-  W = s.w; H = s.h; setupRound(s);
+  W = s.w; H = s.h; setupRound(s); setupDeep(s);
   const n = W * H;
   blk = new Uint8Array(n * 4); elo = new Float32Array(n * 4); ehi = new Float32Array(n * 4);
   flo = new Float32Array(n); cei = new Float32Array(n); inc = new Uint8Array(n); gra = new Float32Array(s.tilt.some((t) => t) ? n * 4 : 0); elo2 = new Float32Array(gra.length); ehi2 = new Float32Array(gra.length);
@@ -146,7 +156,7 @@ function trace(cell: number, ox: number, oy: number, oz: number, dx: number, dy:
   const ddx = dx !== 0 ? CELL * Math.abs(ix) : INF, ddz = dz !== 0 ? CELL * Math.abs(iz) : INF;
   if (tx < 0) tx = 0; if (tz < 0) tz = 0;
   const wsx = dx > 0 ? 1 : 3, wsz = dz > 0 ? 2 : 0;
-  let ya = oy, rd = false;
+  let ya = oy, rd = false; went = false;
   for (let guard = 0; guard < 400; guard++) {
     const xf = tx < tz, te = xf ? tx : tz, yb = oy + dy * te;
     let th = INF, side = -1;
@@ -160,7 +170,7 @@ function trace(cell: number, ox: number, oy: number, oz: number, dx: number, dy:
       const t = hitPrim(occList[q], ox, oy, oz, dx, dy, dz);
       if (t < th) { th = t; side = 6; }
     }
-    if (side >= 0 && th <= te + 1e-4) { if (th >= tMax) return false; hitCell = c; hitSide = side; hitT = th; return true; }
+    if (side >= 0 && th <= te + 1e-4) { if (th >= tMax) return false; if (hol && hol[c] && (side === 4 || side === 5)) return through(c, ox, oy, oz, dx, dy, dz, th, tMax); hitCell = c; hitSide = side; hitT = th; return true; }
     if (te >= tMax) return false;
     const d = xf ? wsx : wsz, b = blk[c * 4 + d];
     if (b !== 0) {
@@ -175,13 +185,19 @@ function trace(cell: number, ox: number, oy: number, oz: number, dx: number, dy:
 }
 
 // --- lights
-interface L2 { d: LightDef; pts: Float32Array; n: number; area: number; cell: number; r2: number; lum: number; col: V3 }
+interface L2 { /** one that hangs on another storey */ far?: boolean; d: LightDef; pts: Float32Array; n: number; area: number; cell: number; r2: number; lum: number; col: V3 }
 let LT: L2[] = [];
 let lightCell: number[][] = [];
 
-function setupLights(m: MeshResult): void {
+/** the same lamps on the storeys next to this one, if they hang close enough to an opening for their light to come through it */
+function images(s: Sheet, l: LightDef[]): LightDef[] {
+  const D = s.deep, o: LightDef[] = []; if (!D || !hol) return o; let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1; for (let c = 0; c < hol.length; c++) if (hol[c]) { const x = c % W, z = (c / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1); }
+  for (const n of [-2, -1, 1, 2]) { const T = storeys(D.T, -n), y = (T.ty ?? 0) / 100; for (const d of l) { const x = d.x / CELL, z = d.z / CELL, off = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)) * CELL; if (d.sun || off > (Math.abs(n) > 1 ? 0.7 : 3) || Math.abs(y) - D.high > d.range) continue; const turn = (v: V3): V3 => [rotVX(T.k, v[0], v[2]), v[1], rotVZ(T.k, v[0], v[2])]; o.push({ ...d, x: isoPX(T, x, z) * CELL, y: d.y + y, z: isoPZ(T, x, z) * CELL, u: turn(d.u), v: turn(d.v), n: turn(d.n) }); } }
+  return o;
+}
+function setupLights(s: Sheet, m: MeshResult): void {
   LT = []; lightCell = Array.from({ length: W * H }, () => []);
-  for (const d of m.lights) {
+  const more = images(s, m.lights); for (const d of [...m.lights, ...more]) {
     const pts: number[] = [];
     let area: number;
     if (d.kind === 0) {
@@ -196,7 +212,7 @@ function setupLights(m: MeshResult): void {
       const r = d.r * 0.8;
       for (const q of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) pts.push(d.x + q[0] * r, d.y + q[1] * r, d.z + q[2] * r);
     }
-    const l: L2 = { d, pts: new Float32Array(pts), n: pts.length / 3, area, cell: 0, r2: d.range * d.range, lum: (d.col[0] + d.col[1] + d.col[2]) / 3, col: d.col };
+    const l: L2 = { far: LT.length >= m.lights.length, d, pts: new Float32Array(pts), n: pts.length / 3, area, cell: 0, r2: d.range * d.range, lum: (d.col[0] + d.col[1] + d.col[2]) / 3, col: d.col };
     const id = LT.push(l) - 1;
     const x0 = Math.max(0, Math.floor((d.x - d.range) / CELL)), x1 = Math.min(W - 1, Math.floor((d.x + d.range) / CELL));
     const z0 = Math.max(0, Math.floor((d.z - d.range) / CELL)), z1 = Math.min(H - 1, Math.floor((d.z + d.range) / CELL));
@@ -311,11 +327,11 @@ function spots(cell: number, x: number, y: number, z: number, n: V3 | null): voi
 /** occluders within reach of each light, as spheres: x y z r */
 let lightOcc: Float32Array[] = [];
 function setupBeams(m: MeshResult): void {
-  lightOcc = LT.map((l) => { const o: number[] = []; if (RUP && Math.hypot(RX - l.d.x, RZ - l.d.z) < l.d.range + 3) o.push(RX, (RIM - 0.6) / 2, RZ, Math.hypot(TREAD, (RIM + 0.6) / 2)); for (const q of m.occ) { const r = Math.hypot(q.hx, q.hy, q.hz), dx = q.x - l.d.x, dz = q.z - l.d.z; if (Math.hypot(dx, dz) - r < l.d.range) o.push(q.x, q.y, q.z, r); } return new Float32Array(o); });
+  lightOcc = LT.map((l) => { const o: number[] = []; if (l.far) return new Float32Array(0); if (RUP && Math.hypot(RX - l.d.x, RZ - l.d.z) < l.d.range + 3) o.push(RX, (RIM - 0.6) / 2, RZ, Math.hypot(TREAD, (RIM + 0.6) / 2)); for (const q of m.occ) { const r = Math.hypot(q.hx, q.hy, q.hz), dx = q.x - l.d.x, dz = q.z - l.d.z; if (Math.hypot(dx, dz) - r < l.d.range) o.push(q.x, q.y, q.z, r); } return new Float32Array(o); });
 }
 /** could anything free-standing sit between a face (sphere x,y,z,rf) and light li? */
 function beam(li: number, x: number, y: number, z: number, rf: number): boolean {
-  const l = LT[li], o = lightOcc[li], dx = l.d.x - x, dy = l.d.y - y, dz = l.d.z - z, dd = dx * dx + dy * dy + dz * dz || 1, rl = l.d.kind ? l.d.r : Math.sqrt(l.area) * 0.75;
+  const l = LT[li]; if (l.far) return true; const o = lightOcc[li], dx = l.d.x - x, dy = l.d.y - y, dz = l.d.z - z, dd = dx * dx + dy * dy + dz * dz || 1, rl = l.d.kind ? l.d.r : Math.sqrt(l.area) * 0.75;
   for (let i = 0; i < o.length; i += 4) {
     const px = o[i] - x, py = o[i + 1] - y, pz = o[i + 2] - z; let t = (px * dx + py * dy + pz * dz) / dd; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ex = px - dx * t, ey = py - dy * t, ez = pz - dz * t, R = o[i + 3] + rf + (rl - rf) * t; if (ex * ex + ey * ey + ez * ez < R * R) return true;
@@ -363,7 +379,7 @@ const SHAFT: V3 = [0.066, 0.064, 0.056];
 const FAINT = 0.06;
 export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const t0 = Date.now(), tMark = [t0];
-  setupScene(s, m); setupLights(m); const film = LT.some((l) => l.d.flick === FILM), sense = !film && LT.some((l) => l.d.flick === SENSE), shows = film || sense, over = film || LT.some((l) => l.d.up); setupBeams(m); setupSun(m);
+  setupScene(s, m); setupLights(s, m); const film = LT.some((l) => l.d.flick === FILM), sense = !film && LT.some((l) => l.d.flick === SENSE), shows = film || sense, over = film || LT.some((l) => l.d.up); setupBeams(m); setupSun(m);
   const n = W * H, SL = 32, area = new Map(s.rooms.map((r) => [r.id, r.biome])), moods = new Map(s.rooms.map((r) => [r.id, moodOf(r)])), home = homes(s);
   const irr = new Float32Array(n * SL * 3), rad = new Float32Array(n * SL * 3), alb = new Float32Array(n * 6 * 3), radF = new Float32Array(shows ? n * SL : 1), front = new Float32Array(shows ? n : 1);
   for (let c = 0; c < n; c++) {
@@ -381,6 +397,8 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     const f = fAt(c, x, z); let r = Math.floor(((y - f) / (cAt(c, x, z) - f)) * 3); r = r < 0 ? 0 : r > 2 ? 2 : r;
     return c * SL + 8 + side * 6 + r * 2 + (u > 0.5 ? 1 : 0);
   };
+  /** the patch the last ray has ended on */
+  const met = (x: number, y: number, z: number, dx: number, dy: number, dz: number): number => (went ? patchOf(hitCell, hitSide, hitX, hitY, hitZ) : patchOf(hitCell, hitSide, x + dx * hitT, y + dy * hitT, z + dz * hitT));
   const pidx: number[] = [], ppos: number[] = [], pn: number[] = [], pcell: number[] = [];
   const IN = HALF + 0.03;
   for (let c = 0; c < n; c++) {
@@ -420,7 +438,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     for (let q = 0; q < PR; q++) {
       const dx = D[q * 3], dy = D[q * 3 + 1], dz = D[q * 3 + 2];
       let h = -1;
-      if (trace(c, x, y, z, dx, dy, dz, 60)) h = hitSide === 6 && !inside(hitCell, y + dy * hitT) ? -2 - hitCell : patchOf(hitCell, hitSide, x + dx * hitT, y + dy * hitT, z + dz * hitT);
+      if (trace(c, x, y, z, dx, dy, dz, 60)) h = hitSide === 6 && !inside(hitCell, y + dy * hitT) ? -2 - hitCell : met(x, y, z, dx, dy, dz);
       hits[i * PR + q] = h;
     }
   }
@@ -475,7 +493,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     for (let q = 0; q < HN; q++) {
       const dx = D[q * 3], dy = D[q * 3 + 1], dz = D[q * 3 + 2];
       if (!trace(c, x, y, z, dx, dy, dz, 60)) continue;
-      if (hitSide === 6 && !inside(hitCell, y + dy * hitT)) back(hitCell * SL, 0.6); else back(patchOf(hitCell, hitSide, x + dx * hitT, y + dy * hitT, z + dz * hitT), 1);
+      if (hitSide === 6 && !inside(hitCell, y + dy * hitT)) back(hitCell * SL, 0.6); else back(met(x, y, z, dx, dy, dz), 1);
       r += RB[0]; g += RB[1]; b += RB[2]; m += RB[3];
     }
     out[o] = r / HN; out[o + 1] = g / HN; out[o + 2] = b / HN; out[o + 3] = m / HN;
@@ -563,7 +581,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     p = new Float32Array(24); let x = ix * GS + 0.2, z = iz * GS + 0.2; const w = new Float32Array(6), y = Math.min(cAt(c, x, z) - 0.05, Math.max(fAt(c, x, z) + 0.05, iy * GS + 0.1)); if (inside(c, y)) { const r = Math.hypot(x - RX, z - RZ), k = r > HOLE - 0.1 ? (HOLE - 0.1) / r : r < CORE + 0.1 && r > 1e-6 ? (CORE + 0.1) / r : 1; x = RX + (x - RX) * k; z = RZ + (z - RZ) * k; } const c1 = cellAt(x, z, c), lit = sunny && spotCell[c].length > 0; if (lit) spots(c, x, y, z, null); else spotNo++;
     for (let k = 0; k < 56; k++) {
       const dx = sphereDirs[k * 3], dy = sphereDirs[k * 3 + 1], dz = sphereDirs[k * 3 + 2]; let r = 0, g = 0, bl = 0, m = 0;
-      if (trace(c1, x, y, z, dx, dy, dz, 60)) { const oc = hitSide === 6 && !inside(hitCell, y + dy * hitT); back(oc ? hitCell * SL : patchOf(hitCell, hitSide, x + dx * hitT, y + dy * hitT, z + dz * hitT), oc ? 0.5 : 1); r = RB[0]; g = RB[1]; bl = RB[2]; m = RB[3]; }
+      if (trace(c1, x, y, z, dx, dy, dz, 60)) { const oc = hitSide === 6 && !inside(hitCell, y + dy * hitT); back(oc ? hitCell * SL : met(x, y, z, dx, dy, dz), oc ? 0.5 : 1); r = RB[0]; g = RB[1]; bl = RB[2]; m = RB[3]; }
       for (let f = 0; f < 6; f++) { const ct = (f < 2 ? dx : f < 4 ? dy : dz) * (f & 1 ? -1 : 1); if (ct <= 0) continue; w[f] += ct; p[f * 3] += r * ct; p[f * 3 + 1] += g * ct; p[f * 3 + 2] += bl * ct; p[18 + f] += m * ct; }
     }
     for (let f = 0; f < 6; f++) { p[18 + f] /= w[f] || 1; for (let q1 = 0; q1 < 3; q1++) p[f * 3 + q1] = p[f * 3 + q1] / (w[f] || 1) + (lit ? SB[f * 3 + q1] : 0); }

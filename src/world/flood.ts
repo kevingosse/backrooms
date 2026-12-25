@@ -5,6 +5,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import type { Built } from '../build/built.ts';
 import { CELL, EDGE_HI, EDGE_LO, E_OPEN, E_WALL, Sheet, ceilAt, floorAt, getEdge, isOpen } from './sheet.ts';
+import { hollow } from './deep.ts';
 import { fence, inShaft } from './spiral.ts';
 
 /** places to stand along one side of a cell */
@@ -22,7 +23,7 @@ export function passable(s: Sheet, x: number, z: number, d: number, y: number, p
 export const wound = (s: Sheet, c: number, x: number, z: number): boolean => !!s.spiral && inShaft(s, c) && (!s.spiral.up || fence(s.spiral, x, z, s.floorH[c] / 100, RAD, STEP, BODY) !== null);
 /** the 36 places of cell c: 1 where a body fits */
 export function room36(b: Ground, c: number, o: Uint8Array): Uint8Array {
-  const s = b.sheet, x = c % s.w, z = (c / s.w) | 0, y = s.floorH[c] / 100, N = SUB, at = (i: number): number => (i + 0.5) / N, hilly = s.tilt[c] !== 0; o.fill(1);
+  const s = b.sheet, x = c % s.w, z = (c / s.w) | 0, y = s.floorH[c] / 100, N = SUB; if (hollow(s, c)) return o.fill(0); const at = (i: number): number => (i + 0.5) / N, hilly = s.tilt[c] !== 0; o.fill(1);
   const high = (i: number, j: number): number => (hilly ? floorAt(s, c, (x + at(i)) * CELL, (z + at(j)) * CELL) / 100 : y), easy = [0, 1, 2, 3].map((d) => !hilly && !(isOpen(s, x + DX[d], z + DZ[d]) && s.tilt[c + DX[d] + DZ[d] * s.w])), all = [0, 1, 2, 3].map((d) => easy[d] && passable(s, x, z, d, y));
   const side = (d: number, i: number, j: number): boolean => (easy[d] ? all[d] : passable(s, x, z, d, high(i, j), (x + at(i)) * CELL, (z + at(j)) * CELL));
   for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { if (!side(0, i, j)) o[j * N + i] = 0; if (!side(2, i, N - 1 - j)) o[(N - 1 - j) * N + i] = 0; if (!side(3, j, i)) o[i * N + j] = 0; if (!side(1, N - 1 - j, i)) o[i * N + N - 1 - j] = 0; }

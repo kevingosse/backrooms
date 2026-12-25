@@ -149,6 +149,8 @@ export interface Sheet {
   sun?: { x: number; y: number; z: number; r: number; box: [number, number, number, number] };
   /** the round staircase, if it comes through the ceiling or the floor of this place */
   spiral?: Spiral;
+  /** it goes on in itself, further down and further up */
+  deep?: import('./deep.ts').Deep;
   /** what was cut out of the room somebody was standing in, see SheetSpec.lift */
   cut?: unknown;
   desc: Uint32Array[];

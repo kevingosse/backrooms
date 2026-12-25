@@ -4,6 +4,7 @@
  * same descriptors over this set, and walls end at the same ones of its nodes, the images are the same.
  */
 import { TAU } from '../core/math.ts';
+import { hollow } from './deep.ts';
 import { CELL, E_WALL, HALF, Sheet, ceilAt, floorAt, surface } from './sheet.ts';
 
 const NB = 720;
@@ -123,7 +124,7 @@ export class VisibleSet {
         this.pass((px + dx * t) / CELL, line * (W + 1) + x, line * (W + 1) + x + 1, t);
       }
       // looking past the next cell altogether. But where its ceiling or its floor makes a step, that step is in view, and only the next cell knows about it
-      if (!flat) {
+      if (!flat && !(s.deep && hollow(s, c))) { // over an opening in the floor, and under one in the ceiling, nothing is in the way
         const it = s.tilt[c] || s.tilt[from], X = px + dx * t, Z = pz + dz * t, soft = it ? 0.06 + t * BIN * 0.6 : 0.06, f = (it ? Math.max(floorAt(s, c, X, Z), floorAt(s, from, X, Z)) : s.floorH[c]) / 100 - soft, h = (it ? Math.min(ceilAt(s, c, X, Z), ceilAt(s, from, X, Z)) : s.ceilH[c]) / 100 + soft;
         if (eye + lo * t < f) lo = (f - eye) / t; if (eye + hi * t > h) hi = (h - eye) / t;
         if (rl <= rh) { if (re + rl * t < f) rl = (f - re) / t; if (re + rh * t > h) rh = (h - re) / t; }

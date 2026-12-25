@@ -18,6 +18,7 @@ import { DIM, SKY } from './gen.ts';
 import type { PropParams } from './registry.ts';
 import { AttractorDef, Opt, Site, ceilY } from './site.ts';
 import { NAMED } from './named.ts';
+import { STOREYS } from './storeys.ts';
 import { putUp, upFrom } from './wind.ts';
 import { FIRST, STEPS } from '../world/spiral.ts';
 import { FURNITURE, GRAPHITE } from './props_drawn.ts';
@@ -580,6 +581,7 @@ const L: AttractorDef[] = [
     },
   },
   ...NAMED,
+  ...STOREYS,
 ];
 export const ATTRACTORS: Record<string, AttractorDef> = Object.fromEntries(L.map((a) => [a.id, a]));
 export const ATTRACTOR_IDS = L.map((a) => a.id);
