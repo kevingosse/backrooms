@@ -108,6 +108,10 @@ export class Sensor {
     const far = Math.ceil(38 / Math.min(q.px, q.pz)), i0 = Math.round((P.x - q.ox) / q.px), j0 = Math.round((P.z - q.oz) / q.pz), l: [number, number][] = []; for (let j = j0 - far; j <= j0 + far; j++) for (let i = i0 - far; i <= i0 + far; i++) { const x = q.ox + i * q.px, z = q.oz + j * q.pz, d = Math.hypot(x - P.x, z - P.z); if (d > 18 && d < 40 && this.has(q, i, j) && this.seen(x, z, 0.6)) l.push([x, z]); }
     if (l.length) { const [x, z] = this.r.pick(l); go(x, z, 1); }
   }
+  /** which way it runs: away from them, but not right into a wall, and rather where they can see it. a: straight away from them */
+  private away(q: Grid, o: Other, a: number): number {
+    const s = this.G.cur.s!; let best = -1e9, to = a; for (let k = -5; k < 6; k++) { const b = a + k * 0.24; let n = 0; for (let r = 2; r < 32; r += 2) { const x = o.x + Math.sin(b) * r, z = o.z - Math.cos(b) * r, c = this.cell(x, z); if (c < 0 || s.room[c] !== q.room) break; n += this.seen(x, z, 0.85) ? 1 : 0.15; } n -= Math.abs(k) * 0.35; if (n > best) { best = n; to = b; } } return to;
+  }
   private over(): void { this.who = null; this.due = this.stay + lerp(120, 45, this.dial); }
   private other(q: Grid, dt: number, moves: boolean): void {
     const G = this.G, P = G.P, D = Math.max(q.px, q.pz); let o = this.who;
@@ -123,11 +127,11 @@ export class Sensor {
       if (!l.length) return; [o.x, o.z] = this.r.pick(l); const k = Math.hypot(o.x - mx, o.z - mz), next = this.above(q, mx + ((o.x - mx) / k) * D, mz + ((o.z - mz) / k) * D); if (!next || (next[0] === mine[0] && next[1] === mine[1])) return; o.gx = q.ox + next[0] * q.px; o.gz = q.oz + next[1] * q.pz; o.at = 1; o.t = o.far = 0; return;
     }
     if (o.at < 5 && moves) { // it had taken them for nobody
-      if (d > 16) { o.at = 0; o.s = 1; o.bx = o.x - P.x; o.bz = o.z - P.z; return; } const k = d > 1 ? d : 0, x = k ? (o.x - P.x) / k : Math.sin(P.yaw), z = k ? (o.z - P.z) / k : -Math.cos(P.yaw); o.at = 5; o.t = o.far = 0; o.gx = o.x + x * 60; o.gz = o.z + z * 60;
+      if (d > 16) { o.at = 0; o.s = 1; o.bx = o.x - P.x; o.bz = o.z - P.z; return; } const a = this.away(q, o, d > 1 ? Math.atan2(o.x - P.x, -(o.z - P.z)) : P.yaw); o.at = 5; o.t = o.far = 0; o.gx = o.x + Math.sin(a) * 60; o.gz = o.z - Math.cos(a) * 60;
     }
     if (o.at === 1) { if (this.pass(q, o, dt, d > 13 ? 1.9 : COME)) { o.at = 2; o.t = 0; } }
     else if (o.at === 2) { this.pass(q, o, dt, COME); if (o.t > 4.5) { const l = this.above(q, P.x, P.z); if (!l) { this.over(); return; } o.at = 3; o.t = o.far = 0; o.gx = q.ox + l[0] * q.px; o.gz = q.oz + l[1] * q.pz; } }
-    else if (o.at === 3) { const x = o.gx - o.x, z = o.gz - o.z, k = Math.hypot(x, z); if (k > 0.3) { o.bx = x / k; o.bz = z / k; } if (this.pass(q, o, dt, COME)) this.met.here += dt; else o.t = 0; if (o.t > 3.5) { o.at = 4; o.t = o.far = 0; o.gx = o.x + o.bx * 32; o.gz = o.z + o.bz * 32; } }
+    else if (o.at === 3) { const x = o.gx - o.x, z = o.gz - o.z, k = Math.hypot(x, z); if (k > 0.3) { o.bx = x / k; o.bz = z / k; } if (this.pass(q, o, dt, COME)) { this.met.here += dt; this.notice(q, P.x, P.z); /* all of the light that is theirs. They have not moved */ } else o.t = 0; if (o.t > 3.5) { o.at = 4; o.t = o.far = 0; o.gx = o.x + o.bx * 32; o.gz = o.z + o.bz * 32; } }
     else { if (o.at === 5 && see) this.met.ran += dt; const c = this.cell(o.x, o.z); if (this.pass(q, o, dt, o.at === 5 ? RUN : COME) || c < 0 || G.cur.s!.room[c] !== q.room || o.far > 45) this.over(); }
   }
   update(dt: number): void {
