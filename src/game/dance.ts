@@ -18,6 +18,7 @@ import { CELL } from '../world/sheet.ts';
 import type { PropInst } from '../world/sheet.ts';
 import { APART, BAR, COUPLES, couple, notes } from '../world/waltz.ts';
 import type { Game } from './game.ts';
+import { sees } from './look.ts';
 import type { Place } from './world.ts';
 
 /** the one who has nobody */
@@ -57,11 +58,7 @@ export class Dance {
   }
 
   /** could it be in the picture, or its shadow? */
-  private sees(o: Floor, x: number, z: number, R: number, more = 0.05): boolean {
-    const G = this.G, P = G.P, s = G.cur.s!, X = o.x + x, Z = o.z + z, dx = X - P.camX, dz = Z - P.camZ, d = Math.hypot(dx, dz), w = R * 1.9;
-    if (d > w) { const u = Math.cos(P.pitch) - G.tanV * Math.abs(Math.sin(P.pitch)), half = u < 0.05 ? Math.PI : Math.atan2(G.tanV * G.aspect, u); if (Math.abs(wrapPi(Math.atan2(dx, -dz) - P.yaw)) > half + Math.asin(w / d) + more) return false; }
-    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = Math.floor((X + i * R) / CELL), b = Math.floor((Z + j * R) / CELL); if (a >= 0 && b >= 0 && a < s.w && b < s.h && G.vis.has(b * s.w + a)) return true; } return false;
-  }
+  private sees(o: Floor, x: number, z: number, R: number, more = 0.05): boolean { return sees(this.G, o.x + x, o.z + z, R, more, R * 1.9); }
   private any(o: Floor, l: ArrayLike<number>[], more?: number): boolean { return o.list.some((e) => this.sees(o, l[e.n][0], l[e.n][1], e.R, more)); }
   private asBuilt(o: Floor): number[][] { return o.list.map((e) => [e.x, e.z]); }
   /** can they see one of the mirrors from the front? And themselves in it, if they were to be seen in there? */

@@ -46,7 +46,7 @@ export const NAMED: AttractorDef[] = [
     id: 'rest', name: 'REST ROOM', biome: CLINIC, w: 12, h: 7, note: 9, revs: 5, thing: ['resting', 'sleepless', 'slip'],
     build(g, R, x, z, rev, r) {
       const S = new Site(g, R, x, z, r).skin(M.twoTone, M.vctGreen, M.ceilW, 285).rect(0, 0, 12, 7), v = Math.min(4, rev), wool = [0xa3b9c4, 0xc4a98c, 0xaab58e, 0xc08f88, 0xa3a7c0];
-      S.port(0, 3, 3, E_DOOR).port(11, 3, 1, E_DOOR).port(11, 0, 0, E_DOOR); S.lights('dome', 5, 3, 1, 2, 26, 0, undefined, 7); R.mood = 'rest';
+      S.port(0, 3, 3, E_DOOR).port(11, 3, 1, E_DOOR).port(11, 0, 0, E_DOOR); S.lights('dome', 5, 3, 1, 2, 46, 0, undefined, 7); R.mood = 'rest';
       // whose bed it is, and from which version on they are up: a chair, a lamp, a door, a table, a telephone; a broom, a clock, a stand, a suitcase. The last one is not taken
       const beds: [number, number][] = [[0, 1], [1, 2], [3, 3], [5, 4], [7, 9], [2, 2], [4, 9], [6, 3], [8, 3], [-1, 9]];
       beds.forEach(([k, up], i) => { const north = i < 5, a = 1 + (i % 5) * 2, gone = v >= up, mine = k < 0, o = { ident: up < 9 || mine, seed: 3 + i }; S.wall(a, north ? 0 : 6, north ? 0 : 2, 'resting', { k: mine && v === 4 ? 20 : k, c: wool[(i * 3) % 5], ...(gone || (mine && v === 3) ? { up: 1 } : {}), ...(mine ? { t: v === 4 ? 'VISITING HOURS|ARE OVER.' : 'RESERVED' } : gone ? { t: 'CANNOT SLEEP' } : {}) }, 0, 0, { ...o, out: 0.02 }); });

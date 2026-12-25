@@ -57,7 +57,7 @@ const SEAT = 0.49; export const TOP = 0.745;
 
 /** MEMBER. A chair for people who decide things, and who is sitting on it. k: which of BOARDS, CHAIR: the chair, -1: nobody. cut: it has been decided. dust: what is left of them. Everything above the star turns (loose part 0), and what looks towards -z looks at the table */
 defProp('member', (b, p, r) => {
-  const k = num(p, 'k', 0), c = num(p, 'c', 0x4a1d16), head = k === CHAIR ? 1.16 : 1; b.tess = 0.14; b.mat(M.pMetal, 0xb4b7b6);
+  const k = num(p, 'k', 0), c = num(p, 'c', 0x3c241d), head = k === CHAIR ? 1.16 : 1; b.tess = 0.14; b.mat(M.pMetal, 0xb4b7b6);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3, x = Math.cos(a), z = Math.sin(a); b.tube([[0, 0.115, 0], [x * 0.15, 0.1, z * 0.15], [x * 0.31, 0.072, z * 0.31]], (t) => 0.021 - 0.008 * t, 8); b.mat(M.pPlastic, 0x1a1a1b).sphere(x * 0.31, 0.033, z * 0.31, 0.028, 0.032, 0.028, 10).mat(M.pMetal, 0xb4b7b6); } b.cyl([0, 0.08, 0], [0, SEAT - 0.12, 0], 0.028, 0.022, 14);
   const from = b.verts; b.mat(M.pPlastic, 0x1b1a19).box(0, SEAT - 0.115, 0.01, 0.34, 0.035, 0.34, { b: 0.01 }); b.mat(M.pPlastic, c); cushion(b, 0, SEAT - 0.055, 0, 0.56, 0.12, 0.54);
   const hb = 0.82 * head; b.push(0, SEAT - 0.06 + hb / 2, 0.278, 0, 97); cushion(b, 0, 0, 0, 0.56, 0.11, hb); cushion(b, 0, -0.035, -hb * 0.36, 0.44, 0.075, 0.16); b.mat(M.pPlastic, mix(c, 0, 0.35)); for (const x of [-0.14, 0, 0.14]) for (const z of [-0.09, 0.09, 0.24]) b.sphere(x, -0.054, z * head, 0.011, 0.006, 0.011, 8); b.pop();
@@ -82,7 +82,7 @@ function half(b: MB, o: Board, r: RNG, low: boolean): void {
 /** THE TABLE. l: long, w: wide. As they are, narrower towards the ends, so that everybody can see everybody */
 defProp('boardtable', (b, p) => {
   const L = num(p, 'l', 8.4), W = num(p, 'w', 1.7), at = (y: number) => (u: number, v: number): V3 => [v, y, u], wide = (v: number, d = 0): number => (W / 2) * (1 - 0.24 * Math.pow((2 * v) / L, 2)) - d; b.tess = 0.3;
-  b.mat(M.pWood, 0x8a4f2a); skin(b, (u, v) => Math.max(Math.abs(u) - wide(v), Math.abs(v) - L / 2), at(TOP), [-W / 2 - 0.02, -L / 2 - 0.03, W / 2 + 0.02, L / 2 + 0.03], 12, 60, { rim: at(TOP - 0.05), uv: [1, 1] });
+  b.mat(M.pWood, 0x7f5636); skin(b, (u, v) => Math.max(Math.abs(u) - wide(v), Math.abs(v) - L / 2), at(TOP), [-W / 2 - 0.02, -L / 2 - 0.03, W / 2 + 0.02, L / 2 + 0.03], 12, 60, { rim: at(TOP - 0.05), uv: [1, 1] });
   b.mat(M.pPlastic, 0x243a2e); skin(b, (u, v) => Math.max(Math.abs(u) - wide(v, 0.56), Math.abs(v) - L / 2 + 0.7), at(TOP + 0.0012), [-W / 2, -L / 2, W / 2, L / 2], 10, 44, {}); b.mat(M.pMetal, 0xa8843e); for (const e of [0.565, 0.55]) skin(b, (u, v) => Math.abs(Math.max(Math.abs(u) - wide(v, e), Math.abs(v) - L / 2 + e + 0.14)) - 0.0022, at(TOP + 0.0018), [-W / 2, -L / 2, W / 2, L / 2], 130, 90, {});
   b.mat(M.pWood, 0x5d3319); const n = L > 6 ? 3 : 2; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * ((L - 2.4) / (n - 1)); b.box(x, (TOP - 0.05) / 2, 0, 0.16, TOP - 0.05, 0.62, { b: 0.01, skip: 'yY' }); b.box(x, 0.035, 0, 0.5, 0.07, 0.86, { b: 0.012, skip: 'y' }); b.occBox(x, 0.36, 0, 0.3, 0.68, 0.7); }
   b.box(0, TOP - 0.12, 0, L - 2.2, 0.12, 0.05, { b: 0.004, skip: 'Y' }); b.occBox(0, TOP - 0.03, 0, L * 0.98, 0.06, W * 0.94); b.occBox(0, 0.4, 0, L * 0.94, 0.7, W * 0.5, { light: false });
