@@ -41,6 +41,8 @@ export interface PropInst {
   id: number;
   /** cells its mesh touches; filled by the mesher */
   cells: number[];
+  /** solid ground it reaches into, right through the wall; filled by the mesher */
+  over?: number[];
   /** part of what makes this room recognisable */
   ident: boolean;
   /** belongs to a hinge, a landmark or a shared fragment. Anything else that pokes into one of those is dropped by the mesher */
@@ -353,7 +355,7 @@ export function computeDescriptors(s: Sheet): void {
 export interface StampCell { x: number; z: number; f: number; c: number; /** see Sheet.tilt */ t: number; fm: number; cm: number; wm: number; wet: number; dye?: number; wave?: number; e: number[]; o: number }
 /** rim: x, z of corners where it takes more than the fragment to tell whether a wall ends there, and whether one does */
 /** room: what the rest of the room is like. next: the same for the rooms next door, by StampCell.o */
-export interface Stamp { cells: StampCell[]; props: PropInst[]; room: Fabric | null; next: Record<number, Fabric>; rim: [number, number, number][] }
+export interface Stamp { cells: StampCell[]; props: PropInst[]; room: Fabric | null; next: Record<number, Fabric>; rim: [number, number, number][]; /** what has to stay solid, or something would stick out of the wall there */ hold?: [number, number][] }
 
 /** the rim of these cells, see Stamp */
 export function rimOf(s: Sheet, cells: Iterable<number>): [number, number, number][] {
@@ -369,7 +371,7 @@ export function extractStamp(s: Sheet, cells: number[], room = 0): Stamp {
   const set = new Set(cells), sun = beams(s, true); if (sun) for (const c of cells) for (const q of sun(c)) if (s.open[q]) set.add(q);
   // things that reach out of the fragment take the floor they stand on with them, or they would end up inside a wall
   const reach: number[] = []; for (const p of s.props) if (p.cells.length > 1 && p.cells.some((c) => set.has(c))) for (const c of p.cells) if (!set.has(c) && s.open[c] && !s.ident[c]) reach.push(c);
-  if (room) for (const c of reach) set.add(c);
+  const seen = new Set(set); if (room) for (const c of reach) set.add(c);
   const out: Stamp = { cells: [], props: [], room: null, next: {}, rim: rimOf(s, set) };
   const rooms = new Map<number, number>();
   for (const c of set) {
@@ -380,7 +382,8 @@ export function extractStamp(s: Sheet, cells: number[], room = 0): Stamp {
     });
     rooms.set(s.room[c], (rooms.get(s.room[c]) ?? 0) + 1);
   }
-  for (const p of s.props) if (p.cells.some((c) => set.has(c))) out.props.push(p);
+  for (const p of s.props) if (p.cells.some((c) => seen.has(c)) || (p.cells.length && p.cells.every((c) => set.has(c)))) out.props.push(p); // what only touches the floor that has been taken along would lie about in the next room
+  const hold = new Set(out.props.flatMap((p) => p.over ?? [])); if (hold.size) out.hold = [...hold].map((c) => [c % s.w, (c / s.w) | 0]);
   let best = room || -1, bn = room ? 1e9 : 0;
   for (const [r, k] of rooms) if (k > bn) { bn = k; best = r; }
   const fabric = (id: number): Fabric | null => { const q = s.rooms.find((r) => r.id === id); return q ? { biome: q.biome, wm: q.wm, fm: q.fm, cm: q.cm, dye: q.dye, ceil: q.ceil, floor: q.floor, light: q.light, hall: q.hall } : null; };
@@ -390,12 +393,12 @@ export function extractStamp(s: Sheet, cells: number[], room = 0): Stamp {
 
 export function rotateProp(p: PropInst, T: Iso): PropInst {
   const x = isoPX(T, p.x / CELL, p.z / CELL) * CELL, z = isoPZ(T, p.x / CELL, p.z / CELL) * CELL;
-  return { ...p, x: snap(x), y: snap(p.y + (T.ty ?? 0) / 100), z: snap(z), yaw: (p.yaw + 90 * T.k) % 360, cells: [], fixed: true };
+  return { ...p, x: snap(x), y: snap(p.y + (T.ty ?? 0) / 100), z: snap(z), yaw: (p.yaw + 90 * T.k) % 360, cells: [], over: undefined, fixed: true };
 }
 
 /** can the stamp be laid into s with T? every target cell must be free, and so must the cells its open sides look into */
 export function stampFits(s: Sheet, st: Stamp, T: Iso, margin = 1): boolean {
-  const own = new Set<number>();
+  const own = new Set<number>(); if (st.hold) for (const [hx, hz] of st.hold) { const x = isoCX(T, hx, hz), z = isoCZ(T, hx, hz); if (x >= 0 && z >= 0 && x < s.w && z < s.h && s.open[z * s.w + x]) return false; }
   for (const c of st.cells) {
     const x = isoCX(T, c.x, c.z), z = isoCZ(T, c.x, c.z);
     if (x < margin || z < margin || x >= s.w - margin || z >= s.h - margin) return false;

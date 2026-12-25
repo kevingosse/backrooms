@@ -16,6 +16,8 @@ export const SAID: [string, string?][] = [
   ['TUESDAYS'], ['STAIRS, UP'], ['STAIRS, DOWN'], ['WINDOWS, NO VIEW'], ['VIEWS, NO WINDOW'], ['EXITS (3)'], ['CORNERS'], ['SPARE WALLS'], ['THE OTHER SIDE'], ['YELLOW'], ['FLOOR, 40 M'], ['SUMMER'], ['SMALL HOURS'], ['MORE DOORS'], ['NAMES'], ['DO NOT OPEN YET'], ['THIS DOOR'],
   ['HALF A DOG'], ['SKY, 3 ROLLS'], ['NOBODY'], ['LAST YEAR'], ['ROOM FOR ONE'], ['YOU'], ['WATER, DRY'], ['WRONG KEYS'], ['SHADOWS'], ['NOT THIS ONE'], ['LEFT SHOES'], ['FAR AWAY'], ['BEFORE'], ['SECOND FLOOR'], ['MONDAYS, USED'], ['WHAT IT WAS'],
 ];
+/** what can be heard through them */
+export const SOUNDS = SAID.flatMap((q) => (q[1] ? [q[1]] : []));
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 /** what is in the boxes */
 const BOXED = ['TUESDAYS', 'CORNERS', 'EXITS|3', 'ECHO|DAMAGED', 'KEYS|NO DOORS', 'WINDOWS|NO VIEW', 'LEFT SHOES', 'FLOOR|3 M', 'SMALL|HOURS', 'THE OTHER|HALF', 'RAIN|(DRY)', 'STAIRS|LOOSE', 'VOICES', 'LAST|WORDS', 'NAMES|A TO K', 'SPARE|YOU', 'KITCHEN', 'BOOKS', 'BOOKS|(BLANK)', 'HANDLE|WITH', 'EMPTY', 'EMPTY|(FULL)', 'HANDS', 'YELLOW'];
@@ -117,4 +119,3 @@ export function unit(D: Deco, u: Unit): void {
     case 'fire': { back('fireplace', 0, 0, {}); put('sofa', 0, L * 0.4, 180, { n: 1, c: 0x6b3f34 }); break; }
   }
 }
-void M;

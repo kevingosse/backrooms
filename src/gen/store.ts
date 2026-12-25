@@ -23,6 +23,8 @@ export const KEPT: Record<string, Need> = {
   nest: { n: 2, w: [2, 2], h: [2, 2], k: 2 }, tvs: { n: 2, w: [2, 3], h: [3, 3], k: 1.8 }, phone: { n: 2, w: [3, 3], h: [3, 3], k: 1.3 }, exits: { n: 2, w: [2, 2], h: [2, 3], k: 1.6 }, tub: { n: 1, w: [2, 2], h: [3, 3], k: 1.3 }, nothing: { n: 2, w: [2, 3], h: [2, 3], k: 1.5 },
   boxes: { n: 2, w: [2, 3], h: [2, 3], k: 2.6 }, stairs: { n: 2, w: [2, 2], h: [4, 4], k: 2 }, snowman: { n: 1, w: [2, 2], h: [2, 2], k: 1.3 }, fire: { n: 2, w: [3, 3], h: [3, 3], k: 1.2 },
 };
+/** in the order in which they are counted on the list */
+export const SCENES_KEPT = Object.keys(KEPT);
 /** areas whose rooms are not worth keeping: too large, or made of something else */
 const NOT = new Set([STORAGE, STUDIO, METRO, WEATHER, POOLS]);
 const mod = (a: number, n: number): number => ((a % n) + n) % n;

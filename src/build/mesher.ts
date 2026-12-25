@@ -203,7 +203,7 @@ export function buildMesh(s: Sheet): MeshResult {
     const mb = new MB();
     buildProp(mb, p.type, p.p, p.seed); if (p.p.gx || p.p.gz) mb.shear(+(p.p.gx ?? 0), +(p.p.gz ?? 0));
     mbs.push(mb);
-    const { sy, cy, X, Z } = place(p), nv = mb.verts, cells = new Set<number>();
+    const { sy, cy, X, Z } = place(p), nv = mb.verts, cells = new Set<number>(), over = new Set<number>();
     for (let i = 0; i < nv; i++) {
       const x = mb.p[i * 3], z = mb.p[i * 3 + 2], nx = mb.n[i * 3], nz = mb.n[i * 3 + 2];
       mb.p[i * 3] = X(x, z); mb.p[i * 3 + 1] += p.y; mb.p[i * 3 + 2] = Z(x, z);
@@ -217,10 +217,10 @@ export function buildMesh(s: Sheet): MeshResult {
       const a = mb.idx[i] * 3, b = mb.idx[i + 1] * 3, c = mb.idx[i + 2] * 3, P = mb.p;
       const x0 = Math.min(P[a], P[b], P[c]), z0 = Math.min(P[a + 2], P[b + 2], P[c + 2]), x1 = Math.max(P[a], P[b], P[c]), z1 = Math.max(P[a + 2], P[b + 2], P[c + 2]), T = HALF - 0.002;
       const ia = Math.floor((x0 + T) / CELL), ib = Math.floor((x1 - T) / CELL), ic = Math.floor((z0 + T) / CELL), id = Math.floor((z1 - T) / CELL);
-      markBox(x0 + 0.003, z0 + 0.003, x1 - 0.003, z1 - 0.003, (q) => { if (cells.has(q) || !s.open[q]) return; const x = q % s.w, z = (q / s.w) | 0; if ((x < ia && isFull(s, x, z, 1)) || (x > ib && isFull(s, x, z, 3)) || (z < ic && isFull(s, x, z, 2)) || (z > id && isFull(s, x, z, 0))) return; cells.add(q); });
+      markBox(x0 + 0.003, z0 + 0.003, x1 - 0.003, z1 - 0.003, (q) => { if (cells.has(q)) return; const x = q % s.w, z = (q / s.w) | 0; if (!s.open[q]) { if (x >= ia && x <= ib && z >= ic && z <= id) over.add(q); return; } if ((x < ia && isFull(s, x, z, 1)) || (x > ib && isFull(s, x, z, 3)) || (z < ic && isFull(s, x, z, 2)) || (z > id && isFull(s, x, z, 0))) return; cells.add(q); });
     }
     for (const [x, z] of mb.airs) { const a = X(x, z), b = Z(x, z); markBox(a, b, a, b, (q) => { if (s.open[q]) cells.add(q); }); }
-    p.cells = [...cells].filter((c) => s.open[c]).sort((a, b) => a - b);
+    p.cells = [...cells].filter((c) => s.open[c]).sort((a, b) => a - b); if (over.size) p.over = [...over];
   }
   // a chair leg reaching into a shared fragment from next door would tell the two copies of it apart
   const falls: number[] = []; const keep = s.props.map((p) => p.fixed || !p.cells.some((c) => s.frozen[c])); mbs = mbs.filter((_, i) => keep[i]); s.props = s.props.filter((_, i) => keep[i]);

@@ -288,7 +288,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
       const own = g.rooms.slice(R.id - 1); // more than one if there is something behind its walls
       if (spec.attractor.dye) { for (const Q of own) { Q.dye = spec.attractor.dye; for (const c of Q.cells) s.dye[c] = Q.dye; } steep(s); }
       for (const Q of own) for (const c of Q.cells) { s.frozen[c] = 1; for (let d = 0; d < 4; d++) if (!isOpen(s, g.X(c) + DX[d], g.Z(c) + DZ[d]) && !g.ports.some((p) => g.c(p.x, p.z) === c && p.d === d)) setEdge(s, g.X(c), g.Z(c), d, E_WALL); }
-      if (B) { const q = applyStamp(s, B.stamp, TX, R.id); nextDoor(g, R, B.stamp, TX, q.need, q.from); rim(B.stamp, TX); }
+      if (B) { const q = applyStamp(s, B.stamp, TX, R.id); g.hold(B.stamp, TX); nextDoor(g, R, B.stamp, TX, q.need, q.from); rim(B.stamp, TX); }
       if (door) { // whatever is behind that door reaches as far as the corridor we came out of
         const px = x + door.x, pz = z + door.z, N = g.roomAt(px, pz) ?? g.room('room', spec.biome); if (N.kind === 'attractor' || N.kind === 'hinge') throw new Retry('landmark door'); const e = () => r.irange(0, 2);
         if (!isOpen(s, px, pz)) for (const p of g.ports) if (p.room === R.id && Math.abs(p.x + DX[p.d] - px) + Math.abs(p.z + DZ[p.d] - pz) <= 2 && g.free(p.x + DX[p.d], p.z + DZ[p.d])) g.open(N, p.x + DX[p.d], p.z + DZ[p.d]);

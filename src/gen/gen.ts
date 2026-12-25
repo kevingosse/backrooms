@@ -452,12 +452,14 @@ export class Gen {
   // ------------------------------------------------------------------ stamps
 
   /** lay a stamp somewhere in the given window, any orientation, so many cm higher than it was. Returns the room and isometry. */
+  /** nothing may be opened where things that have come along reach through the wall */
+  hold(st: Stamp, T: Iso): void { if (st.hold) for (const [x, z] of st.hold) { const X = isoCX(T, x, z), Z = isoCZ(T, x, z); if (X >= 0 && Z >= 0 && X < this.W && Z < this.H) (this.rock ??= new Uint8Array(this.W * this.H))[Z * this.W + X] = 1; } }
   place(st: Stamp, R: Room, win: [number, number, number, number], tries = 160, want?: (T: Iso) => boolean, aim?: () => Iso, up = 0): { T: Iso; cells: number[]; need: number[]; from: number[] } | null {
     const r = this.r, a = st.cells[0];
     for (let i = 0; i < tries; i++) {
       let T: Iso; if (aim) T = aim(); else { T = { k: r.int(4), tx: 0, tz: 0 }; T.tx = r.irange(win[0], win[2]) - isoCX(T, a.x, a.z); T.tz = r.irange(win[1], win[3]) - isoCZ(T, a.x, a.z); }
-      if (!stampFits(this.s, st, T, this.M) || (want && !want(T)) || this.ports.some((p) => { const x = p.x + DX[p.d], z = p.z + DZ[p.d]; return st.cells.some((c) => isoCX(T, c.x, c.z) === x && isoCZ(T, c.x, c.z) === z); })) continue;
-      T.ty = up; const q = applyStamp(this.s, st, T, R.id); R.cells.push(...q.cells); return { T, ...q };
+      if (!stampFits(this.s, st, T, this.M) || (this.rock && st.cells.some((c) => this.rock![isoCZ(T, c.x, c.z) * this.W + isoCX(T, c.x, c.z)])) || (want && !want(T)) || this.ports.some((p) => { const x = p.x + DX[p.d], z = p.z + DZ[p.d]; return st.cells.some((c) => isoCX(T, c.x, c.z) === x && isoCZ(T, c.x, c.z) === z); })) continue;
+      T.ty = up; const q = applyStamp(this.s, st, T, R.id); this.hold(st, T); R.cells.push(...q.cells); return { T, ...q };
     }
     return null;
   }
