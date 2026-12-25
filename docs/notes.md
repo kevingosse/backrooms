@@ -116,6 +116,7 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 - Only one kind of light that changes per place: `tags.film` says which one, and `burns()` in `decor_beyond.ts` which things have one. 6 are windows that can be put out.
 - What is moved at run time goes into a `Moves` map: which thing, and either where to (`[dx, dz]`) or a `Turn`, which turns its loose parts about one axis, each by an angle of its own (`src/game/left.ts`, `swing.ts`, `seats.ts`). The thing is built the way it is at rest, and its descriptors say so, so whatever moves has to come back to exactly that. Until it has, and could be seen, it must be in the way of every swap (`inTheWay`). Angles are right-handed, yaw is not: a turn by a yaw of 30° is an angle of −30°.
 - The large version of the shader takes about ten seconds the first time. Nobody waits for it: they go in as soon as nothing in the first view needs it (`Game.soon`). What needs it is left out until it is ready, and after that until they have looked away once (`Renderer.settle`).
+- Printed ink is drawn over what is under it, and pulled a little towards the eye (`polygonOffset`), so that it does not fight with the paper. At a slant that is more than one thinks: whatever lies on top of the paper, like the tape that holds it, has to be 4 mm in front of it, or it depends on the rounding which of the two one sees, and that is different in every place.
 - `cast` is a reserved word. `uEye` is the camera. `hash()` returns exactly 1 for one pixel in 65,536. In loops use `textureLod`.
 
 ## Sound
@@ -130,4 +131,5 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 - Puppeteer gives up on a call after a few minutes. Start long loops in the page without waiting for them and ask now and then, as in `tools/rows.mjs`.
 - A test that runs out of time on a busy computer says nothing about the game. Run it again before you look for the fault.
 - A move that is not clean always has a cause. Three rare ones were only found after hours of walking: `test/where.mjs` names the wall. An explanation counts once it reproduces the fault in the old build.
+- `test/soak.mjs` keeps a move that was not clean, as a picture and as a file with both places and where they stood (`torn-swap-<seed>` in the folder for temporary files). Have both places built and repeat that move sixty times, each time from a slightly different spot: what only happens now and then happens often enough there to be found, and to show afterwards that it is gone.
 - A long run is worth as much as the places it saw. Look at `saw` in the output of `test/soak.mjs` before you trust it.
