@@ -96,7 +96,7 @@ export class Others {
   }
   light(x: number, z: number): number[] {
     const G = this.G, s = G.cur.s!, b = G.cur.g!.b, t = s.tile; let X = Math.floor(x / CELL), Z = Math.floor(z / CELL); if (t) { X = t.x + ((((X - t.x) % t.w) + t.w) % t.w); Z = t.z + ((((Z - t.z) % t.h) + t.h) % t.h); }
-    const c = (Z * s.w + X) * 4, f = b.floorLight, a = f[c + 3] ?? 0; return [0, 1, 2].map((k) => (f[c + k] ?? 0) + a * G.lamp[k]);
+    const c = (Z * s.w + X) * 4, f = b.floorLight, a = (f[c + 3] ?? 0) * G.sensor.at(x, z); return [0, 1, 2].map((k) => (f[c + k] ?? 0) + a * G.lamp[k]);
   }
   private at(x: number, z: number): number { const s = this.G.cur.s!, X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X < 0 || Z < 0 || X >= s.w || Z >= s.h ? -1 : Z * s.w + X; }
   /** is one of them in view who would not be there any more in b? */

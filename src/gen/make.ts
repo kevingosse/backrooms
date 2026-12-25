@@ -21,6 +21,7 @@ import { CabinStyle, glow, inFront, layCabin } from './cabin.ts';
 import { RotorStyle, keep, layRotor } from './rotor.ts';
 import { WellStyle, layWell } from './well.ts';
 import { layHead } from './wind.ts';
+import { EYE as SENSOR, doze } from './doze.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
 import { barred, between, solid, solidOutside } from './solid.ts';
@@ -110,7 +111,7 @@ export class Retry extends Error { constructor(why: string) { super(why); RETRIE
 export function makeSheet(spec: SheetSpec): Sheet {
   if (spec.lift) { const cut = cutRoom(spec.lift); if (spec.lift.tight && !cut.length) throw new Error('nothing in this room could stand on its own'); const s = makeSheet({ ...spec, lift: undefined, kin: [...cut, ...(spec.kin ?? [])] }); s.cut = cut; return s; }
   if (spec.attractor && spec.twins && !spec.own) spec = { ...spec, own: cutTwins(spec) };
-  const s = lay(spec); if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; if (s.cMat.includes(M.rainCeil) || s.fMat.includes(M.rainFloor)) s.tags.rain = 1; if (s.fMat.includes(M.snow) || s.props.some((p) => p.p.qs)) s.tags.snow = 1; const q = s.props.find((p) => p.type === 'bigsun'), R = s.rooms.find((r) => r.hall?.kind === 'sun'); if (q && R) { const a = (q.yaw * Math.PI) / 180; s.sun = { x: q.x + Math.sin(a) * SUN.out, y: q.y - SUN.foil, z: q.z - Math.cos(a) * SUN.out, r: SUN.r, box: [R.x0 * CELL + HALF, R.z0 * CELL + HALF, (R.x1 + 1) * CELL - HALF, (R.z1 + 1) * CELL - HALF] }; } return s;
+  const s = lay(spec); if (s.props.some((p) => p.p.fl === SENSOR)) s.tags.film = SENSOR; else if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; if (s.cMat.includes(M.rainCeil) || s.fMat.includes(M.rainFloor)) s.tags.rain = 1; if (s.fMat.includes(M.snow) || s.props.some((p) => p.p.qs)) s.tags.snow = 1; const q = s.props.find((p) => p.type === 'bigsun'), R = s.rooms.find((r) => r.hall?.kind === 'sun'); if (q && R) { const a = (q.yaw * Math.PI) / 180; s.sun = { x: q.x + Math.sin(a) * SUN.out, y: q.y - SUN.foil, z: q.z - Math.cos(a) * SUN.out, r: SUN.r, box: [R.x0 * CELL + HALF, R.z0 * CELL + HALF, (R.x1 + 1) * CELL - HALF, (R.z1 + 1) * CELL - HALF] }; } return s;
 }
 /** build the place once to find out what its landmark room looks like from the inside, and through its doors */
 function cutTwins(spec: SheetSpec): KinSpec[] {
@@ -139,9 +140,11 @@ export function vacate(s: Sheet, target: number): KinSpec | null {
   const stamp = extractStamp(s, cells, room), thing = new Set(def.thing), out = new Set(stamp.props.filter((p) => p.ident && thing.has(p.type))); if (!out.size) return null; stamp.props = stamp.props.filter((p) => !out.has(p)).map((p) => ({ ...p, ident: false }));
   const gone = new Set<number>(); for (const p of out) for (const c of p.cells) if (s.room[c] === room) gone.add(c); return { stamp, target, anchor: -1, x: a.x, z: a.z, yaw: a.yaw, gone: [...gone].map((c) => [c % s.w, (c / s.w) | 0]) };
 }
+/** the hall that is dark as long as nobody is in it, or -1 */
+export const asleep = (s: Sheet): number => s.rooms.find((R) => R.hall?.sense)?.id ?? -1;
 /** bad light stays where it is, and so do stairs, and what there is somebody behind. No use asking for a copy of such a room */
 export function bound(s: Sheet, room: number): boolean {
-  if (s.tags.flickRoom === room || (s.cabin && (s.cabin.room === room || s.room[inFront(s, s.cabin)] === room)) || s.rotor?.room === room || s.props.some((p) => (p.type === 'frosted' || p.p.glim) && s.room[p.cells[0]] === room)) return true; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room && (s.tilt[c] || s.cMat[c] === M.foilCeil /* there is one sun */)) return true; return false;
+  if (s.rooms.some((R) => R.id === room && R.hall?.sense) || (s.cabin && (s.cabin.room === room || s.room[inFront(s, s.cabin)] === room)) || s.rotor?.room === room || s.props.some((p) => (p.type === 'frosted' || p.p.glim) && s.room[p.cells[0]] === room)) return true; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room && (s.tilt[c] || s.cMat[c] === M.foilCeil /* there is one sun */)) return true; return false;
 }
 /** the four cells in front of the door that was copied, the nearest one first */
 function ahead(k: KinSpec, T: Iso): [number, number][] { const x = Math.floor(isoPX(T, k.x / CELL, k.z / CELL)), z = Math.floor(isoPZ(T, k.x / CELL, k.z / CELL)), a = -Math.round(Math.sin(k.yaw)), b = Math.round(Math.cos(k.yaw)), dx = rotVX(T.k, a, b), dz = rotVZ(T.k, a, b); return [1, 2, 3, 4].map((i) => [x + Math.round(dx) * i, z + Math.round(dz) * i]); }
@@ -149,7 +152,7 @@ function ahead(k: KinSpec, T: Iso): [number, number][] { const x = Math.floor(is
 export function cutDoor(s: Sheet, id: number, x: number, z: number, yaw: number): KinSpec[] {
   const at = (a: number, b: number): number => { const X = Math.floor(a / CELL), Z = Math.floor(b / CELL); return isOpen(s, X, Z) ? Z * s.w + X : -1; }, c0 = at(x, z); if (c0 < 0 || s.tile) return []; const room = s.room[c0], fx = Math.sin(yaw), fz = -Math.cos(yaw), V = new VisibleSet(), set = new Set<number>([c0]);
   for (const back of [-0.06, 0, 0.08]) for (const side of [-0.1, 0, 0.1]) { const X = x - fx * back - fz * side, Z = z - fz * back + fx * side, c = at(X, Z); if (c < 0 || s.room[c] !== room) continue; for (const q of [-0.12, 0, 0.12]) { V.compute(s, X, Z, floorAt(s, c, X, Z) / 100 + EYE, yaw + q, -0.15, Math.tan((61 / 2) * (Math.PI / 180)), 1.85, 60, 0.05); for (let i = 0; i < V.n; i++) set.add(V.list[i]); } }
-  const still = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim || p.type === 'crt' || p.type === 'mirror').flatMap((p) => p.cells)); for (const c of set) if (s.ident[c] || s.tilt[c] || s.cMat[c] === M.foilCeil || still.has(c) || (s.tags.flick && s.tags.flickRoom === s.room[c]) || (s.cabin && (s.cabin.room === s.room[c] || c === inFront(s, s.cabin))) || s.rotor?.room === s.room[c]) return [];
+  const dark = asleep(s), still = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim || p.type === 'crt' || p.type === 'mirror').flatMap((p) => p.cells)); for (const c of set) if (s.ident[c] || s.tilt[c] || s.cMat[c] === M.foilCeil || still.has(c) || s.room[c] === dark || (s.cabin && (s.cabin.room === s.room[c] || c === inFront(s, s.cabin))) || s.rotor?.room === s.room[c]) return [];
   return set.size > 70 ? [] : [{ stamp: extractStamp(s, [...set], room), target: id, anchor: 0, x, z, yaw, lead: true, eye: true }];
 }
 /** parts of an ordinary room, to be built somewhere else: whoever sees nothing but them might as well be there */
@@ -356,7 +359,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
   even(g); decorate(g, spec); makeWay(g, start);
   if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; }
-  for (const f of g.after) f(); if (g.rooms.some((R) => R.hall?.kind === 'sun') && !s.props.some((p) => p.type === 'bigsun')) throw new Retry('no sun'); steep(s); glow(s);
+  for (const f of g.after) f(); if (g.rooms.some((R) => R.hall?.kind === 'sun') && !s.props.some((p) => p.type === 'bigsun')) throw new Retry('no sun'); steep(s); doze(g); glow(s);
   // 12. bookkeeping
   for (const R of g.rooms) if (R.cells.length) s.rooms.push(info(g, R));
   shade(s); pickSpawn(g); level(s);

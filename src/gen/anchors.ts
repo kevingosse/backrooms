@@ -18,7 +18,7 @@ import { solid } from './solid.ts';
 export function computeAnchors(s: Sheet, room: number, mark: Uint8Array = s.ident): Anchor[] {
   // a little wider than the game camera on a 21:9 screen would be too strict; the runtime check has the last word
   const tanV = Math.tan((61 / 2) * (Math.PI / 180)), asp = 1.85, V = new VisibleSet(), NY = 16;
-  const own: number[] = [], id: number[] = [], door = s.cabin ? inFront(s, s.cabin) : -1, round = s.rotor?.room ?? -1; // there is only one lift, and it does not stop at copies. The same goes for the door that goes round
+  const own: number[] = [], id: number[] = [], dark = s.rooms.find((R) => R.hall?.sense)?.id ?? -1, door = s.cabin ? inFront(s, s.cabin) : -1, round = s.rotor?.room ?? -1; // there is only one lift, and it does not stop at copies. The same goes for the door that goes round
   for (let c = 0; c < s.open.length; c++) { if (s.open[c] && s.room[c] === room) own.push(c); if (mark[c]) id.push(c); }
   if (!id.length) return [];
   const mx = id.reduce((a, c) => a + (c % s.w) + 0.5, 0) / id.length * CELL, mz = id.reduce((a, c) => a + ((c / s.w) | 0) + 0.5, 0) / id.length * CELL;
@@ -32,7 +32,7 @@ export function computeAnchors(s: Sheet, room: number, mark: Uint8Array = s.iden
     V.compute360(s, x, z, 40, 360); let sees = 0; for (const q of id) if (V.has(q)) sees++; if (!sees) continue;
     for (let k = 0; k < NY; k++) {
       const yaw = (k / NY) * Math.PI * 2; V.compute(s, x, z, eye, yaw, 0, tanV, asp, 60, 0.05);
-      let ok = V.n < 150; const cells: number[] = []; for (let i = 0; i < V.n && ok; i++) { const q = V.list[i]; if (mark[q] || q === door || s.room[q] === round || s.cMat[q] === M.foilCeil || (s.tags.flick && s.tags.flickRoom === s.room[q])) ok = false; cells.push(q); }
+      let ok = V.n < 150; const cells: number[] = []; for (let i = 0; i < V.n && ok; i++) { const q = V.list[i]; if (mark[q] || q === door || s.room[q] === round || s.cMat[q] === M.foilCeil || s.room[q] === dark) ok = false; cells.push(q); }
       if (!ok) continue;
       const p: P = { x, z, yaw, cells, sees, reveal: Math.abs(wrapPi(Math.atan2(mx - x, -(mz - z)) - yaw)) }; plain.set(c + '|' + k, p); list.push(p);
     }
@@ -55,7 +55,7 @@ export function computeAnchors(s: Sheet, room: number, mark: Uint8Array = s.iden
     const set = new Set(a.cells);
     for (const dx of [-0.6, -0.3, 0, 0.3, 0.6]) for (const dz of [-0.6, -0.3, 0, 0.3, 0.6]) for (let q = -3; q <= 3; q++) {
       const x = a.x + dx, z = a.z + dz, c = Math.floor(z / CELL) * s.w + Math.floor(x / CELL); if (!s.open[c] || s.room[c] !== room || mark[c] || apart(s.fMat[c])) continue;
-      V.compute(s, x, z, floorAt(s, c, x, z) / 100 + EYE, a.yaw + q * 0.11, 0, tanV, asp, 60, 0.05); let ok = true; for (let i = 0; i < V.n && ok; i++) if (mark[V.list[i]] || s.room[V.list[i]] === round || s.cMat[V.list[i]] === M.foilCeil) ok = false; if (ok) for (let i = 0; i < V.n; i++) set.add(V.list[i]);
+      V.compute(s, x, z, floorAt(s, c, x, z) / 100 + EYE, a.yaw + q * 0.11, 0, tanV, asp, 60, 0.05); let ok = true; for (let i = 0; i < V.n && ok; i++) if (mark[V.list[i]] || s.room[V.list[i]] === round || s.room[V.list[i]] === dark || s.cMat[V.list[i]] === M.foilCeil) ok = false; if (ok) for (let i = 0; i < V.n; i++) set.add(V.list[i]);
     }
     // a view that fails, fails by a cell or two at the rim: take in the unremarkable neighbours as well
     const mine = own.filter((c) => !mark[c]).length; let front = [...set].filter((c) => s.room[c] === room);
@@ -80,6 +80,7 @@ export function computeAnchors(s: Sheet, room: number, mark: Uint8Array = s.iden
  * whoever is in front of one sees a wall. near: how far such a view may go (m). at: where they are now, the closest walls come first
  */
 export function wallAnchors(s: Sheet, room: number, near: number, at?: [number, number]): Anchor[] {
+  if (s.rooms.some((R) => R.id === room && R.hall?.sense)) return []; // it is only lit where somebody is
   const t = s.tile!, tanV = Math.tan((61 / 2) * (Math.PI / 180)), V = new VisibleSet(), cand: Anchor[] = [], taken = solid(s, s.props), sun = beams(s, true), N = 7, OFF = [-0.5, -0.25, 0, 0.25, 0.5];
   /** things are only listed for the block in the middle */
   const inside = (c: number): boolean => { const x = c % s.w - t.x, z = ((c / s.w) | 0) - t.z; return x > 0 && z > 0 && x < t.w - 1 && z < t.h - 1; };

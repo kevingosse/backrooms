@@ -39,6 +39,8 @@ export interface Hall {
   arch?: number;
   /** outside, at night */
   dark?: boolean;
+  /** its lamps shine only while somebody moves below them, see doze.ts */
+  sense?: boolean;
 }
 export const moveHall = (h: Hall | null, T: Iso): Hall | null => h && { ...h, L: isoMul(T, h.L) };
 /** Halls go on for as long as there is room for them. A room where a film is shown does not: it is as wide as its screen, and as long as it takes to look at that. Such a hall is all of one bay */
@@ -264,7 +266,8 @@ export function tunnels(g: Gen, R: Room): void {
   }
 }
 /** halls that have air and water of their own: haze, brightness and water as in Biome */
-export const MOODS: Record<string, { fog: [number, number, number, number]; bright: number; /** where there is no end to it: how bright it is there, compared with the rest */ end?: number; water: readonly [number, number, number, number, number, number, number] }> = {
+interface Mood { fog: [number, number, number, number]; bright: number; /** where there is no end to it: how bright it is there, compared with the rest */ end?: number; water?: readonly [number, number, number, number, number, number, number] }
+export const MOODS: Record<string, Mood> = {
   beach: { fog: [0.62, 0.7, 0.7, 0.006], bright: 1.35, water: [1.1, 0.2, 0.12, 0.8, 0.05, 0.2, 0.2] },
   rain: { fog: [0.2, 0.235, 0.25, 0.014], bright: 1.2, water: CLEAR },
   sun: { fog: [0.17, 0.068, 0.007, 0.0075], bright: 1.05, water: CLEAR },
@@ -283,7 +286,9 @@ export const MOODS: Record<string, { fog: [number, number, number, number]; brig
   collection: { fog: [0.03, 0.034, 0.04, 0.009], bright: 1.3, water: CLEAR },
   /* not a hall: the room with the stair that goes round */ spiral: { fog: [0.21, 0.25, 0.21, 0.007], bright: 1.1, water: [1.15, 0.13, 0.2, 0.9, 0.008, 0.13, 0.112] },
 };
-export const moodOf = (R: { hall?: Pick<Hall, 'kind'> | null; mood?: string } | undefined): (typeof MOODS)[string] | undefined => MOODS[R?.hall?.kind ?? R?.mood ?? ''];
+/** where the lamps are off there is nothing for the haze to be seen in */
+const ASLEEP: Mood = { fog: [0.0022, 0.0026, 0.003, 0.012], bright: 1.15, end: 0.003 };
+export const moodOf = (R: { hall?: Pick<Hall, 'kind' | 'sense'> | null; mood?: string } | undefined): Mood | undefined => (R?.hall?.sense ? ASLEEP : MOODS[R?.hall?.kind ?? R?.mood ?? '']);
 /**
  * How often a hall stands under water, although nobody ever meant it to. Nothing in it has been moved: the desks are where they were, the lamps are on,
  * and everything is there a second time, upside down
@@ -295,6 +300,11 @@ export const isSoaked = (h: Pick<Hall, 'kind' | 'water'> | null | undefined): bo
 function soak(R: Room, seed: number, want: string[] = []): void {
   const h = R.hall!, p = SOAK[h.kind] ?? 0, r = new RNG(hashInts(seed, 77)); if (!p || h.water || R.floor || !r.chance(want.includes('flooded') ? 1 : want.includes('soaked') ? Math.max(p, 0.24) : p)) return;
   if (h.kind === 'platform') Object.assign(h, { water: 'canal' }); else Object.assign(h, { water: 'wade', deep: r.pick([-15, -15, -30]), rim: 0, bed: R.fm, sunk: 0 });
+}
+/** How often there is nobody in a hall, and it has been told so: see doze.ts. In a hotel or a home the lamps are not of that kind */
+const DOZE: Record<number, Record<string, number>> = { [PARKING]: { bays: 0.24, deck: 0.34 }, [UTILITY]: { store: 0.34, bare: 0.4, cistern: 0.1 }, [OFFICE]: { cubicles: 0.24, desks: 0.22 }, [SCHOOL]: { lockers: 0.2, stacks: 0.2 }, [STUDIO]: { stock: 0.3 }, [MALL]: { aisles: 0.2 }, [MUSEUM]: { collection: 0.2 } };
+function nod(R: Room, seed: number, want: string[] = []): void {
+  const h = R.hall!, p = DOZE[R.biome]?.[h.kind] ?? 0, r = new RNG(hashInts(seed, 91)); if (!p || h.roof || h.water === 'sea' || !r.chance(want.includes('asleep') ? 1 : want.includes('sense') ? Math.max(p, 0.4) : p)) return; h.sense = true;
 }
 /** which level of the car park: the colour of its walls */
 export const level = (wm: number): number => Math.max(0, [M.parkR, M.parkB, M.parkG, M.parkY].indexOf(wm));
@@ -622,7 +632,7 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
   const taken = (x: number, z: number, w: number, h: number): number => S[(z + h) * (W + 1) + x + w] - S[z * (W + 1) + x + w] - S[(z + h) * (W + 1) + x] + S[z * (W + 1) + x];
   const { ceil, fm, wm, cm, ...idea } = made, seed = r.int(1 << 30), w0 = r.irange(...plan.w), h0 = r.irange(...plan.h), flip = r.chance(0.5), fit = (v: number, p: number): number => Math.round(v / p) * p; // whole bays only
   const found = (x: number, z: number, w: number, h: number, f: boolean, L: Iso): Room => {
-    const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}) }); if (fm) R.fm = fm; if (wm) R.wm = wm; R.style = 'hall'; R.hall = { ...suit(idea, R.wm), seed, L }; soak(R, seed, want);
+    const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}) }); if (fm) R.fm = fm; if (wm) R.wm = wm; R.style = 'hall'; R.hall = { ...suit(idea, R.wm), seed, L }; soak(R, seed, want); nod(R, seed, want);
     const l = plan.lamp, tall = Math.max(1, R.ceil / 270), px = f ? l.pz : l.px, pz = f ? l.px : l.pz, /* SKY is not known yet when the table is made */ glow = l.type === 'skyglow' && !(l.int[1] < 0.2); R.light = { px, pz, ox: x + (px >> 1), oz: z + (pz >> 1), type: idea.roof ? 'none' : l.type, rot: f ? 90 : 0, int: glow ? SKY : r.range(...l.int) * Math.pow(tall, 1.1), col: glow ? 8 : BIOMES[biome].light.col } as LightPattern;
     if (idea.kind === 'beach') { const a = f ? L.tx - x - w : z - L.tz; R.hall!.shore = [f ? h : w, a, a + (f ? w : h)]; } g.fillRect(R, [x, z, x + w - 1, z + h - 1]); if (idea.kind === 'platform') { const inv = isoInv(L); for (const c of R.cells) if (bed(idea, isoCX(inv, g.X(c), g.Z(c)))) g.s.floorH[c] = R.floor - PIT; } if (idea.kind === 'beach') { const inv = isoInv(L); for (const c of R.cells) if (mod(isoCZ(inv, g.X(c), g.Z(c)), 36) > 11) g.s.floorH[c] = R.floor - 60; } return R; // nobody puts a door where there is no floor
   };
@@ -681,7 +691,7 @@ export function fieldHall(g: Gen, biome: number, n: number, like?: Partial<Room>
   for (let i = 0; ; i++) {
     const plan = r.weighted(PLANS[biome]!), { ceil, fm, wm, cm, ...idea } = plan.make(r); if (!round(idea) || (want?.length && i < 40 && !want.includes(callHall(idea))) || (dry && idea.water && i < 60) || (like && ((idea.roof === 'vault' && like.ceil! < idea.sag + 300) || (idea.arch && like.ceil! < 560)))) continue;
     const R = g.room('hall', biome, { ceil, ...(cm ? { cm } : {}), ...like }), l = plan.lamp, glow = isDay(R.cm), tall = Math.max(1, R.ceil / 270); if (!like) { if (fm) R.fm = fm; if (wm) R.wm = wm; } R.style = 'hall';
-    if (!R.hall || !round(R.hall)) R.hall = { ...suit(idea, R.wm), seed: r.int(1 << 30), L: { k: 0, tx: 0, tz: 0 } }, R.foreign = !!like, like || soak(R, R.hall.seed, want); else R.hall = { ...R.hall };
+    if (!R.hall || !round(R.hall)) R.hall = { ...suit(idea, R.wm), seed: r.int(1 << 30), L: { k: 0, tx: 0, tz: 0 } }, R.foreign = !!like, like || soak(R, R.hall.seed, want), like || nod(R, R.hall.seed, want); else R.hall = { ...R.hall };
     if (R.hall.water === 'sea') R.hall.water = 'flood'; if (R.hall.water) R.hall.rim = 0;
     if (!R.light || n % R.light.px || n % R.light.pz) R.light = { px: l.px, pz: l.pz, ox: l.px >> 1, oz: l.pz >> 1, type: R.hall.roof ? 'none' : glow ? 'skyglow' : R.light && R.light.type !== 'none' ? R.light.type : l.type, rot: 0, int: glow ? SKY : R.light?.int ?? r.range(...l.int) * Math.pow(tall, 1.1), col: glow ? 8 : R.light?.col ?? BIOMES[biome].light.col } as LightPattern; return R;
   }

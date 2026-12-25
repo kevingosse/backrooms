@@ -9,6 +9,8 @@ import { M } from '../world/mats.ts';
 export const F_VLIT = 1;   // lit per vertex (props)
 /** instead of 1 for a lamp that flickers: this one changes with the film, see world/film.ts */
 export const FILM = 3;
+/** and this one goes on when somebody comes, see game/sensor.ts */
+export const SENSE = 5;
 export const F_TRI = 2;    // triplanar texture from the free frame
 export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;

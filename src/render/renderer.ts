@@ -18,6 +18,7 @@ import * as SH from './shaders.ts';
 import { MatTextures, makeMaterials, materialPrograms } from './texgen.ts';
 import { paintAtlas } from './atlas.ts';
 import { FS_PANE } from './pane.ts';
+import type { Sense } from './sense.ts';
 import { FS_FOIL } from './foil.ts';
 import { FS_TUB, FS_YARD } from './yard.ts';
 import { surf } from '../world/surf.ts';
@@ -95,7 +96,7 @@ export interface FrameOpts {
 }
 
 /** which of the programs for whole places this one needs, see HALLS */
-const like = (s: Sheet): number => (s.tags.sea ? 1 : 0) | (s.tags.rain ? 2 : 0) | (s.sun ? 4 : 0) | (s.tags.snow ? 8 : 0);
+const like = (s: Sheet): number => (s.tags.sea ? 1 : 0) | (s.tags.rain ? 2 : 0) | (s.sun ? 4 : 0) | (s.tags.snow ? 8 : 0) | (s.tags.film === 5 ? 16 : 0);
 /** is it in view where it is now? It may have gone further than from one cell to the next */
 /** could it be in view, wherever it has swung to? */
 /** somebody walks about with it */ const roams = (t: Turn): boolean => Math.hypot(t.hop[0], t.hop[2]) > 1;
@@ -158,6 +159,7 @@ export class Renderer {
 
   private lap(n: string): void { this.boot.push(n + ' ' + Math.round(performance.now())); }
   /** rings on the water, see game/wake.ts: x, z, how old, how high */ rings: number[] = [];
+  /** the lamps that only shine while somebody moves below them, see game/sensor.ts */ sense: Sense | null = null;
   /** is there nothing any more that cannot be drawn yet? The larger program takes several seconds the first time, and hardly anything in the first room needs it, so nobody has to wait for it */
   private all = false; private lazy = false; whole(): boolean { if (!this.all && this.rare.done()) { this.all = true; this.lap('all of it'); } return this.all; }
   /** what of this can be seen, and cannot be drawn yet? */
@@ -331,6 +333,7 @@ export class Renderer {
       .f2('uLMSize', ATLAS_W, g.h).f4('uFree', cs, sn, near(free.tx), near(free.tz)).f('uFreeY', near((free.ty ?? 0) / CELL / 100)).f3('uEye', eye.x, eye.y, eye.z).f2('uYaw', Math.cos(eye.yaw), Math.sin(eye.yaw)).f4('uPin', 0, 0, 0, 0).f4('uTurn', s.rotor?.x ?? 0, s.rotor?.z ?? 0, s.rotor ? Math.sin(this.spin) : 0, s.rotor ? Math.cos(this.spin) : 0).f('uOldMix', o.oldMix).f('uFlick', o.flick).f3('uLamp', o.lamp[0], o.lamp[1], o.lamp[2]).f3('uLampOld', o.lamp[3], o.lamp[4], o.lamp[5]).f('uTime', o.time)
       .f4('uFog', o.fog[0], o.fog[1], o.fog[2], o.fog[3]).f2('uRes', o.w, o.h).f('uReflY', o.reflY ?? 0).f('uReflOn', o.reflY != null ? 1 : 0).f('uReflK', o.reflK ?? 1).f('uZoom', Math.hypot(vp[1], vp[5], vp[9]) / 2).f('uGain', o.gain ?? 1).f2('uDye', o.dye?.[0] ?? 0, o.dye?.[1] ?? 0).f4('uSuds', this.suds[0], this.suds[1], this.suds[2], this.suds[3])
       .f4('uWater', o.waterY ?? 0, Math.min(12, this.rings.length >> 2), 0, o.waterY != null ? 1 : 0).f('uTide', +(g.b.sheet.tags.tide ?? -99)).f4('uShore', ...surf(o.time)).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip ? 1 : 0).f4('uClip', ...((o.clip ?? [0, 0, 0, 1]) as [number, number, number, number]));
+    const e = this.sense?.g === g ? this.sense : null; if (e) p.f4('uGrid', ...e.grid).i2('uBase', ...e.base).u4('uOn[0]', e.on).v4('uIsle[0]', e.isle); else p.f4('uGrid', 0, 0, 0, 0);
     rays(p); if (s.tags.rain) { const r = o.rain ?? DROUGHT; p.f4('uDrip', r.clock[0], r.clock[1], r.clock[2], r.clock[3]).v4('uDry[0]', new Float32Array(r.dry)); } if (s.tags.snow) { const [n, l] = this.lamps(g, eye, o.oldMix); if (n) p.v4('uBulb[0]', l); p.i('uBulbs', n); } if (s.sun) p.f4('uSun', s.sun.x, s.sun.y, s.sun.z, SUNLIT).f4('uHall', ...s.sun.box); else p.f4('uSun', 0, 0, 0, 0); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */

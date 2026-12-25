@@ -1,3 +1,4 @@
+import { SENSE_GLSL } from './sense.ts';
 import { SLANT } from './soles.ts';
 import { uvOf } from '../world/atlas.ts';
 import { GLOW } from './foil.ts';
@@ -20,14 +21,16 @@ vec3 dressed(vec3 c, int k, bool legs){ if(distance(c,vec3(.1686,.1804,.2235))<.
 uniform vec4 uSun; /* see render/foil.ts */
 /* the last channel is light that is not steady: a bad tube, or a film. The place one has just left may have had the other kind */
 vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
+${SENSE_GLSL}
 out vec3 vP; out vec3 vN; out vec2 vUV; out vec2 vLM; out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
 void main(){
   vP = aP+vec3(uShift.x,0.,uShift.y); vN = aN.xyz; vUV = aUV; vC = aC; vM = aM; vL = vec4(0.);
   vec2 t = aLM/16.; vLM = t/uLMSize; vLO = t/vec2(1024.,2048.);
   if((int(aM.z+.5)&1)!=0){
-    vL.rgb = lit(texelFetch(uLM, ivec2(t), 0),uLamp);
-    if(uOldMix>0.){ vec4 o = texelFetch(uOld, ivec2(t), 0); if(o.r>=0.) vL.rgb = mix(vL.rgb,lit(o,uLampOld),uOldMix); }
+    float S = reach(vP.xz); vL.rgb = lit(texelFetch(uLM, ivec2(t), 0),uLamp*S);
+    if(uOldMix>0.){ vec4 o = texelFetch(uOld, ivec2(t), 0); if(o.r>=0.) vL.rgb = mix(vL.rgb,lit(o,uLampOld*(uIsle[0].w>.5?S:1.)),uOldMix); }
   }
+  if(aM.y>4.5&&aM.y<5.5&&aM.w<.5){ /* one of these lamps */ vM.y = 0.; if(uGrid.z>0.) vC.a *= max(min(burns(ivec2(floor((vP.xz-uGrid.xy)/uGrid.zw+.5))),1.),.0005+.035*reach(vP.xz)); }
   if(uManA.w>.5){ // hips, knees, shoulders and elbows
     int part = int(aM.w+.5); vec3 p = vP, n = vN; bool worn = part>10; if(worn){ part -= 10; if(uManL.w<.5) p = vec3(0.); else if(part!=5) vC.rgb *= COAT[int(uManL.w-.5)]; } else if(uManL.w<-.5) vC.rgb = dressed(vC.rgb,int(-uManL.w+.5),part==1||part==2);
     bool lie = uManD.x<-.5; /* on their back. C.x: how far their arms are spread, C.y: their legs */ float f = lie?0.:uManC.x, A = lie?0.:uManC.y, S = max(uManD.x,0.), W = min(uManD.y,1.), T = max(uManD.y-1.,0.), far = 1.-smoothstep(.85,1.3,p.y), back = .13*S-.5*sin(3.14159265*S);
@@ -254,7 +257,7 @@ const RARE = `
       else { vec2 g = floor(vUV/.115); float v = 0., w = fwidth(vUV.x)+fwidth(vUV.y); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 o = g+vec2(i,j); ivec2 z = ivec2(o); float h = hash(z*3+5), t = uTime*1.9+h*9., f = fract(t); int n = int(floor(t))&1023; vec2 p = (o+.5+.42*(vec2(hash(z+ivec2(n,31)),hash(z+ivec2(77,n)))-.5)*2.)*.115; v += (1.-smoothstep(.0012,.0026+w,abs(length(vUV-p)-.004-f*.05)))*(1.-f)*(1.-f)*step(length(p),.5); }
         ink = min(v,1.)*.5; if(ink<.004) discard; col = irr*vec3(.95,1.,1.03); } }
     else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }`;
-const surfaces = (all: boolean, sea = false, wet = false, sun = false, snow = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
+const surfaces = (all: boolean, sea = false, wet = false, sun = false, snow = false, sense = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
 in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
@@ -263,6 +266,7 @@ uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; 
 // start again there: a distance that keeps growing runs out of digits after a few hours, and the carpet begins to crumble
 #define PER(s) (floor((s)*192.+.5)/192.)
 vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
+${sense ? SENSE_GLSL : ''}
 float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v>>16u; v.x += v.y*1664525u; return float((v.x>>8u)&65535u)/65535.; }
 vec3 enc(vec3 c){ c = max(c,0.); return c/(1.+max(c.r,max(c.g,c.b))); }
 vec3 s2l(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
@@ -313,7 +317,7 @@ ${all ? HELP : ''}void main(){
   vec3 tint = s2l(vC.rgb);
   vec3 col;
   vec3 irr;
-  if(vlit) irr = vL.rgb; else { irr = lit(texture(uLM,vLM),uLamp); if(uOldMix>0.){ vec4 o = texture(uOld,vLO); if(o.r>=0.) irr = mix(irr,lit(o,uLampOld),uOldMix); } }
+  if(vlit) irr = vL.rgb; else { ${sense ? 'float S = reach(vP.xz);' : ''} irr = lit(texture(uLM,vLM),uLamp${sense ? '*S' : ''}); if(uOldMix>0.){ vec4 o = texture(uOld,vLO); if(o.r>=0.) irr = mix(irr,lit(o,uLampOld${sense ? '*(uIsle[0].w>.5?S:1.)' : ''}),uOldMix); } }
   vec3 N0 = normalize(vN);
   vec3 fp = vec3(uFree.x*vP.x-uFree.y*vP.z+uFree.z, vP.y+uFreeY, uFree.y*vP.x+uFree.x*vP.z+uFree.w);
   if(id>=200){
@@ -461,7 +465,7 @@ ${snow ? '  col += irr*glint*2.6;\n' : ''}  // fibres catch light at grazing ang
 }`;
 /** the same as the first one, and the sea. For places that have one, see Renderer.can() */
 export const FS_MAIN = surfaces(false), FS_RARE = surfaces(true);
-/** for whole places: 1 those by the sea, 2 those where it rains, 4 those with a sun, 8 those with snow, and all that can come together */ export const HALLS: readonly [string, string][] = Array.from({ length: 16 }, (_, k) => [k ? surfaces(false, !!(k & 1), !!(k & 2), !!(k & 4), !!(k & 8)) : FS_MAIN, ['sea', 'rain', 'sun', 'snow'].filter((_n, i) => (k >> i) & 1).join(' and ') || 'main']);
+/** for whole places: 1 those by the sea, 2 those where it rains, 4 those with a sun, 8 those with snow, 16 those with lamps that go out, and all that can come together */ export const HALLS: readonly [string, string][] = Array.from({ length: 32 }, (_, k) => [k ? surfaces(false, !!(k & 1), !!(k & 2), !!(k & 4), !!(k & 8), !!(k & 16)) : FS_MAIN, ['sea', 'rain', 'sun', 'snow', 'sense'].filter((_n, i) => (k >> i) & 1).join(' and ') || 'main']);
 
 /** what is painted: what is there (uPic, uFar) wherever something else is in the way here (uNear). In the last channel how far away that is, or 0 where there is nothing to paint over */
 export const FS_ART = `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uPic, uFar, uNear; uniform vec4 uProj;

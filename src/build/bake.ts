@@ -4,7 +4,8 @@
  *
  * Output value is irradiance/pi, so reflected radiance = albedo * lightmap. RGB is steady light, A is the
  * share that comes from flickering fixtures (the shader scales it by the current flicker value). A film lights a room by way of its
- * walls as well: that share is solved for once more, without colour, and goes into alpha with the rest of it.
+ * walls as well: that share is solved for once more, without colour, and goes into alpha with the rest of it. The same goes for lamps
+ * that are off as long as nobody moves below them, or the far end of a dark hall would not be dark.
  */
 import { V3 } from '../core/math.ts';
 import { BIOMES, CLEAR, POOLS } from '../gen/biomes.ts';
@@ -14,7 +15,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { CORE, HOLE, RISE, STEPS, THICK, TREAD, inShaft, FIRST } from '../world/spiral.ts';
 import { CELL, E_OPEN, E_WALL, HALF, Sheet, WATER, ceilC, edgeSpan, floorC, homes, sideKind, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 import { ATLAS_W, Face, K_CEIL, K_EDGE, K_FLOOR, K_FRONT, K_LIP, K_TREAD, K_ZIG, MeshResult } from './mesher.ts';
-import { FILM, LightDef, Occ, yawSC } from './mb.ts';
+import { FILM, LightDef, Occ, SENSE, yawSC } from './mb.ts';
 
 /** albedo as seen by bounced light. Saturated walls would otherwise dye whole rooms; a camera white-balances that away. */
 function bounce(id: number, dye = 0): [number, number, number] { const a = washed(matAvg(id), dye), l = a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11, k = 0.48; return [l + (a[0] - l) * k, l + (a[1] - l) * k, l + (a[2] - l) * k]; }
@@ -362,7 +363,7 @@ const SHAFT: V3 = [0.066, 0.064, 0.056];
 const FAINT = 0.06;
 export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const t0 = Date.now(), tMark = [t0];
-  setupScene(s, m); setupLights(m); const shows = LT.some((l) => l.d.flick === FILM), over = shows || LT.some((l) => l.d.up); setupBeams(m); setupSun(m);
+  setupScene(s, m); setupLights(m); const film = LT.some((l) => l.d.flick === FILM), sense = !film && LT.some((l) => l.d.flick === SENSE), shows = film || sense, over = film || LT.some((l) => l.d.up); setupBeams(m); setupSun(m);
   const n = W * H, SL = 32, area = new Map(s.rooms.map((r) => [r.id, r.biome])), moods = new Map(s.rooms.map((r) => [r.id, moodOf(r)])), home = homes(s);
   const irr = new Float32Array(n * SL * 3), rad = new Float32Array(n * SL * 3), alb = new Float32Array(n * 6 * 3), radF = new Float32Array(shows ? n * SL : 1), front = new Float32Array(shows ? n : 1);
   for (let c = 0; c < n; c++) {
@@ -411,7 +412,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     const c = pcell[i], x = ppos[i * 3], y = ppos[i * 3 + 1], z = ppos[i * 3 + 2], N = NN[pn[i]];
     for (const li of lightCell[c]) {
       const l = LT[li], f = form(l, x, y, z, N[0], N[1], N[2]); if (f < 2e-5) continue;
-      const v = vis(l, c, x, y, z) * f; if (l.d.flick === FILM) { directF[i] += v * l.lum; continue; }
+      const v = vis(l, c, x, y, z) * f; if (l.d.flick === FILM || l.d.flick === SENSE) { directF[i] += v * l.lum; continue; }
       direct[i * 3] += v * l.col[0]; direct[i * 3 + 1] += v * l.col[1]; direct[i * 3 + 2] += v * l.col[2];
     }
     if (sunAt(c, x, y, z, N, N[1] ? AX : N[0] ? AZ : AX, N[1] ? AZ : AY, 0.15, 0.15)) { direct[i * 3] += SO[0]; direct[i * 3 + 1] += SO[1]; direct[i * 3 + 2] += SO[2]; const k = sunPane * 6 + pn[i], g = glows.get(k), a = matOf(pidx[i]), o = [i, SO[0] * alb[a], SO[1] * alb[a + 1], SO[2] * alb[a + 2]]; if (g) g.push(...o); else glows.set(k, o); }
@@ -440,9 +441,9 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     if (home) for (let c = 0; c < n; c++) if (home[c] !== c) rad.copyWithin(c * SL * 3, home[c] * SL * 3, (home[c] + 1) * SL * 3);
   }
   if (shows) { // the same once more for the film. Seats have their faces to it, and what they give back is not what the floor under them does
-    const now = new Float32Array(np); for (let c = 0; c < n; c++) { if (!s.open[c] || !(occTop[c] > flo[c]) || (home && home[c] !== c)) continue; const x = ((c % W) + 0.5) * CELL, z = (((c / W) | 0) + 0.5) * CELL, y = Math.min(occTop[c], flo[c] + 1.2) + 0.05; for (const li of lightCell[c]) { const l = LT[li]; if (l.d.flick !== FILM) continue; const dx = l.d.x - x, dy = l.d.y - y, dz = l.d.z - z, r = Math.hypot(dx, dy, dz) || 1; front[c] += form(l, x, y, z, dx / r, dy / r, dz / r) * vis(l, c, x, y, z, 5) * l.lum * 0.06; } } if (home) for (let c = 0; c < n; c++) front[c] = front[home[c]];
+    const now = new Float32Array(np); if (film) for (let c = 0; c < n; c++) { if (!s.open[c] || !(occTop[c] > flo[c]) || (home && home[c] !== c)) continue; const x = ((c % W) + 0.5) * CELL, z = (((c / W) | 0) + 0.5) * CELL, y = Math.min(occTop[c], flo[c] + 1.2) + 0.05; for (const li of lightCell[c]) { const l = LT[li]; if (l.d.flick !== FILM) continue; const dx = l.d.x - x, dy = l.d.y - y, dz = l.d.z - z, r = Math.hypot(dx, dy, dz) || 1; front[c] += form(l, x, y, z, dx / r, dy / r, dz / r) * vis(l, c, x, y, z, 5) * l.lum * 0.06; } } if (home) for (let c = 0; c < n; c++) front[c] = front[home[c]];
     for (let b = 0; b < 5; b++) {
-      for (let i = 0; i < np; i++) { let r = 0; if (b) for (let q = 0; q < PR; q++) { const h = hits[i * PR + q]; if (h !== -1) r += h < 0 ? front[-2 - h] : radF[h]; } now[i] = directF[i] + r / PR; }
+      for (let i = 0; i < np; i++) { let r = 0; if (b) for (let q = 0; q < PR; q++) { const h = hits[i * PR + q]; if (h !== -1) r += h >= 0 ? radF[h] : film ? front[-2 - h] : radF[(-2 - h) * SL] * 0.8; } now[i] = directF[i] + r / PR; }
       for (let i = 0; i < np; i++) { const a = matOf(pidx[i]); radF[pidx[i]] = (now[i] * (alb[a] + alb[a + 1] + alb[a + 2])) / 3; }
       if (home) for (let c = 0; c < n; c++) if (home[c] !== c) radF.copyWithin(c * SL, home[c] * SL, (home[c] + 1) * SL);
     }
@@ -462,7 +463,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   }
   spotAt = new Int32Array(SPOT.length); spotNo = 0; spotCell = []; if (sunny) for (let c = 0; c < n; c++) { const x = ((c % W) + 0.5) * CELL, z = (((c / W) | 0) + 0.5) * CELL, l: number[] = []; if (s.open[c] && (!home || home[c] === c)) SPOT.forEach((q, i) => { if ((q.x - x) ** 2 + (q.z - z) ** 2 < SFAR * SFAR) l.push(i); }); spotCell.push(l); }
   /** what a ray brings back from patch k, unless its sunlight has been counted already */
-  const RB = new Float32Array(4), back = (k: number, f: number): void => { const o = k * 3; if (shows) RB[3] = f !== 1 ? front[k / SL] : radF[k]; /* less than one: something is standing there */ RB[0] = rad[o]; RB[1] = rad[o + 1]; RB[2] = rad[o + 2]; if (sunny && spotId[k] && spotAt[spotId[k] - 1] === spotNo) { RB[0] = Math.max(0, RB[0] - glow[o]); RB[1] = Math.max(0, RB[1] - glow[o + 1]); RB[2] = Math.max(0, RB[2] - glow[o + 2]); } if (f !== 1) { RB[0] *= f; RB[1] *= f; RB[2] *= f; } };
+  const RB = new Float32Array(4), back = (k: number, f: number): void => { const o = k * 3; if (shows) RB[3] = f === 1 ? radF[k] : film ? front[k / SL] : radF[k] * f; /* less than one: something is standing there */ RB[0] = rad[o]; RB[1] = rad[o + 1]; RB[2] = rad[o + 2]; if (sunny && spotId[k] && spotAt[spotId[k] - 1] === spotNo) { RB[0] = Math.max(0, RB[0] - glow[o]); RB[1] = Math.max(0, RB[1] - glow[o + 1]); RB[2] = Math.max(0, RB[2] - glow[o + 2]); } if (f !== 1) { RB[0] *= f; RB[1] *= f; RB[2] *= f; } };
 
   tMark.push(Date.now());
   // --- final gather into pages
@@ -499,7 +500,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
       const c = into(f, k0, planar, q);
       gather(s.open[c] ? c : f.cell, q[0], q[1], q[2], ni, coarse, (j * cu + i) * 4);
     }
-    if (k0 === K_CEIL) for (let i = 0; i < cu * cv * 4; i++) coarse[i] *= (i & 3) === 3 ? 1 : 1.4; // no lamp keeps all of its light off the ceiling it hangs from
+    if (k0 === K_CEIL) for (let i = 0; i < cu * cv * 4; i++) coarse[i] *= (i & 3) === 3 && film ? 1 : 1.4; // no lamp keeps all of its light off the ceiling it hangs from
     // candidate lights + quick visibility class
     const cand: number[] = [], cls: number[] = [], seen5: number[] = [], gain: number[] = []; let sum = 0;
     if (k0 !== K_CEIL || over) {
