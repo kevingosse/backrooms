@@ -6,6 +6,7 @@
 import { M } from '../world/mats.ts';
 import { CELL, E_DOOR, E_WIDE } from '../world/sheet.ts';
 import { CLINIC, HOME, HOTEL, OFFICE } from './biomes.ts';
+import { APART, COUPLES, couple } from '../world/waltz.ts';
 import { BOARDS, CHAIR, TOP } from './props_board.ts';
 import type { PropParams } from './registry.ts';
 import { AttractorDef, Opt, Site } from './site.ts';
@@ -56,6 +57,29 @@ export const NAMED: AttractorDef[] = [
       for (const [k, a, b, yaw] of walk) S.at('sleepless', a, b, yaw, { k, ...(k === 1 ? { on: 1, i: v === 4 ? 17 : 11 } : {}) }); S.mark(1, 2, 10, 3);
       S.wall(0, 5, 3, 'slip', { t: 'REST ROOM|EVERYBODY NEEDS ONE|SOONER OR LATER.|PLEASE BE QUIET.|PLEASE LEAVE IT|AS YOU FOUND IT.' }, 1.5, 0); S.wall(11, 4, 1, 'exitsign', { i: 0 }, 2.3, 0, plain); S.wall(0, 1, 3, 'ivstand', {}, 0, 0, { ...plain, out: 0.3 }); S.wall(11, 5, 1, 'wheelchair', {}, 0, 0, { ...plain, out: 0.45 });
       S.note(10, 0, 0, 9); S.note(0, 0, 3, 13, 1);
+    },
+  },
+  {
+    // the balls. They come in pairs, and one has come alone
+    id: 'dance', name: 'BALLROOM', biome: HOTEL, w: 16, h: 13, note: 10, revs: 4, thing: ['dancer', 'rubberband', 'slip'],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.damaskCream, M.galFloor, M.ceilPlaster, 540).rect(0, 0, 16, 13), s = g.s, C = [9.5, 6.7];
+      S.port(9, 12, 2, E_WIDE, 2).port(15, 10, 1, E_DOOR).port(0, 11, 3, E_DOOR); R.light = { px: 4, pz: 13, ox: S.x0, oz: S.z0, type: 'none', rot: 0, int: 0, col: 3 }; R.mood = 'dance';
+      // where the band sits
+      S.each(0, 3, 3, 7, (c) => { s.floorH[c] += 30; }); S.each(0, 3, 1, 7, (c) => { s.wMat[c] = M.cineRed; }); for (const [a, b, n, m] of [[3, 3, 1, 7], [0, 2, 3, 1], [0, 10, 3, 1]]) S.each(a, b, n, m, (c, i) => { if (a === 3 || i > 0) s.wMat[c] = M.woodPanel; });
+      const say = ['LA|LA LA', 'LOUDER|SMILE', 'STOP WHEN/SOMEBODY/COMES', 'NOT SO/LOUD', 'AGAIN|AND/AGAIN'], tint = [0xc79a62, 0xb5382e, 0xc79a62, 0x3f7f57, 0x3c62a0]; for (let i = 0; i < 5; i++) { const b = 3.9 + i * 1.3, a = 1.1 + 0.28 * Math.cos((i - 2) * 0.9); S.at('chair', a, b, 90, { wood: 1, c: 0x6b4626 }, plain); S.at('rubberband', a - 0.02, b, 90, { k: i, c: tint[i], s: [0.88, 0.8, 1.02, 0.84, 0.92][i], w: [0.16, 0.15, 0.19, 0.15, 0.17][i] }, { y: 0.47, seed: 3 + i }); if (rev === 3) S.at('rubberband', a - 0.02, b, 90, { snap: 1, c: tint[i], s: [0.88, 0.8, 1.02, 0.84, 0.92][i] }, { y: 0.47, seed: 13 + i }); S.at('notestand', a + 0.6, b + (i < 2 ? -0.36 : 0.36), 270, { t: say[i] }, { ...plain, seed: 7 + i }); }
+      // the light, and what throws it back
+      for (const a of [5.4, 9.5, 13.6]) S.at('lustre', a, C[1], 11 * a, { w: 1.1, n: 14, d: 1.0, lc: 0 }, { ...plain, y: 5.4, seed: Math.round(a) }); for (let i = 0; i < 6; i++) S.wall(4 + i * 2, 0, 0, 'mirror', { w: 1.86, h: 3.1, f: 0.085, c: 0xc39a4c, gilt: 1 }, 2.05, 0, plain); for (let i = 0; i < 5; i++) S.wall(5 + i * 2, 0, 0, 'sconce', { i: 40 }, 2.5, 0, plain);
+      // those who dance, and the one who has nobody
+      const silk: [number, number][] = [[0x8a3238, 0x521c22], [0x5f7c92, 0x3a5062], [0xc4a86c, 0x8a7140], [0x5d7d66, 0x3a5444], [0x7a6484, 0x4c3c54], [0xc79a92, 0x94635c]], put = (n: number, a: number, b: number, yaw: number, p: PropParams): void => { S.at('dancer', C[0] + a / CELL, C[1] + b / CELL, Math.round((yaw * 180) / Math.PI + 720) % 360, { ...p, n, ...(rev === 3 ? { q: 0.6 } : {}) }, { seed: 21 + n }); };
+      for (let i = 0; i < COUPLES; i++) { const q = couple(i, 0), X = Math.cos(q.a), Z = Math.sin(q.a); put(i * 2, q.x - X * APART[0], q.z - Z * APART[0], Math.atan2(X, -Z), { g: 0 }); put(i * 2 + 1, q.x + X * APART[1], q.z + Z * APART[1], Math.atan2(-X, Z), { g: 1, c: silk[i][0], c2: silk[i][1] }); } put(COUPLES * 2, -5.4, 5.4, 0.9, { g: 1, c: 0xeee5d0, c2: 0xcdbf98 });
+      if (rev === 3) { // there is no air left in them. They are only in the room, and those who dance are only in the mirrors
+        for (let i = 0; i < COUPLES; i++) { const q = couple(i, 21.5), X = Math.cos(q.a), Z = Math.sin(q.a), lie = (e: number, p: PropParams, k: number): void => { S.at('limp', C[0] + (q.x * 1.04 + X * e) / CELL, C[1] + (q.z * 1.1 + Z * e) / CELL, (i * 137 + k * 71) % 360, p, { seed: 41 + i * 2 + k }); }; lie(-1.02, { g: 0 }, 0); lie(1.0, { g: 1, c: silk[i][0], c2: silk[i][1] }, 1); }
+        S.at('confetti', C[0] - 0.4, C[1] + 0.2, 0, { w: 9, l: 7, n: 420, s: 7 }, { seed: 61 }); S.wall(14, 12, 2, 'broom', {}, 0, 0);
+      }
+      S.mark(3, 2, 13, 10);
+      for (let i = 0; i < 4; i++) S.wall(4 + i, 12, 2, 'chair', { wood: 1, gilt: 1, c: 0xbf9a50 }, 0, 0, { ...plain, out: 0.27 }); for (let i = 0; i < 6; i++) S.wall(15, 2 + i, 1, 'chair', { wood: 1, gilt: 1, c: 0xbf9a50 }, 0, 0, { ...plain, out: 0.27 });
+      S.wall(8, 12, 2, 'slip', { t: rev === 3 ? 'BALLROOM|THE BAND HAS SNAPPED.|IT WENT ON UNTIL|ALL OF THEM WERE FLAT.|PLEASE SWEEP UP.' : 'BALLROOM|THEY COME IN PAIRS|AND IN EVENING DRESS.|THEY TURN AND TURN|FOR AS LONG AS|THE BAND PLAYS.' }, 1.5, 0); S.note(12, 12, 2, 10);
     },
   },
 ];

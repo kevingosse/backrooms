@@ -13,6 +13,7 @@ import { PULLS, type Game, type SwapRecord } from '../game/game.ts';
 import { WAVE, reach } from '../world/surf.ts';
 import { CELL, E_OPEN, E_TALL, E_WALL, PropInst, getEdge, isOpen } from '../world/sheet.ts';
 import { reel } from '../world/film.ts';
+import { notes } from '../world/waltz.ts';
 import { L, M, MATS, isDay, isSky } from '../world/mats.ts';
 import { faces, seenIn } from '../world/glass.ts';
 import { clear } from '../game/walk.ts';
@@ -245,7 +246,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -447,6 +448,26 @@ export class Sound {
       S.noise(o.in, q, { type: 'lowpass', f: 230, q: 1, g: 0.075, a: 0.008, d: 0.08 }); S.noise(o.in, q + 0.02, { f: 700, q: 1.2, g: 0.02, a: 0.004, d: 0.05 }); if (l && l.d < 17 && this.rattle) for (const [k, g] of [[0, 1], [0.075, 0.6], [0.5 * T, 0.35]]) { S.noise(this.rattle.in, q + k, { f: 2700 + 500 * k, q: 6, g: 0.085 * g, a: 0.0008, d: 0.022 }); S.tone(this.rattle.in, q + k, { f: 1130, g: 0.016 * g, a: 0.001, d: 0.05 }); }
     }
     if (l && l.d < 20) { let c = this.rattle; if (!c || !this.spots.has(c)) { c = this.rattle = this.spot(l.x, l.z, l.y); c.send.gain.value = 0.3; } c.x = l.x; c.y = l.y; c.z = l.z; c.until = G.time + 1.5; c.lp.frequency.value = lerp(6000, 1500, clamp(l.d / 18, 0, 1)); this.to(c.in.gain, clamp(1.3 / (1 + l.d * 0.75), 0, 0.8) * clamp((18 - l.d) / 6, 0, 1), 0.08); } else this.rattle = null;
+  }
+  /** a band of rubber, those who turn to it, and what there is to be heard when nobody does. It comes from where they sit, or round the corners one would have to go to get there */
+  private band: Spot | null = null; private strings: GainNode | null = null; private noted = 0; private rolled = new Map<number, { o: Spot; next: number }>();
+  private ball(t: number): void {
+    const G = this.G, S = this.S, r = S.r, m = G.dance.music(), p = this.path; for (const e of G.dance.heard.splice(0)) { const d = Math.hypot(e.x - G.P.x, e.z - G.P.z), sp = this.spot(e.x, e.z, e.y); sp.until = G.time + 3; sp.send.gain.value = 0.7; sp.lp.frequency.value = 3600; sp.in.gain.value = clamp(1.5 / (1 + d * 0.22), 0.1, 0.8) * e.v; if (e.k === 'cough') S.cough(sp.in, t + 0.02, 0.2); else { S.noise(sp.in, t + 0.01, { type: 'lowpass', f: 190, f2: 120, q: 1.1, g: 0.2, a: 0.12, d: 0.42 }); S.noise(sp.in, t + 0.02, { f: 560, q: 0.8, g: 0.02, a: 0.1, d: 0.4 }); if (r.chance(0.6)) S.creak(sp.in, t + r.range(0.1, 0.3), 0.035, r.range(320, 500)); } }
+    const cut = (): void => { const g = this.strings; if (!g) return; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.005); this.strings = null; setTimeout(() => g.disconnect(), 3000); };
+    if (!m || (!m.inside && !p)) { cut(); if (this.band) { this.band.until = G.time + 2; this.band = null; } } else {
+      let o = this.band; if (!o || !this.spots.has(o)) { cut(); o = this.band = this.spot(m.x, m.z, m.y); o.in.gain.value = 0; } o.until = G.time + 2; if (m.inside) { o.x = m.x; o.z = m.z; o.y = m.y; } else { o.x = p!.x; o.z = p!.z; o.y = 1.6; }
+      const d = m.inside ? Math.hypot(m.x - G.P.x, m.z - G.P.z) / CELL : p!.d, los = m.inside || p!.los, soon = this.hush === 'dance' ? clamp((this.heard - 2) / 9, 0, 1) : 1; this.to(o.in.gain, (m.thin ? 0.2 : 1) * soon * (1.25 / (1 + Math.pow(d / 9, 1.3))) * (los ? 1 : 0.55), 0.3); this.to(o.lp.frequency, m.thin ? 1300 : los ? 5200 : lerp(1700, 420, clamp(d / 24, 0, 1)), 0.3); this.to(o.send.gain, clamp(0.3 + d * 0.03, 0, 0.9), 0.4);
+      if (!m.on) cut(); else {
+        if (!this.strings) { const g = (this.strings = this.ctx.createGain()); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.04); g.connect(o.in); this.noted = m.t; } const v = Math.max(0.15, m.tempo), end = m.t + 0.14 * v; if (Math.abs(this.noted - m.t) > 0.6) this.noted = m.t;
+        if (end > this.noted) { for (const e of notes(this.noted, end)) S.strum(this.strings, t + Math.max(0.004, (e.t - m.t) / v), e, 0.17, m.tempo); this.noted = end; }
+      }
+    }
+    // what rolls past
+    const near = G.dance.rolling().map((e) => ({ ...e, d: Math.hypot(e.x - G.P.x, e.z - G.P.z) })).filter((e) => e.d < 9 && e.v > 0.1).sort((a, b) => a.d - b.d).slice(0, 3); for (const [n, e] of this.rolled) if (!near.some((q) => q.n === n)) { this.to(e.o.in.gain, 0, 0.05); e.o.until = G.time + 0.8; this.rolled.delete(n); }
+    for (const e of near) {
+      let q = this.rolled.get(e.n); if (!q || !this.spots.has(q.o)) { q = { o: this.spot(e.x, e.z, 0.1), next: t }; q.o.in.gain.value = 0; q.o.send.gain.value = 0.25; q.o.lp.frequency.value = 1500; this.rolled.set(e.n, q); } q.o.x = e.x; q.o.z = e.z; q.o.until = G.time + 1; this.to(q.o.in.gain, clamp(1.5 / (1 + e.d * 0.5), 0, 0.9) * Math.min(1, e.v), 0.12);
+      if (q.next < t + 0.12) { const a = Math.max(q.next, t + 0.01); q.next = a + 0.3; S.air(q.o.in, a, { type: 'lowpass', f: 150, q: 1.1, g: 0.3 }, 0.3); S.air(q.o.in, a, { f: 520, q: 0.8, g: 0.035 }, 0.3); if (r.chance(0.5)) S.noise(q.o.in, a + r.next() * 0.25, { type: 'lowpass', f: 260, q: 1.5, g: 0.16, a: 0.002, d: 0.05 }); if (r.chance(0.09)) S.creak(q.o.in, a + 0.05, 0.035, r.range(330, 520)); }
+    }
   }
   /** the lift that goes: what one hears of it in there, and what one hears of it from outside */
   private hoist(t: number): void {

@@ -14,15 +14,15 @@ export const cushion = rr;
 
 /** stackable institutional chair. n legs, bh back height, side: which sides have a back (1 back, 2 front, 3 both), arms */
 defProp('chair', (b, p) => {
-  const c = num(p, 'c', 0xb0573a), sh = num(p, 'sh', 0.45), bh = num(p, 'bh', 0.36), side = num(p, 'side', 1), legs = num(p, 'n', 4), w = 0.44, wood = num(p, 'wood', 0); b.tess = 0.12;
-  if (wood) b.mat(M.pWood, c); else b.mat(M.pMetal, 0x8f8f8b);
+  const c = num(p, 'c', 0xb0573a), sh = num(p, 'sh', 0.45), bh = num(p, 'bh', 0.36), side = num(p, 'side', 1), legs = num(p, 'n', 4), w = 0.44, wood = num(p, 'wood', 0), W = num(p, 'gilt', 0) ? M.pPaint : M.pWood; b.tess = 0.12;
+  if (wood) b.mat(W, c); else b.mat(M.pMetal, 0x8f8f8b);
   const leg = (x: number, z: number, sx: number, sz: number) => { if (wood) b.box(x, sh / 2, z, 0.035, sh, 0.035, { b: 0.004 }); else b.cyl([x + sx * 0.03, 0, z + sz * 0.03], [x, sh, z], 0.011, 0.011, 8, { cap1: false }); };
   if (legs === 4) for (const sx of [-1, 1]) for (const sz of [-1, 1]) leg(sx * 0.18, sz * 0.18, sx, sz); else for (let i = 0; i < legs; i++) { const a = (i / legs) * Math.PI * 2 + 0.4; leg(Math.cos(a) * 0.18, Math.sin(a) * 0.18, Math.cos(a), Math.sin(a)); }
   if (wood) { b.box(0, sh + 0.012, 0, w, 0.026, w, { b: 0.006, grain: 'z' }); }
   else b.mat(M.pPlastic, c).surf(10, 10, (u, v) => { const x = (u - 0.5) * w, z = (0.5 - v) * w; return [x, sh + 0.02 + 0.10 * x * x - (v > 0.8 ? (v - 0.8) * 0.13 : 0) - 0.012 * Math.cos(x * 6), z]; }, { two: true });
   for (const s of [1, 2]) if (side & s) {
     const z = s === 1 ? 0.2 : -0.2, d = s === 1 ? 1 : -1;
-    if (wood) { b.mat(M.pWood, c); for (const sx of [-1, 1]) b.box(sx * 0.19, sh + bh * 0.6, z, 0.03, bh * 1.2, 0.03, { b: 0.004 }); for (let i = 0; i < Math.max(2, Math.round(bh / 0.12)); i++) b.box(0, sh + 0.14 + i * 0.12, z, 0.37, 0.05, 0.018, { b: 0.004, grain: 'x' }); }
+    if (wood) { b.mat(W, c); for (const sx of [-1, 1]) b.box(sx * 0.19, sh + bh * 0.6, z, 0.03, bh * 1.2, 0.03, { b: 0.004 }); for (let i = 0; i < Math.max(2, Math.round(bh / 0.12)); i++) b.box(0, sh + 0.14 + i * 0.12, z, 0.37, 0.05, 0.018, { b: 0.004, grain: 'x' }); }
     else { b.mat(M.pMetal, 0x8f8f8b); for (const sx of [-1, 1]) b.cyl([sx * 0.18, sh, z * 0.9], [sx * 0.18, sh + bh * 0.8 + 0.1, z + d * 0.07], 0.01, 0.01, 8); b.mat(M.pPlastic, c).surf(10, 8, (u, v) => { const x = (u - 0.5) * w; return [x * d, sh + 0.12 + v * bh, z + d * (0.05 + v * 0.07 - x * x * 0.9)]; }, { two: true }); }
   }
   b.occBox(0, sh - 0.03, 0, w * 0.9, 0.02, w * 0.9, { solid: false }); b.occBox(0, 0.42, 0, 0.42, 0.84, 0.42, { light: false });

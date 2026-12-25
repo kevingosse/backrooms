@@ -54,7 +54,7 @@ const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].type === 'film
 const OFF = [-1, 0, -1, 0, 0, 0, 0, 1], DRY = [-1, 0, 0, 0], /** nobody at any of the windows out there, and all is lit that is usually lit */ NOBODY = [...new Array<number>(20).fill(0), ...YARD.chair, 0, 0, 0, 0, 0, 0], /** no room is being washed */ STILL = new Array<number>(24).fill(0);
 export type Moves = Map<number, [number, number] | Turn | null>;
 /** something has been set moving, or the loose parts of it have (MB.loose): about a line through a point, each of them by its own angle (rad, a right-hand screw). all: it is not only its loose parts. In metres and directions of the place, like everything there */
-export interface Turn { pin: V3; axis: V3; /** where that point has got to */ hop: V3; a: number[]; all?: boolean }
+export interface Turn { pin: V3; axis: V3; /** where that point has got to */ hop: V3; a: number[]; all?: boolean; /** it is round, and rolls: this is how bright the floor is where it is, and it is lit from above whichever way round it is. The fourth: how much of that counts already, and not what it has been built with */ light?: number[] }
 type Item = [number, number, PropMesh[], Turn?];
 
 /** somebody who is not part of the place, see game/others.ts */
@@ -407,7 +407,7 @@ export class Renderer {
   /** signs, lettering, chalk: laid over everything else, and a little in front of it, or they would flicker on walls that are far away */
   private angles = new Float32Array(16);
   /** what is drawn next has been set moving, see Turn. Without t: it has not */
-  private swung(r: Prog, t?: Turn): void { if (!t) { r.f4('uPin', 0, 0, 0, 0); return; } this.angles.fill(0); for (let i = 0; i < t.a.length && i < 16; i++) this.angles[i] = t.a[i]; r.f4('uPin', t.pin[0], t.pin[1], t.pin[2], t.all ? 2 : 1).f3('uAxis', t.axis[0], t.axis[1], t.axis[2]).f3('uHop', t.hop[0], t.hop[1], t.hop[2]).v4('uSwing[0]', this.angles); }
+  private swung(r: Prog, t?: Turn): void { if (!t) { r.f4('uPin', 0, 0, 0, 0); return; } this.angles.fill(0); for (let i = 0; i < t.a.length && i < 16; i++) this.angles[i] = t.a[i]; r.f4('uPin', t.pin[0], t.pin[1], t.pin[2], (t.all ? 2 : 1) + (t.light ? 2 : 0)); if (t.light) r.f4('uManL', t.light[0], t.light[1], t.light[2], t.light[3] ?? 1); r.f3('uAxis', t.axis[0], t.axis[1], t.axis[2]).f3('uHop', t.hop[0], t.hop[1], t.hop[2]).v4('uSwing[0]', this.angles); }
   private prints(l: Item[], more: (st: number, n: number) => void, done: () => void, odd: (() => Prog) | null): void {
     if (!l.length) return; const gl = this.gl; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
     for (const faint of [false, true]) {

@@ -41,4 +41,5 @@ import './props_third.ts';
 import './props_ride.ts';
 import './props_board.ts';
 import './props_rest.ts';
+import './props_dance.ts';
 export { PROPS, buildProp } from './registry.ts';

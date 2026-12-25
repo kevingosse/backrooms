@@ -1,5 +1,6 @@
 /** Small vocabulary of noises. Every function schedules nodes from time t into `d` and returns how long they last. */
 import { RNG } from '../core/rng.ts';
+import { BAR, notes, sag, type Note } from '../world/waltz.ts';
 
 export type Ctx = BaseAudioContext;
 export interface Noise { type?: BiquadFilterType; f: number; f2?: number; q?: number; g: number; a?: number; d: number }
@@ -75,6 +76,15 @@ export class Synth {
     const C = [0, 0, 1, 0, 2, 0, 2, 0, 1, 0, 0][k], N = [[0, 4, 7, 12], [-5, 2, 5, 11], [5, 9, 12, 17]]; for (let i = 0; i < 6; i++) { const h = f(N[k === 10 && i > 2 ? 1 : C][[0, 1, 2, 3, 2, 1][i]]), a = t + i * e; this.tone(d, a, { f: h, f2: h * (1 - 0.004 * slow), g: g * (i % 3 ? 0.09 : 0.13), a: 0.012, d: e * 2.6 }); this.tone(d, a, { f: h * 2.003, g: g * 0.03, a: 0.01, d: e * 1.2 }); }
     for (const i of [0, 3]) this.tone(d, t + i * e, { type: 'triangle', f: f(N[k === 10 && i ? 1 : C][0] - 12), g: g * 0.22, a: 0.015, d: e * 2.6 }); for (const [q, n, l] of T) { const h = f(n), a = t + q * e; this.tone(d, a, { f: h, g: g * 0.19, a: 0.006, d: e * l * 1.15 + 0.2 }); this.tone(d, a, { f: h * 4, g: g * 0.024, a: 0.002, d: 0.24 }); } return B;
   }
+  /** a rubber band, and somebody pulls at it. It starts too high and ends too low */
+  pluck(d: AudioNode, t: number, f: number, sec: number, g: number): void {
+    this.tone(d, t, { type: 'triangle', f: f * 1.045, f2: f * 0.985, g, a: 0.002, d: sec }); this.tone(d, t, { type: 'sawtooth', f: f * 1.07, f2: f * 0.98, g: g * 0.2, a: 0.001, d: sec * 0.3 + 0.03 }); this.tone(d, t, { f: f * 2.12, f2: f * 1.96, g: g * 0.24, a: 0.001, d: sec * 0.45 }); this.tone(d, t + 0.004, { type: 'triangle', f: f * 3.2, f2: f * 2.9, g: g * 0.08, a: 0.001, d: 0.12 }); this.noise(d, t, { f: 1700, q: 1.2, g: g * 0.13, a: 0.0006, d: 0.012 });
+  }
+  /** what the band of the BALLROOM plays: one note, slow is 1 or less. And a whole bar of it */
+  strum(d: AudioNode, t: number, e: Note, g: number, slow = 1): void { this.pluck(d, t, 174.6 * Math.pow(2, (e.n + sag(e)) / 12) * (0.72 + 0.28 * slow), e.sec / Math.max(0.15, slow), g * e.g); }
+  waltz(d: AudioNode, t: number, bar: number, g: number): number { for (const e of notes(bar * BAR, (bar + 1) * BAR)) this.strum(d, t + e.t - bar * BAR, e, g); return BAR; }
+  /** somebody clears their throat, and tries not to be heard */
+  cough(d: AudioNode, t: number, g: number): number { const p = this.r.range(0.9, 1.15); for (const [q, k, l] of [[0, 1, 0.075], [0.21, 0.62, 0.11]]) { this.noise(d, t + q, { f: 1250 * p, f2: 640 * p, q: 0.8, g: g * 0.55 * k, a: 0.003, d: l }); this.noise(d, t + q, { type: 'lowpass', f: 380 * p, q: 1.4, g: g * 0.5 * k, a: 0.004, d: l * 0.9 }); this.tone(d, t + q + 0.006, { type: 'sawtooth', f: 172 * p, f2: 104 * p, g: g * 0.09 * k, a: 0.008, d: l }); this.noise(d, t + q + l * 0.7, { f: 900 * p, q: 0.7, g: g * 0.09 * k, a: 0.02, d: 0.14 }); } return 0.5; }
   /** one stroke of a pencil, there or back */
   stroke(d: AudioNode, t: number, sec: number, g: number, back: boolean): void { const f = this.r.range(2500, 3300) * (back ? 0.86 : 1); this.noise(d, t, { f, f2: f * (back ? 0.9 : 1.25), q: 1.1, g, a: sec * 0.3, d: sec * 0.85 }); this.noise(d, t, { f: f * 0.34, q: 1.6, g: g * 0.5, a: sec * 0.2, d: sec * 0.7 }); this.noise(d, t, { type: 'highpass', f: 6200, g: g * 0.24, a: sec * 0.4, d: sec * 0.7 }); }
   creak(d: AudioNode, t: number, g: number, f: number): number { const n = this.r.irange(5, 9); let q = t; for (let i = 0; i < n; i++) { this.tone(d, q, { type: 'sawtooth', f: f * (1 + i * 0.04) * this.r.range(0.95, 1.05), g: g * Math.sin(((i + 1) / (n + 1)) * Math.PI), d: 0.03 }); q += 0.028 + this.r.next() * 0.02; } return q - t; }
