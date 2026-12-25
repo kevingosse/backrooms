@@ -3,6 +3,7 @@
  * whatever space is left, so walls end up wherever the neighbours happened to stop. Interiors are then
  * subdivided by one of several styles, checked for connectivity after every single wall.
  */
+import type { Held } from './keep.ts';
 import { DX, DZ, Iso, isoCX, isoCZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import {
@@ -67,7 +68,7 @@ export class Gen {
   private linked = new Set<number>();
   M = 2;
   /** what leaves on one side comes back on the other, so there is no wall at the rim */
-  /** wallpaper of the room that has been washed, see SheetSpec */ hung = 0;
+  /** wallpaper of the room that has been washed, see SheetSpec */ hung = 0; /** what is kept for whoever is coming, see keep.ts */ held: Held | null = null;
   /** what is done when everything else is, so that nothing else can depend on it */ after: (() => void)[] = [];
   /** who has written in the book */ guests: string[] = []; /** who furnished it, and which walls are still free */ deco: Deco | null = null; /** where rooms stand about like furniture, see studio.ts */ stage: Stage | null = null; /** what is kept behind the doors, see store.ts */ units: Unit[] = []; /** the seven of them that are used in turn: what is in front of them, where they are from there, and which of them it is today */ week: { at: number[]; d: number; now: number } | null = null;
   torus = false; /** what stands on side d of a cell at the edge of such a block, between it and the next one. Set as soon as one can walk from one to the other */ rim: ((x: number, z: number, d: number) => number) | null = null;
@@ -291,7 +292,7 @@ export class Gen {
   fixture(R: Room, type: string, cx: number, cz: number, rot: number, I: number, on = 1, extra: Record<string, number | string> = {}): PropInst {
     const x = Math.min(this.W - 1, Math.max(0, Math.floor(cx))), z = Math.min(this.H - 1, Math.max(0, Math.floor(cz)));
     const p: Record<string, number | string> = { i: Math.round(I * 10) / 10, c: BIOMES[R.biome].light.col, on, ...extra };
-    if (type === 'batten') { p.drop = R.ceil > 285 ? Math.min(1.2, Math.round((R.ceil - 270) / 10) / 10 + 0.25) : 0; if (R.hall?.kind === 'rows') p.up = 0.9; }
+    if (type === 'batten') { p.drop = R.ceil > 285 ? Math.min(1.2, Math.round((R.ceil - 270) / 10) / 10 + 0.25) : 0; if (R.hall?.kind === 'rows') p.up = 0.9; if (R.biome === STORAGE) p.lo = 1; /* there is enough else in there */ }
     if (type === 'slot') p.l = 2.4; if (type === 'halo') p.drop = R.ceil > 300 ? 0.4 : 0.2;
     const s = this.s, c = this.c(x, z), t = s.tilt[c], tall = Math.max(R.ceil, t ? s.ceilH[c] - s.floorH[c] : 0); if (tall > 330) p.r = Math.round(10 + (tall - 330) / 60); // high rooms: it has to get down here
     if (t && !slopeUp(t) && tall > R.ceil) p.i = Math.round(+p.i * Math.pow(tall / R.ceil, 0.9) * 10) / 10;

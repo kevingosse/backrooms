@@ -1,6 +1,7 @@
 /** What there is where things are kept that are not needed at the moment: doors that roll up, what is written on them, and what goes from one to the next. */
 import type { MB } from '../build/mb.ts';
 import { M, X_EMIT, X_SHADE } from '../world/mats.ts';
+import { LINEN, cover, heap } from './dust.ts';
 import { spread, strokes } from '../world/words.ts';
 import { PROPS, defProp, num } from './registry.ts';
 
@@ -46,7 +47,7 @@ export const POST = 0.08, OUT = 0.07;
 defProp('rolldoor', (b, p) => {
   const n = num(p, 'n', 2), W = n * 1.2, e = W / 2 - POST, h = num(p, 'h', n > 1 ? 2.25 : 2.1), H = num(p, 'H', 2.85), c = num(p, 'c', 0xd8601c), up = num(p, 'up', 0) / 100, two = num(p, 'two', 0), white = 0xdcdfdd, z = -0.028, bar = 0x9fa5a6, O = OUT + 0.012, k = 0.004; b.tess = 0.6;
   b.mat(M.pPaint, white); /* there are so many of them that every corner counts */ const flat = (q: (u: number, v: number) => [number, number, number], nu: number, nv: number): unknown => b.surf(nu, nv, q);
-  for (const s of [-1, 1]) for (const [x0, z0, x1, z1] of [[e, 0, e, -OUT + k], [e, -OUT + k, e + k, -OUT], [e + k, -OUT, e + POST - k, -OUT], [e + POST - k, -OUT, e + POST, -OUT + k], [e + POST, -OUT + k, e + POST, 0]]) flat(s > 0 ? (u, v) => [x1 + (x0 - x1) * u, v * h, z1 + (z0 - z1) * u] : (u, v) => [-(x0 + (x1 - x0) * u), v * h, z0 + (z1 - z0) * u], 1, 3);
+  for (const s of [-1, 1]) for (const [x0, z0, x1, z1] of [[e, 0, e, -OUT + k], [e, -OUT + k, e + k, -OUT], [e + k, -OUT, e + POST - k, -OUT], [e + POST - k, -OUT, e + POST, -OUT + k], [e + POST, -OUT + k, e + POST, 0]]) flat(s > 0 ? (u, v) => [x1 + (x0 - x1) * u, v * h, z1 + (z0 - z1) * u] : (u, v) => [-(x0 + (x1 - x0) * u), v * h, z0 + (z1 - z0) * u], 1, 1);
   for (const [y0, z0, y1, z1, m] of [[h, 0, h, -O + k, 1], [h, -O + k, h + k, -O, 1], [h + k, -O, H, -O, 2]]) flat((u, v) => [W / 2 - u * W, y0 + (y1 - y0) * v, z0 + (z1 - z0) * v], n * 2, m); // what it disappears in
   for (const s of [-1, 1]) { const x = (s * W) / 2; if (s > 0) b.quad([x, h, 0], [x, H, 0], [x, H, -O], [x, h, -O], undefined, 9); else b.quad([x, h, -O], [x, H, -O], [x, H, 0], [x, h, 0], undefined, 9); }
   b.mat(M.pPlastic, 0x1b1d1e); for (const s of [-1, 1]) b.quad([s * e + 0.011, 0.002, z + 0.006], [s * e - 0.011, 0.002, z + 0.006], [s * e - 0.011, h, z + 0.006], [s * e + 0.011, h, z + 0.006], undefined, 9); // the rails it runs in
@@ -55,7 +56,7 @@ defProp('rolldoor', (b, p) => {
   const box = (x: number, y: number, q: number, sx: number, sy: number, sz: number, skip = 'Z'): unknown => b.box(x, y, q, sx, sy, sz, { b: 0, skip });
   b.mat(M.pPaint, bar); box(0, up + 0.034, z - 0.004, 2 * e - 0.016, 0.046, 0.034, two ? 'xX' : 'xXZ'); b.mat(M.pPlastic, 0x191a1b); box(0, up + 0.007, z - 0.004, 2 * e - 0.016, 0.012, 0.022, 'xXyYZ');
   { const x = -e + 0.21, y = up + 0.92; if (y < h - 0.08) { // the bolt, on the right. It goes into the post
-    b.mat(M.pPaint, 0xc3c7c6); box(x, y, z - 0.007, 0.26, 0.075, 0.006); b.mat(M.pMetal, 0xb9bdbc); box(x - 0.06, y, z - 0.018, 0.33, 0.028, 0.012); for (const q of [-0.1, 0.02, 0.1]) box(x + q, y, z - 0.02, 0.026, 0.05, 0.022);
+    b.mat(M.pPaint, 0xc3c7c6); box(x, y, z - 0.007, 0.26, 0.075, 0.006); b.mat(M.pMetal, 0xb9bdbc); box(x - 0.06, y, z - 0.018, 0.33, 0.028, 0.012); for (const q of [-0.1, 0.06]) box(x + q, y, z - 0.02, 0.026, 0.05, 0.022);
     if (num(p, 'lock', 0)) { b.mat(M.pMetal, 0x8f9496).tube([[x + 0.044, y - 0.055, z - 0.034], [x + 0.045, y - 0.01, z - 0.034], [x + 0.064, y + 0.012, z - 0.034], [x + 0.083, y - 0.01, z - 0.034], [x + 0.084, y - 0.055, z - 0.034]], 0.0042, 5); b.mat(M.pPaint, 0xb0893c); box(x + 0.064, y - 0.076, z - 0.034, 0.056, 0.05, 0.022, ''); } } }
   b.mat(M.pPlastic, 0x26292a); box(0, up + 0.13, z - 0.012, 0.16, 0.022, 0.026); // to pull it down with
   b.loose(from);
@@ -95,3 +96,15 @@ defProp('trolley', (b, p, r) => {
 });
 /** which row it is, at the end of it. t: that, h: how high it is written */
 defProp('rowsign', (b, p) => { stencil(b, String(p.t ?? 'A'), 0, 1.42, -0.004, num(p, 'h', 1.15), num(p, 'c', 0xd8601c), 0.17); });
+/** something else (of), by times as large, for where the thing itself would not fit in */
+defProp('mini', (b, p, r) => { const { of, by, ...q } = p; b.push(0, 0, 0, 0, 0, 0, num(p, 'by', 0.2)); PROPS[String(of)](b, q, r); b.pop(); });
+/** a chair with a dust sheet over it. who 1: it is not only the chair */
+defProp('veiled', (b, p, r) => { const s = r.int(1 << 20); PROPS.chair(b, { c: 0x55606a }, r); if (num(p, 'who', 0)) { b.push(0, 0, -0.06); PROPS.somebody(b, { sit: 1 }, r); b.pop(); } cover(b, s, num(p, 'c', LINEN), num(p, 'who', 0) ? 0.085 : 0.1, num(p, 'who', 0) ? num(p, 'hv', 9) : 1.6); });
+/** and there it lies */
+defProp('heap', (b, p, r) => { heap(b, r.int(1 << 20), num(p, 'r', 0.62), num(p, 'c', LINEN)); b.occBox(0, 0.03, 0, 0.6, 0.06, 0.6, { solid: false }); });
+/** where something belongs: tape on the floor, w times l (m), by somebody who has done it by eye, and in front of it (t) what. It stays when that has been taken away */
+defProp('taped', (b, p, r) => {
+  const w = num(p, 'w', 1), l = num(p, 'l', 1), t = 0.048; b.tess = 9; b.mat(M.pPaint, num(p, 'c', 0xe2b31a)); const strip = (x: number, z: number, L: number, a: number, y: number): void => { b.push(x, y, z, a).quad([-L / 2, 0, t / 2], [L / 2, 0, t / 2], [L / 2, 0, -t / 2], [-L / 2, 0, -t / 2]).pop(); };
+  for (const s of [-1, 1]) { strip(r.range(-0.01, 0.01), (s * l) / 2, w + r.range(0.03, 0.09), r.irange(-1, 1), 0.0022); strip((s * w) / 2, r.range(-0.01, 0.01), l + r.range(0.03, 0.09), 90 + r.irange(-1, 1), 0.0028); }
+  if (p.t) { const t = String(p.t), h = Math.min(num(p, 'h', 0.13), (w * 0.94) / spread(t).w); b.push(r.range(-0.02, 0.02), 0.0026, -l / 2 - 0.05 - h / 2, 0, 90, r.irange(-1, 1)); stencil(b, t, 0, 0, 0, h, 0x202326, 0.165); b.pop(); }
+});

@@ -13,14 +13,16 @@ import { DX, DZ } from '../core/iso.ts';
 import { RNG } from '../core/rng.ts';
 import { M, isDay, isSky } from '../world/mats.ts';
 import { CELL, EYE, E_DOOR, E_OPEN, E_WALL, E_WIDE, HALF, PropInst, addProp, setEdge, snap } from '../world/sheet.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STORAGE, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import { DIM, Gen, Room, SKY } from './gen.ts';
 import { PropParams, against } from './registry.ts';
 import { putUp, upFrom } from './wind.ts';
 import { FIRST, STEPS } from '../world/spiral.ts';
 import { FURNITURE, GRAPHITE } from './props_drawn.ts';
+import { KEEP, PLACE, SOMEBODY, SPOT, other } from './keep.ts';
 import { KIT, SPARE, TABLE } from './props_model.ts';
 import { YARD } from './props_yard.ts';
+import { PAINT } from './store.ts';
 import { SIX } from './told.ts';
 
 export interface AttractorDef {
@@ -587,6 +589,32 @@ const L: AttractorDef[] = [
       S.at('standcard', X + 0.72, Z + 1.46, 172, { t: 'CLOUD|' + here }); S.at('standcard', X - 0.72, Z - 1.46, 352, { t: 'CLOUD|' + there });
       S.at('gallerybench', 2.1, 6.1, 45, { w: 1.6 }, o); S.wall(9, 1, 1, 'chair', { c: 0x2b2c30 }, 0, 0, { ident: false, out: 0.27 }); S.at('brollystand', 9.45, 0.5, 0, { n: 4, c: 0x9c1f1c }, o); S.wall(0, 5, 3, 'barometer', { c: 0x5a3a22 }, 1.55, 0, o); S.wall(7, 0, 0, 'window', { w: 0.9, h: 0.7, st: 0, bl: 0 }, 1.75, 0, o); S.wall(1, 0, 0, 'extinguisher', {}, 0.9, 0, o);
       S.note(2, 7, 2, 32); S.note(8, 7, 2, 21, 1); S.note(3, 0, 0, 13, 1);
+    },
+  },
+  {
+    // everything they have come across so far, side by side, and room for what they have not. In the middle there is a rectangle that is as large as they are, see keep.ts
+    id: 'stored', name: 'VISITOR', biome: STORAGE, w: 10, h: 8, note: 40, revs: 5, thing: ['taped', 'slip', 'veiled', 'heap', 'chair', 'mini', ...new Set(Object.values(KEEP).flatMap((q) => q.t.map((t) => t[0])))],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.ribWall, M.storeFloor, M.coldCeil, 285).rect(1, 0, 8, 5).rect(0, 5, 10, 3), v = Math.min(4, rev), o = { ident: false }, X = 5, H = g.held ?? SOMEBODY, tall = 300, c = r.pick(PAINT), tape = 0xe2b31a, paper = { fl: 1, big: 1, qx: 1.3, qz: 1.3, pc: 0xf6f3ea }; let no = r.irange(2, 8) * 100 + r.irange(1, 60);
+      S.each(1, 0, 8, 5, (q) => { g.s.ceilH[q] = R.floor + tall; }).mark(1, 0, 8, 5).edge(1, 5, 0, E_WALL, 2).edge(3, 5, 0, E_WIDE, 4).edge(7, 5, 0, E_WALL, 2);
+      S.port(0, 5, 3, E_WIDE, 2).port(9, 6, 1, E_DOOR).port(1, 7, 2, E_WIDE, 2);
+      S.lights('batten', 3, 3, 1, 0, 19, 0, (_, b) => b < 5); for (const [a, b, i] of [[0, 3.9, 21], [-2.7, 1.5, 4], [2.7, 1.5, 4]]) S.at('batten', X + a / CELL, b / CELL, 0, { i, c: 1, on: 1 }, { y: tall / 100 });
+      // the passage: all the others are shut
+      const door = (a: number, b: number, d: number, n: number, p: PropParams): PropInst => S.wall(a, b, d, 'rolldoor', { n, H: 2.85, c, t: String(no++), ...p }, 0, (d === 2 ? -1 : 1) * (n - 1) * 0.6, o);
+      door(3, 5, 0, 4, { h: 2.25, up: 218 }); S.at('rolldrum', X, (5 * CELL - HALF) / CELL, 0, { n: 4, h: 2.25, c }); for (const a of [3, 5, 7]) door(a, 7, 2, 2, r.chance(0.5) ? { lock: 1 } : {}); door(9, 7, 2, 1, { lock: 1 });
+      S.wall(1, 5, 0, 'extinguisher', {}, 0.9, 0, o); S.wall(8, 5, 0, 'chair', { c: 0x2b2c30 }, 0, 0, { ident: false, out: 0.27 }); S.at('trolley', 9.45, 5.75, 84, { k: 0 }, o);
+      // what they have seen, and what they will have seen
+      const put = (id: string, i: number, say: string, there: boolean): void => {
+        const k = KEEP[id] ?? other(), [px, pz, yaw] = PLACE[i % PLACE.length], a = (yaw * Math.PI) / 180, C = Math.cos(a), N = Math.sin(a), at = (type: string, dx: number, dz: number, p: PropParams, q: Opt = {}): PropInst => S.at(type, X + (px + dx * C - dz * N) / CELL, (HALF + pz + dx * N + dz * C) / CELL, (yaw + (q.yaw ?? 0)) % 360, p, { ...q, seed: 7 + i });
+        const name = ATTRACTORS[id]?.name ?? 'UNKNOWN'; at('taped', 0, 0, { w: k.w, l: k.l, c: tape, t: name }); at('slip', -k.w / 2 + 0.2, -k.l / 2 - 0.44, { ...paper, t: `${name}|${say}${there ? '|' + k.say : ''}` }, { yaw: r.irange(-7, 7) }); if (there) for (const [type, p, dx = 0, dz = 0, y = 0, t = 0] of k.t) at(type, dx, dz, p, { y, yaw: t });
+      };
+      const n = PLACE.length, had = H.had.map(([id, t], i) => [id, t, i] as const); for (const [id, t, i] of had.slice(Math.max(0, had.length + (v < 4 ? H.next.length : 0) - n))) put(id, i, v < 4 ? `SEEN ${t}` : `COLLECTED ${H.now}`, v < 4); if (v < 4) H.next.slice(0, n).forEach((id, i) => put(id, had.length + i, 'NOT YET SEEN', false));
+      // and here they are themselves
+      const mz = (HALF + SPOT.z) / CELL, me = (type: string, p: PropParams, dx = 0, dz = 0, yaw = 180): PropInst => S.at(type, X + dx / CELL, mz + dz / CELL, yaw, p, { seed: 3 }); me('taped', { w: SPOT.w * 2, l: SPOT.l * 2, c: tape, t: 'VISITOR', h: 0.16 });
+      if (v === 1 || v === 3) me('chair', { c: 0x55606a }, 0, 0, v === 3 ? 196 : 180); if (v === 2 || v === 4) me('veiled', { who: 1 }); if (v === 3) me('heap', {}, 1.0, -0.08, 30);
+      const say = (t: string, p: PropParams = {}): PropInst => me('slip', { t: 'VISITOR|' + t, ...paper, ...p }, 0.36, 1.12, 184); if (v) say([H.stood ? `WAS IN AT ${H.stood}|COULD NOT WAIT|EXPECTED ${H.soon}` : `EXPECTED ${H.soon}`, `IN ${H.now}|PLEASE DO NOT WAKE`, `OUT ${H.now}|DID NOT SIGN`, 'NEVER COLLECTED'][v - 1]);
+      else ['NOT YET IN', 'IN', 'OUT'].forEach((t, st) => say(t, { st })); // one of the three, see game/kept.ts
+      S.note(4, 7, 2, 40); S.note(0, 7, 3, 13, 1);
     },
   },
 ];

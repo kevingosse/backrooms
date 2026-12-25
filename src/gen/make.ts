@@ -1,4 +1,5 @@
 /** Sheet-level assembly: what goes into a piece of the world, in which order, and how it is validated. */
+import type { Held } from './keep.ts';
 import { DX, DZ, Iso, isoCX, isoCZ, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
 import { wrapPi } from '../core/math.ts';
 import { buildMesh } from '../build/mesher.ts';
@@ -50,7 +51,7 @@ export interface KinSpec {
 export interface SheetSpec {
   seed: number; biome: number; exits: number; weird: number;
   /** seed: what the insides of its room were made with, once it has moved out of the sheet it was made in */
-  entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number; /** what it has been washed with, see game/laundry.ts */ dye?: number; /** the wallpaper of the room that has been washed in it */ hung?: number }; kin?: KinSpec[];
+  entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number; /** what it has been washed with, see game/laundry.ts */ dye?: number; /** the wallpaper of the room that has been washed in it */ hung?: number; /** what they have seen so far, see keep.ts */ held?: Held }; kin?: KinSpec[];
   /** there is a mirror down to the floor somewhere, if there is a wall for it */
   glass?: boolean;
   /** the landmark room is known from somewhere else. This is what could be seen through its doors there, which some room may still be showing */
@@ -282,7 +283,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
     if (!at) throw new Retry('attractor');
     {
       const { x, z, door } = at, B = X ?? Y, TX: Iso = { k: 0, tx: B ? x - B.ax! : 0, tz: B ? z - B.az! : 0 }; if (X && (TX.tx || TX.tz)) throw new Error('landmark moved between passes');
-      const R = g.room('attractor', def.biome, { quiet: true }); const { rev, turned } = spec.attractor; g.hung = spec.attractor.hung ?? 0; def.build(g, R, x, z, turned ? (rev >= 1000 ? rev - 1000 : rev + 1000) : rev, new RNG(hashInts(spec.attractor.seed ?? spec.seed, 5)));
+      const R = g.room('attractor', def.biome, { quiet: true }); const { rev, turned } = spec.attractor; g.hung = spec.attractor.hung ?? 0; g.held = spec.attractor.held ?? null; def.build(g, R, x, z, turned ? (rev >= 1000 ? rev - 1000 : rev + 1000) : rev, new RNG(hashInts(spec.attractor.seed ?? spec.seed, 5)));
       s.tags.ax = x; s.tags.az = z; s.tags.attractor = spec.attractor.id; s.tags.rev = spec.attractor.rev; s.tags.attractorRoom = R.id;
       const own = g.rooms.slice(R.id - 1); // more than one if there is something behind its walls
       if (spec.attractor.dye) { for (const Q of own) { Q.dye = spec.attractor.dye; for (const c of Q.cells) s.dye[c] = Q.dye; } steep(s); }

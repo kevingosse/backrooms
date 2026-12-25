@@ -5,6 +5,7 @@ import { V3 } from '../core/math.ts';
 import { M, X_ATLAS, X_SHADE } from '../world/mats.ts';
 import { uvOf } from '../world/atlas.ts';
 import { DEEP, drape } from './drape.ts';
+import { LINEN, cover } from './dust.ts';
 
 export type PropParams = Record<string, number | string>;
 export type PropDef = (b: MB, p: PropParams, r: RNG) => void;
@@ -78,9 +79,10 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   if (skin) for (let i = 0; i < n; i++) if (b.m[i * 4] < 200) { b.m[i * 4] = skin; b.m[i * 4 + 2] |= 2; b.c[i * 4] = b.c[i * 4 + 1] = b.c[i * 4 + 2] = 255; }
   if (skin === M.sand) for (let i = 0; i < n; i++) { if (b.m[i * 4] >= 200 && b.m[i * 4] !== X_ATLAS && b.m[i * 4] !== X_SHADE) { b.m[i * 4] = skin; b.m[i * 4 + 1] = 0; b.m[i * 4 + 2] |= 2; b.c[i * 4 + 3] = 255; } if (b.m[i * 4] === skin) { b.c[i * 4] = 236; b.c[i * 4 + 1] = 228; b.c[i * 4 + 2] = 214; } } // no lamp, no glass, and it is still damp
   if (p.qs) drape(b, num(p, 'qsd', DEEP), p.qs === 2, num(p, 'qsy', 0), num(p, 'qsr', 1));
+  if (p.qc) cover(b, hashInts(seed, 33), num(p, 'qcc', LINEN)); const now = b.verts;
   if (p.qf) b.afloat(0, 0, 0, hashInts(seed, 21), num(p, 'qf', 1) - 1);
-  const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < n; i++) b.m[i * 4 + 2] |= dye * F_DYE;
-  if (clay) for (let i = 0; i < n; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }
+  const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < now; i++) b.m[i * 4 + 2] |= dye * F_DYE;
+  if (clay) for (let i = 0; i < now; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }
 }
 /** keep hard edges: every vertex blends the face normals it already roughly agrees with */
 function recomputeNormals(b: MB): void {

@@ -9,6 +9,7 @@ import { IDENT, Iso, isoCX, isoCZ, isoInv, isoMul } from '../core/iso.ts';
 import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
+import { Held, oclock } from '../gen/keep.ts';
 import { BIOMES, NEIGHBOURS, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
 import type { DriftSpec } from '../gen/drift.ts';
 import { enclosed, endless } from '../gen/halls.ts';
@@ -111,9 +112,17 @@ export class Director {
   private area(from: number, old: number): number { return this.r.weighted(BIOMES.map((_, b) => [b, (NEIGHBOURS[from].find((q) => q[0] === b)?.[1] ?? 0.8) * Math.pow(this.worth(b), 1 + old)] as const)); }
   /** landmarks to put into a new place. One they have walked past without noticing is as good as new */
   /** a room they have not been to, for somebody to show it to them. It is the one they will come to next. If there is none left: one of those they know, as it will be when they are there again */
-  private promised = ''; /** never seen before. If they have been shown it, it is exactly that one */ private newly(id: string): { id: string; rev: number; seed?: number } { return { id, rev: 0, ...(id === this.promised ? { seed: hashInts(this.seed, 96) } : {}) }; }
+  private promised = ''; /** never seen before. If they have been shown it, it is exactly that one */ private newly(id: string): { id: string; rev: number; seed?: number; held?: Held } { return { id, rev: 0, ...(id === this.promised ? { seed: hashInts(this.seed, 96) } : {}), ...this.held(id) }; }
+  /** what is kept for them where things are kept, see gen/keep.ts: what they have come across, and when, and what is next: that is what is behind some door already, and then all the others in their order */
+  private held(id: string): { held?: Held } {
+    if (id !== 'stored') return {}; const G = this.G, now = G.late() / 1000, had = [...this.marks.values()].filter((l) => l.first >= 0 && l.id !== id).sort((a, b) => a.first - b.first).map((l): [string, string] => [l.id, oclock(now + l.first - this.t)]);
+    const old = this.order.filter((q) => q !== id && this.ever.has('mark-' + q) && !had.some((h) => h[0] === q)).slice(0, Math.max(0, 4 - had.length)).map((q): [string, string] => [q, 'BEFORE']), near = [...G.W.places.values()].filter((p) => !p.visited && !p.failed && p.spec.attractor && this.unseen(p.spec.attractor.id)).sort((a, b) => a.id - b.id).map((p) => p.spec.attractor!.id);
+    return { held: { had: [...old, ...had], next: [...new Set([...near, ...(G.W.places.size ? this.left(G.cur) : [])])].filter((q) => q !== id && !old.some((h) => h[0] === q)).slice(0, 2), now: oclock(now), soon: oclock(now + this.r.irange(150, 330)), ...(G.kept.stood ? { stood: G.kept.stood } : {}) } };
+  }
+  /** they have come across something else since it was put together */
+  private behind(l: Landmark): boolean { const h = l.place.spec.attractor!.held; if (l.id !== 'stored' || !h || l.rev > 3) return false; let n = 0; for (const q of this.marks.values()) if (q.first >= 0 && q !== l) n++; return n > h.had.filter((q) => q[1] !== 'BEFORE').length; }
   private promise(): { id: string; p: Place } | null {
-    const W = this.G.W, id = this.left(this.G.cur)[0], l = id ? null : this.r.pick([...this.marks.values()].filter((q) => q.first >= 0 && q.id !== 'control' && q.place.s) as (Landmark | null)[]); if (!id && !l) return null; const p = W.request(l ? { ...l.place.spec, own: l.place.s!.twins as KinSpec[] | undefined, attractor: { ...l.place.spec.attractor!, rev: l.rev + 1 } } : { seed: hashInts(this.seed, 96), biome: ATTRACTORS[id].biome, exits: 3, weird: 0.5, attractor: { id, rev: 0, seed: hashInts(this.seed, 96) } }, 5);
+    const W = this.G.W, id = this.left(this.G.cur).filter((q) => q !== 'stored')[0], l = id ? null : this.r.pick([...this.marks.values()].filter((q) => q.first >= 0 && q.id !== 'control' && q.place.s) as (Landmark | null)[]); if (!id && !l) return null; const p = W.request(l ? { ...l.place.spec, own: l.place.s!.twins as KinSpec[] | undefined, attractor: { ...l.place.spec.attractor!, rev: l.rev + 1 } } : { seed: hashInts(this.seed, 96), biome: ATTRACTORS[id].biome, exits: 3, weird: 0.5, attractor: { id, rev: 0, seed: hashInts(this.seed, 96) } }, 5);
     p.visited = true; p.used = performance.now(); if (id) this.promised = id; return { id: id ?? l!.id, p }; // nobody will ever be in there, so it does not wait for them
   }
   private left(here: Place): string[] { const w = new Set<string>(); for (const q of this.G.W.places.values()) if (q.spec.attractor && (!q.visited || q === here)) w.add(q.spec.attractor.id); const l = this.order.filter((id) => !w.has(id) && this.unseen(id)), old = l.filter((id) => this.ever.has('mark-' + id)); return [...l.filter((id) => !old.includes(id)), ...old].sort((a, b) => +(b === this.promised) - +(a === this.promised)); }
@@ -179,7 +188,7 @@ export class Director {
   /** the first room: you start in front of a description, with the thing behind you */
   begin(was?: { id: string; rev: number } | null): Place {
     const id = was && ATTRACTORS[was.id] && was.id !== 'spiral' ? was.id : 'dog', A = ATTRACTORS[id], rev = was ? Math.min(Math.max(0, was.rev) + 1, A.revs - 1) : 0; if (id !== 'dog') this.order = this.r.shuffle([...this.order.filter((i) => i !== id), 'dog']);
-    const p = this.G.W.request({ seed: hashInts(this.seed, 1), biome: A.biome, exits: 3, weird: 0.45, start: true, twins: 2, attractor: { id, rev } }, 10); p.keep = true; this.add(id, p).rev = rev; return p;
+    const p = this.G.W.request({ seed: hashInts(this.seed, 1), biome: A.biome, exits: 3, weird: 0.45, start: true, twins: 2, attractor: { id, rev, ...this.held(id) } }, 10); p.keep = true; this.add(id, p).rev = rev; return p;
   }
   /** what they saw last of the places that keep happening */
   get latest(): Landmark | null { let b: Landmark | null = null; for (const l of this.marks.values()) if (l.sight >= 0 && (!b || l.sight > b.sight)) b = l; return b; }
@@ -463,9 +472,9 @@ export class Director {
         if ([...this.tubs.values()].some((q) => q.l === l && !q.out) && G.laundry.on) continue;
         if (this.t - l.seen > 6) { const nu = l.next; if ((nu.spec.attractor!.dye ?? 0) !== (old.spec.attractor!.dye ?? 0)) l.washed = this.t; W.replace(old, nu); this.unglaze(old.id); this.heir.set(old.id, { to: nu.id, by: IDENT }); l.place = nu; l.next = null; l.rev = nu.spec.attractor!.rev; nu.keep = true; this.elsewhere(nu); this.say(`${l.id} is now attempt ${l.rev + 1}`); this.glaze(nu); } continue;
       }
-      if (l.first < 0 || old === G.cur || !old.s || !old.g || this.t - l.seen < 14 || l.visits <= l.done) continue; l.done = l.visits;
-      const rev = Math.min(l.rev + 1, ATTRACTORS[l.id].revs - 1); l.moves = rev === l.rev || this.r.chance(l.pulls ? lerp(0.7, 0.9, this.cursor) : 0.5);
-      l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}), ...this.hung(l, rev) } }, 0); l.next.keep = true;
+      if (l.first < 0 || old === G.cur || !old.s || !old.g || this.t - l.seen < 14 || (l.visits <= l.done && !this.behind(l))) continue; const again = l.visits <= l.done; l.done = l.visits;
+      const rev = again ? l.rev : Math.min(l.rev + 1, ATTRACTORS[l.id].revs - 1); l.moves = !again && (rev === l.rev || this.r.chance(l.pulls ? lerp(0.7, 0.9, this.cursor) : 0.5));
+      l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}), ...this.hung(l, rev), ...this.held(l.id) } }, 0); l.next.keep = true;
     }
   }
   /** what is in the machine that is for rooms, by its version. out: it is done, and may be put back */
@@ -485,7 +494,7 @@ export class Director {
     const G = this.G, O = l.place, s = O.s!, c = this.cursor, near = G.W.around(G.cur), cut: { stamp: Stamp; tx: number; tz: number }[] = []; let room = 150;
     // rooms made from it that are still out there may show what is behind its doors; the nearest ones matter most
     for (const p of [...G.W.places.values()].sort((a, b) => +(b === G.cur) - +(a === G.cur) || +near.has(b.id) - +near.has(a.id) || b.used - a.used)) for (const k of p.spec.kin ?? []) { if (k.lead) continue; const q = this.trace(k.target), n = k.stamp.cells.reduce((a, c) => a + +!!c.o, 0); if (q.p !== O || !n || n > room) continue; room -= n; cut.push({ stamp: k.stamp, tx: q.by.tx, tz: q.by.tz }); }
-    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...this.hung(l, rev), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
+    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...this.hung(l, rev), ...this.held(l.id), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
     this.share(spec, this.found().filter((q) => q !== l)); spec.twins = l.pulls > 2 ? 0 : spec.kin && spec.kin.length > 1 ? 1 : 2; return G.W.request(spec, 0);
   }
   /** from now on it is there and not here */

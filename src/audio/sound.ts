@@ -292,7 +292,11 @@ export class Sound {
         for (let i = 0, k = 0.03; i < 6; i++, k += r.range(0.024, 0.05)) S.noise(o, z + k, { f: r.range(1300, 2500), q: 1.6, g: 0.075 * (1 - i / 7), a: 0.001, d: 0.02 });
       } else if (e.k === 'bolt') { S.noise(o, q, { f: 1700, f2: 2700, q: 1.6, g: 0.1, a: 0.03, d: 0.13 }); S.noise(o, q + 0.02, { f: 780, f2: 960, q: 3, g: 0.07, a: 0.03, d: 0.12 }); for (const [k, g] of [[0.15, 1], [0.185, 0.5]]) { S.noise(o, q + k, { f: 1900, q: 1.1, g: 0.17 * g, a: 0.001, d: 0.018 }); S.tone(o, q + k, { f: 330, f2: 205, g: 0.12 * g, a: 0.001, d: 0.045 }); } }
       else if (e.k === 'lock') { for (const [k, f, g] of [[0, 2500, 0.05], [0.13, 2050, 0.07], [0.38, 2900, 0.15], [0.402, 2300, 0.1]]) { S.noise(o, q + k, { f, q: 2, g, a: 0.0008, d: 0.013 }); S.tone(o, q + k, { f: f * 0.62, g: g * 0.35, a: 0.001, d: 0.04 }); } S.noise(o, q + 0.52, { f: 1500, q: 1.2, g: 0.05, a: 0.001, d: 0.03 }); }
-      else if (e.k === 'step') S.step(o, q, 'grit', 0.55); else { S.noise(o, q, { f: 1100, q: 1, g: 0.2, a: 0.001, d: 0.016 }); S.tone(o, q, { f: 150, f2: 90, g: 0.16, a: 0.001, d: 0.045 }); }
+      else if (e.k === 'step') S.step(o, q, 'grit', 0.55);
+      else if (e.k === 'print') { // one line, and then it is torn off
+        sp.lp.frequency.value = 7000; o.gain.value = 0.8; for (let i = 0, k = 0; i < 26; i++, k += i === 11 ? 0.075 : 0.0145) { S.tone(o, q + k, { f: 1320 + (i & 1) * 90, type: 'square', g: 0.016, a: 0.001, d: 0.008 }); S.noise(o, q + k, { f: 3100, q: 1.5, g: 0.03, a: 0.001, d: 0.007 }); }
+        S.noise(o, q + 0.62, { f: 2300, f2: 5200, q: 0.8, g: 0.11, a: 0.03, d: 0.07 }); S.noise(o, q + 0.95, { f: 1500, f2: 900, q: 0.7, g: 0.035, a: 0.05, d: 0.12 });
+      } else { S.noise(o, q, { f: 1100, q: 1, g: 0.2, a: 0.001, d: 0.016 }); S.tone(o, q, { f: 150, f2: 90, g: 0.16, a: 0.001, d: 0.045 }); }
     }
   }
   private muffled(t: number): void {
@@ -454,6 +458,9 @@ function outside(S: Synth, o: AudioNode, t: number, k: number, life: number): nu
 }
 export const VOICES: Record<string, (S: Synth, o: AudioNode, t: number, v: { k: number }, n: Near) => number> = {
   dog: (S, o, t, v) => { v.k++; const p = 1 + (v.k % 3) * 0.05; S.noise(o, t, { f: 900 * p, f2: 1300 * p, q: 0.8, g: 0.06, a: 0.9, d: 0.7 }); S.noise(o, t + 2.1, { f: 1000 * p, f2: 480 * p, q: 0.7, g: 0.08, a: 0.5, d: 1.5 }); return 5.4; }, // it is made of carpet and it is breathing
+  stored: (S, o, t, v, n) => { // a lamp hums. Once there is somebody under the sheet, it is somebody who is asleep
+    const r = S.r; v.k++; if (n.rev === 2 || n.rev === 4) { S.noise(o, t, { f: 520, f2: 820, q: 1.1, g: 0.03, a: 1.5, d: 0.5 }); S.noise(o, t + 2.4, { f: 700, f2: 340, q: 0.9, g: 0.036, a: 0.4, d: 2.0 }); return 5.6; }
+    S.tone(o, t, { f: 100, g: 0.02, a: 1.2, d: 2.6 }); S.tone(o, t, { f: 200.6, g: 0.012, a: 1.4, d: 2.4 }); if (r.chance(0.3)) S.noise(o, t + r.range(0.5, 3), { f: r.range(500, 900), q: 1, g: 0.02, a: 0.2, d: 0.5 }); return 3.6; },
   cloud: (S, o, t, v, n) => { // hardly anything. Once it looks like somebody, it is somebody's breath
     const r = S.r; if (n.rev > 2) { S.noise(o, t, { f: 640, f2: 1150, q: 1, g: 0.05, a: 1.25, d: 0.35 }); S.noise(o, t + 1.95, { f: 980, f2: 430, q: 0.8, g: 0.065, a: 0.3, d: 1.7 }); return 4.4; }
     S.noise(o, t, { f: r.range(420, 640), f2: r.range(500, 900), q: 0.7, g: 0.036, a: 2.4, d: 2.9 }); if (r.chance(0.35)) S.drip(o, t + r.range(1, 4), 0.03); return r.range(3.4, 5); },
