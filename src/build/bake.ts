@@ -591,7 +591,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   // what hangs in an opening may reach into the storey above and into the one below: there it is as bright as it is there. And what is inside the floor is as bright as at the edge of it
   const shaft = new Uint8Array(hol ? nvp : 0), rim = [1e9, 1e9, -1e9, -1e9]; if (hol) { for (const q of m.propMeshes) if (hol[q.cell]) shaft.fill(1, q.lmStart, q.lmStart + q.vCount); for (let c = 0; c < hol.length; c++) if (hol[c]) { const a = (c % W) * CELL, b = ((c / W) | 0) * CELL; rim[0] = Math.min(rim[0], a); rim[1] = Math.min(rim[1], b); rim[2] = Math.max(rim[2], a + CELL); rim[3] = Math.max(rim[3], b + CELL); } }
   // and what never stays where it is has its light worked out while it moves
-  const rides = new Uint8Array(s.belt ? nvp : 0); if (s.belt) for (const q of m.propMeshes) { const p = s.props[q.prop]; if (p.p.cab || p.type === 'beltwall') rides.fill(1, q.lmStart, q.lmStart + q.vCount); }
+  const rides = new Uint8Array(s.belt ? nvp : 0); if (s.belt) for (const q of m.propMeshes) { const p = s.props[q.prop]; if (p.p.cab || p.type === 'beltwall' || p.type === 'beltedge') rides.fill(1, q.lmStart, q.lmStart + q.vCount); }
   for (let i = 0; i < nvp; i++) {
     if (rides[i]) continue; let nx = m.pn[i * 3], nz = m.pn[i * 3 + 2]; const ny = m.pn[i * 3 + 1];
     let x = m.pv[i * 3] + nx * 0.02, y = m.pv[i * 3 + 1] + ny * 0.02, z = m.pv[i * 3 + 2] + nz * 0.02;

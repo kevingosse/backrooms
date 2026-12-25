@@ -57,13 +57,24 @@ defProp('beltcab', (b, p, r) => {
   b.occBox(0, SPACE / 2 - SLAB, 0.05, 1, SPACE, 0.9, { solid: false });
 });
 
-/** What there is between two floors, for those who ride past: from the way in down there up to the floor up here (h). It faces -z, into the shaft. w: which of the two. m: what the wall is made of, c: its colour. t: what is written on it. k: what somebody has put on it all the same, where nobody ever gets to */
+/** things stand on whole centimetres, and this is how far in front of the wall proper it is what they see of it (m) */
+const BEFORE = 0.0045;
+/** What there is between two floors, for those who ride past: from the way in down there up to its ceiling (h). It faces -z, into the shaft. w: which of the two. m: what the wall is made of, c: its colour. t: what is written on it. k: what somebody has put on it all the same, where nobody ever gets to */
 defProp('beltwall', (b, p) => {
-  const h = num(p, 'h', 1), w = num(p, 'w', 1), from = b.verts, c = num(p, 'c', 0xffffff), W = 0.519, ink = num(p, 'ink', 0x2a2b2e), t = String(p.t ?? '4'), k = num(p, 'k', 0), z = 0;
+  const h = num(p, 'h', 1), w = num(p, 'w', 1), from = b.verts, c = num(p, 'c', 0xffffff), W = 0.519, ink = num(p, 'ink', 0x2a2b2e), t = String(p.t ?? '4'), k = num(p, 'k', 0), z = -BEFORE;
   b.mat(num(p, 'm', M.concWall), c).surf(9, Math.ceil(h / 0.09), (u, v) => [W - 2 * W * u, v * h, z], { uv: [2 * W, h] });
   const big = Math.min(0.32, h * 0.36), free = h - big - 0.2, y = h - 0.1 - big / 2 - free * 0.12; stencil(b, t, k ? 0.27 : 0, y, z - 0.004, big, ink, 0.17);
   if (free > 0.06) { const q = Math.min(0.042, free * 0.3); stencil(b, `BETWEEN ${t} AND ${t}`, k ? 0.27 : 0, y - big / 2 - q * 1.7, z - 0.004, q, ink, 0.15); }
   b.passes(from, w);
+});
+
+/** And that is how thick a floor is (h), from the ceiling down there to what one walks on up here: its top is at 0. What it is made of is what the room is made of. fm, cm: its floor, and the ceiling of the next one */
+defProp('beltedge', (b, p) => {
+  const h = num(p, 'h', 0.4), from = b.verts, W = 0.519, z = -BEFORE, fm = num(p, 'fm', M.concFloor), lay = 0.05, iron = 0.022;
+  const row = (y0: number, y1: number, n: number, out = 0): void => { b.surf(9, n, (u, v) => [W - 2 * W * u, y0 + (y1 - y0) * v, z - out], { uv: [2 * W, y1 - y0] }); };
+  b.mat(M.concWall, 0xffffff); row(-h, -lay, 5); b.mat(fm, 0xb8b0a4); row(-lay, -iron, 1, 0.002); b.mat(M.pMetal, 0xa9a69c); row(-iron, 0, 1, 0.004); b.mat(M.pPaint, 0x3a3733); row(-iron - 0.004, -iron, 1, 0.0035);
+  b.mat(M.pPaint, 0xc9a227); for (let i = 0; i < 9; i++) { const x = W - 0.115 * i - 0.05, y0 = -h + 0.06, y1 = y0 + 0.07; b.quad([x, y0, z - 0.0035], [x - 0.055, y0, z - 0.0035], [x - 0.095, y1, z - 0.0035], [x - 0.04, y1, z - 0.0035], undefined, 9); }
+  b.passes(from, num(p, 'w', 1));
 });
 
 /** What is around the two ways in, and over them: up on the left, down on the right, for somebody who stands in front of it. It is on the wall, and faces -z. c: the colour of it. k: 0 wood, 1 metal, 2 painted. l, r: what is written there. y: how high up */
