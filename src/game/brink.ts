@@ -3,7 +3,7 @@
  * there and look into it.
  *
  * They have not noticed that there is anybody else. When they have been looked at for a while they look back, for as long as it takes to be sure. Then they step away from the edge, backwards, one step after the other, until they
- * cannot be seen from there. Whoever only falls past has been watched on the way. And whoever gets hold of the floor on which they stood finds nobody: the light goes out for a moment there, and that is all it takes.
+ * cannot be seen from there, and if they still can when there is no more room behind them, the light goes out there for a moment. Whoever only falls past has been watched on the way. And whoever gets hold of the floor on which they stood finds nobody, for the same reason.
  */
 import { DX, DZ, IDENT, Iso, isoInv, isoMul, isoPX, isoPZ } from '../core/iso.ts';
 import { clamp, damp, lerp, wrapPi } from '../core/math.ts';
@@ -18,9 +18,9 @@ import { free } from './walk.ts';
 import type { Place } from './world.ts';
 
 /** how far from the edge they stand (m), how far they go back at most, and how bright it has to be there */
-const EDGE = 0.4, BACK = 2.6, LIGHT = 0.3;
+const EDGE = 0.4, BACK = 3.4, LIGHT = 0.3;
 interface At { T: Iso; n: number; /** how high the floors in between are, and how thick (m) */ floors: [number, number][] }
-interface Who { p: Place; /** where they stand, and which way it is away from the edge */ x: number; z: number; ux: number; uz: number; /** so far they have gone back, and so far they can */ out: number; back: number; /** 0 they look into it, 1 they look back, 2 they go, 3 the light goes out */ how: 0 | 1 | 2 | 3; t: number; /** for how long they have been looked at, and for how long they have not */ seen: number; off: number; look: number; v: number; phase: number; step: number; light: number[]; coat: number }
+interface Who { p: Place; /** where they stand, and which way it is away from the edge */ x: number; z: number; ux: number; uz: number; /** so far they have gone back, and so far they can */ out: number; back: number; /** 0 they look into it, 1 they look back, 2 they go, 3 the light goes out */ how: 0 | 1 | 2 | 3; t: number; /** for how long they have been looked at, and for how long they have not */ seen: number; off: number; /** and for how long they have not been able to go any further */ still: number; look: number; v: number; phase: number; step: number; light: number[]; coat: number }
 
 export class Brink {
   who: Who | null = null; dial = 0.5; /** how often somebody has looked back, and has watched them fall */ met = { who: 0, by: 0 };
@@ -63,7 +63,7 @@ export class Brink {
       const o = this.mouth(p), at = this.to(p); if (!o || !at) continue; const [a, b, c, d] = o.box, mx = (a + c) / 2, mz = (b + d) / 2, X = isoPX(at.T, P.x / CELL, P.z / CELL) * CELL - mx, Z = isoPZ(at.T, P.x / CELL, P.z / CELL) * CELL - mz;
       for (const k of [0, 1, 2, 3].sort((e, f) => DX[e] * X + DZ[e] * Z - DX[f] * X - DZ[f] * Z).slice(0, 3)) for (let i = 0; i < 4; i++) { // not on the side on which they are themselves: that one is under their feet
         const t = r.range(-0.75, 0.75), ux = DX[k], uz = DZ[k], x = mx + ux * ((c - a) / 2 + EDGE) + uz * t, z = mz + uz * ((d - b) / 2 + EDGE) + ux * t; let back = 0; while (back < BACK && free(p, x + ux * back, z + uz * back)) back += 0.1; if (back < 1.1) continue;
-        const q: Who = { p, x, z, ux, uz, out: 0, back: back - 0.1, how: 0, t: 0, seen: 0, off: 0, look: 0, v: 0, phase: 0, step: 0, light: this.light(p, x, z), coat: r.chance(0.6) ? 1 + r.int(COATS.length) : 0 }; if (q.light[0] + q.light[1] + q.light[2] < 0.1 || this.any(q)) continue; return q;
+        const q: Who = { p, x, z, ux, uz, out: 0, back: back - 0.1, how: 0, t: 0, seen: 0, off: 0, still: 0, look: 0, v: 0, phase: 0, step: 0, light: this.light(p, x, z), coat: r.chance(0.6) ? 1 + r.int(COATS.length) : 0 }; if (q.light[0] + q.light[1] + q.light[2] < 0.1 || this.any(q)) continue; return q;
       }
     }
     return null;
@@ -72,6 +72,8 @@ export class Brink {
   leave(): void { if (this.who) this.gone(60); }
   /** the same storey in another version */
   stays(a: Place, b: Place): void { if (this.who?.p === a) this.who.p = b; }
+  /** the light goes, and they go with it */
+  private out(q: Who): void { q.how = 3; q.t = 0; this.chain.blink(q.p); }
   private gone(sec: number): void { this.who = null; this.due = this.G.time + sec * lerp(1.5, 0.7, this.dial) * this.r.range(0.7, 1.3); }
 
   update(dt: number, open: boolean, falls: boolean): void {
@@ -79,12 +81,12 @@ export class Brink {
     if (!q) { if (this.due < 0) { if (open) this.due = G.time + lerp(50, 14, this.dial); return; } if (G.time < this.due || falls || !this.chain.down.length) return; this.due = G.time + 0.5; if (G.others.list.some((o) => o.veil > 0) || G.lift.folk().length) return; this.who = this.stand(); return; }
     if (!this.to(q.p)) return this.gone(120); // it is dark there by now
     const here = q.p === G.cur, any = this.any(q), face = this.face(q); q.t += dt; q.off = any ? 0 : q.off + dt; q.seen = face ? q.seen + dt : Math.max(0, q.seen - dt * 0.5); q.look = clamp(q.look + (q.how ? dt : -dt) / (falls ? 0.25 : 0.7), 0, 1);
-    if (here && !falls) { if (!any || (q.how === 3 && (this.chain.light < 0.05 || q.t > 0.3))) this.gone(200); else if (q.how !== 3) { q.how = 3; q.t = 0; this.chain.blink(); } return; }
+    if (q.how === 3 || (here && !falls)) { if (!any || (q.how === 3 && (this.chain.dark(q.p) || q.t > 0.3))) this.gone(here ? 200 : 150); else if (q.how !== 3) this.out(q); return; }
     if (q.how === 0) { if (q.seen > (falls ? 0.05 : lerp(2.4, 1.3, this.dial)) || (here && any)) { q.how = 1; q.t = 0; } else if (q.t > 100 && !any) this.gone(40); return; }
     if (here && any && falls && q.look > 0.3 && this.met.by < 1) this.met.by = 1; if (q.how === 1 && q.t > 0.8 && face) this.met.who = Math.max(1, this.met.who);
     if (q.off > 0.35 && !here && q.how === 2 && q.out > 0.7) return this.gone(150); if (q.how === 1) { if (q.t > 2.1 && !here && !falls) { q.how = 2; q.t = 0; } else if (q.off > 6 && !falls) this.gone(120); return; }
     // and back they go, without turning round
-    const left = q.back - q.out, was = Math.floor(q.phase / Math.PI); q.v = damp(q.v, left < 0.03 ? 0 : Math.min(0.85, 0.2 + left * 1.6), 4, dt); const d = Math.min(left, q.v * dt); q.out += d; q.phase -= d * 5.2; q.step = damp(q.step, clamp(q.v / 1.5, 0, 1) * 0.36, 8, dt); const l = this.light(q.p, q.x + q.ux * q.out, q.z + q.uz * q.out), k = 1 - Math.exp(-dt * 3); q.light = q.light.map((v, i) => v + (l[i] - v) * k);
+    const left = q.back - q.out; if (left < 0.03 && any && !here && q.v < 0.05 && (q.still += dt) > 1.4) return this.out(q); const was = Math.floor(q.phase / Math.PI); q.v = damp(q.v, left < 0.03 ? 0 : Math.min(0.85, 0.2 + left * 1.6), 4, dt); const d = Math.min(left, q.v * dt); q.out += d; q.phase -= d * 5.2; q.step = damp(q.step, clamp(q.v / 1.5, 0, 1) * 0.36, 8, dt); const l = this.light(q.p, q.x + q.ux * q.out, q.z + q.uz * q.out), k = 1 - Math.exp(-dt * 3); q.light = q.light.map((v, i) => v + (l[i] - v) * k);
     if (Math.floor(q.phase / Math.PI) !== was) { const at = this.to(q.p)!, I = isoInv(at.T), x = (q.x + q.ux * q.out) / CELL, z = (q.z + q.uz * q.out) / CELL, s = q.p.s!; this.heard.push({ x: isoPX(I, x, z) * CELL, y: -(at.T.ty ?? 0) / 100, z: isoPZ(I, x, z) * CELL, floor: s.fMat[Math.floor(z) * s.w + Math.floor(x)] }); }
   }
 }

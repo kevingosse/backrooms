@@ -38,8 +38,10 @@ export class Chain {
   private on(since: number): number { return strike(this.G.time - since); }
   get light(): number { return this.home === this.G.cur.id ? this.on(this.lit) : 1; }
 
-  /** the lamps here go out and come on again */
-  blink(): void { const G = this.G, o = G.cur.s!.deep!; this.lit = G.time; G.sensor.heard.push({ k: 'on', x: o.x, y: G.P.y + o.high - o.thick, z: o.z, v: 1 }); }
+  /** the lamps in there go out and come on again */
+  blink(p: Place): void { const G = this.G, o = G.cur.s!.deep!; if (p === G.cur) { this.lit = G.time; G.sensor.heard.push({ k: 'on', x: o.x, y: G.P.y + o.high - o.thick, z: o.z, v: 1 }); } for (const way of [1, -1] as const) for (const [i, q] of (way > 0 ? this.down : this.up).entries()) if (q.p === p) { const d = this.far(way, i + 1); q.lit = G.time; G.sensor.heard.push({ k: 'on', x: o.x, y: G.P.eye - way * d, z: o.z, v: 1.5 / (1 + d * 0.1) }); } }
+  /** and at this moment nobody can see what is in there */
+  dark(p: Place): boolean { return (p !== this.G.cur || this.light < 0.05) && [...this.down, ...this.up].every((q) => q.p !== p || this.on(q.lit) < 0.05); }
 
   /** how far the eye is from the floor of the last one down there, and from the ceiling of the last one up there */
   private far(way: 1 | -1, n = 99): number {
