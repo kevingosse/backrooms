@@ -37,7 +37,7 @@ const STOPS: Record<number, Kind> = {
   // there is nothing else on
   [HOME]: { m: M.homeWallP, f: [2, 0xe9e2d0, 0x6d5a48], put(D) { D.front(2.3, 0.35, 'sofa', { n: 2, c: D.S.r.pick([0x7c5a50, 0x6a6f4e, 0x54667a]) }); D.front(2.4, 1.6, 'floorlamp', { i: 11 }); D.front(1.45, 0.35, 'rug', { w: 1.9, l: 1.2, c: 0x7a4a3a, c2: 0xcdb48a }); D.front(2.15, -0.95, 'table', { w: 0.5, l: 0.5, h: 0.5 }); D.front(2.15, -0.95, 'mug', {}, { y: 0.52 }); D.wall('dresser', { w: 1.1 }); D.wall('picture', { i: 3 }, 1.5); } },
   // more floors
-  [MALL]: { m: M.tilePink, f: [1, 0xd7d9d4, 0xb0533a], put(D) { D.front(0.75, 2.05, 'planter', { r: 0.5 }); D.front(0.75, -2.05, 'planter', { r: 0.5 }); D.front(3.0, 0, 'directory', {}); D.front(2.0, 0.1, 'gallerybench', { w: 1.8 }); } },
+  [MALL]: { m: M.tilePink, f: [1, 0xd7d9d4, 0xb0533a], put(D) { D.front(0.75, 2.1, 'planter', { r: 0.5, ring: 0 }); D.front(0.75, -2.1, 'planter', { r: 0.5, ring: 0 }); D.front(3.3, 0, 'directory', {}); D.front(2.25, 0.1, 'gallerybench', { w: 1.8 }); } },
   // it has been waiting for so long that the lights are still on
   [PARKING]: { m: M.concWall, f: [1, 0x9a9d98, 0xe2b31a], size: [9, 8], put(D) { D.front(3.55, 0.6, 'car', { on: 1, c: D.S.r.pick([0x7a2a24, 0x2c4a6a, 0x8a8c88, 0x3a4a3a]) }); for (const t of [-0.75, 1.95]) D.front(3.6, t, 'bayline', { l: 4.8 }); D.beside(-1, 'ticket', {}, 0, 1); D.front(1.0, -1.6, 'cone', {}); } },
   // break is over

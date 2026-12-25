@@ -9,15 +9,16 @@
 import { Iso, isoInv, isoMul, isoPX, isoPZ } from '../core/iso.ts';
 import { V3, smooth, wrapPi } from '../core/math.ts';
 import { RNG, hashInts } from '../core/rng.ts';
-import type { GpuSheet, Level, Moves, Pose, Turn } from '../render/renderer.ts';
+import type { Body, GpuSheet, Level, Moves, Pose, Turn } from '../render/renderer.ts';
 import { GLOW, POWER, ROUND } from '../render/belt.ts';
-import { BACK, BANDS, Belt as Shafts, DOOR, FRONT, PACE, SHAFT, SPACE, WIDE, above, alongBelt, around, below, fromBelt, inBelt, nearest } from '../world/belt.ts';
+import { BACK, BANDS, Belt as Shafts, DOOR, FRONT, PACE, SHAFT, SPACE, WIDE, above, alongBelt, around, below, fromBelt, inBelt, nearest, through } from '../world/belt.ts';
 import { hollow } from '../world/deep.ts';
 import { RAD, STEP } from '../world/flood.ts';
 import { CELL } from '../world/sheet.ts';
 import { VisibleSet } from '../world/visible.ts';
 import type { Game } from './game.ts';
 import type { Player } from './player.ts';
+import { Riders } from './riders.ts';
 import type { Place } from './world.ts';
 
 /** nobody stands closer to it than this when there is nothing to step into (their middle, m behind the wall), and nobody in it stands closer to the way in when that is shut */
@@ -40,10 +41,10 @@ export class Belt {
   /** what is above, and what is below, as soon as there is anything to be seen of it */ above: Next | null = null; below: Next | null = null;
   /** what the Director has had built */ ready: Place[] = [];
   /** what of this place is hidden by the next one, see FrameOpts.cut */ cut: number[] | undefined;
-  /** how often they have got in, and out somewhere else. How many floors they have come past at a time at most */ met = { in: 0, out: 0, most: 0, floors: 0 };
+  /** how often they have got in, and out somewhere else. How many floors they have come past at a time at most */ met = { in: 0, out: 0, most: 0, floors: 0 }; /** and who else does */ riders: Riders;
   private r: RNG; private known = new WeakMap<GpuSheet, Cabs | null>(); /** how far behind the wall they were just now */ private was = 0; /** where they have got in */ private from: Place | null = null; private salt: number;
   private sights = new WeakMap<GpuSheet, VisibleSet>(); private pairs = new WeakMap<GpuSheet, { o: GpuSheet; sky: Float32Array }>();
-  constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.up = this.r.range(0, SPACE); this.down = this.r.range(0, SPACE); this.salt = this.r.int(1e6); }
+  constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.up = this.r.range(0, SPACE); this.down = this.r.range(0, SPACE); this.salt = this.r.int(1e6); this.riders = new Riders(G, new RNG(seed + 700), this); }
 
   private cabs(g: GpuSheet): Cabs | null {
     let o = this.known.get(g); if (o !== undefined) return o; const s = g.b.sheet, b = g.b.belt; o = null;
@@ -54,7 +55,7 @@ export class Belt {
   private phase(k: 1 | 2): number { return k === 1 ? this.up : this.down; }
   /** how high the floor of a cabin is */ at(k: 1 | 2, n: number): number { return this.phase(k) + n * SPACE; }
   /** what there is in a cabin: -1 nothing, or one of two things. It is the same one for as long as there is this chain */
-  load(k: 1 | 2, n: number): number { const h = hashInts(this.salt, k, n) >>> 0; return h % LADEN ? -1 : (h >>> 8) & 1; }
+  load(k: 1 | 2, n: number): number { if (this.riders.taken(k, n)) return -1; const h = hashInts(this.salt, k, n) >>> 0; return h % LADEN ? -1 : (h >>> 8) & 1; }
   private laden(k: 1 | 2, n: number): Cab | null { const j = this.load(k, n), g = this.G.cur.g, o = j < 0 || !g ? null : this.cabs(g); return o ? o.l.find((c) => c.k === k && c.j === j && c.n === (n & 1)) ?? null : null; }
 
   /** can they see into the shafts? Then nothing else may happen to them: nowhere else is there anything like it */
@@ -83,17 +84,17 @@ export class Belt {
     this.was = v;
   }
   /** is there no room left in there? */
-  private full(k: 1 | 2, n: number): boolean { const c = this.laden(k, n); return !!c && !LARGE[c.type]; }
+  private full(k: 1 | 2, n: number): boolean { if (this.riders.taken(k, n)) return true; const c = this.laden(k, n); return !!c && !LARGE[c.type]; }
 
   /** right after they have moved: are they in it? And in which place is that by now? */
   ride(): void {
     const G = this.G, P = G.P, B = G.cur.s!.belt, v = B ? inBelt(B, P.x, P.z) : null;
     if (!B || !v || v[1] < 0.17 || !hollow(G.cur.s!, G.cell)) { if (this.aboard) this.leave(); return; }
     const k = v[0] > 0 ? 1 : 2; if (!this.aboard) { this.aboard = k; this.cabin = nearest(this.phase(k), P.y)[0]; this.from = G.cur; this.run = 0; this.met.in++; this.say('in', 1); }
-    const y = this.at(k, this.cabin); if (y + DOOR > B.high - B.thick - 0.06) this.above ??= this.put(1, B); else this.above = null; if (y < 0.06 - B.thick) this.below ??= this.put(-1, B); else this.below = null;
+    const y = this.at(k, this.cabin); if (y + DOOR <= B.high - B.thick - 0.06) this.above = null; else if (!this.above) { this.above = this.put(1, B); this.riders.comes(this.above.p); } if (y >= 0.06 - B.thick) this.below = null; else if (!this.below) { this.below = this.put(-1, B); this.riders.comes(this.below.p); }
     const q = y > B.high / 2 ? this.above : this.below && y < -this.below.p.s!.belt!.high / 2 ? this.below : null; if (q) { G.see(); G.swap(q.p, q.T, 'belt', q === this.above ? 'up' : 'down'); }
   }
-  private leave(): void { const G = this.G, a = this.from; this.aboard = 0; this.above = this.below = null; this.from = null; this.say('out', 1); if (a && this.run) { this.met.out++; G.off(a, G.cur, this.run); } this.run = 0; }
+  private leave(): void { const G = this.G, a = this.from; if (a && this.aboard) this.riders.out(this.aboard, this.cabin, this.run); this.aboard = 0; this.above = this.below = null; this.from = null; this.say('out', 1); if (a && this.run) { this.met.out++; G.off(a, G.cur, this.run); } this.run = 0; }
   private say(k: Heard['k'], v: number): void { const P = this.G.P; if (this.heard.length < 6) this.heard.push({ k, x: P.x, y: P.y, z: P.z, v }); }
   /** what comes next: somewhere they have not been yet, if it is there in time. Otherwise where they have not been for longest, or once more the same */
   private put(way: 1 | -1, B: Shafts): Next {
@@ -103,7 +104,11 @@ export class Belt {
   /** and that is where they are now */
   next(a: Place, b: Place, T: Iso): void { const e = (T.ty ?? 0) / 100, last = { p: a, T: isoInv(T) }; this.up += e; this.down += e; this.run++; this.met.floors++; this.met.most = Math.max(this.met.most, this.run); if (e < 0) { this.below = last; this.above = null; } else { this.above = last; this.below = null; } b.used = performance.now(); }
   /** any other move, and they are not in it any more */
-  moved(_T: Iso, a: Place, b: Place): void { if (a !== b) { this.aboard = 0; this.above = this.below = null; } }
+  moved(T: Iso, a: Place, b: Place): void { if (a === b) return; const A = a.s!.belt, B = b.s!.belt; if (A && B && !T.k && !T.tx && !T.tz && A.x === B.x && A.z === B.z) { this.riders.stays(a, b); return; } this.aboard = 0; this.above = this.below = null; this.riders.leave(); }
+  /** who is there, in the shafts and in front of them */ shown(): Body[] { return this.G.cur.s!.belt ? this.riders.shown() : []; }
+  inTheWay(): boolean { return this.riders.inTheWay(); }
+  /** what falls on somebody who stands in one of the cabins, see Body.light: that is how bright it is on what looks up, and what is upright gets two thirds of it */
+  lit(g: GpuSheet, y: number): number[] { const o = this.cabs(g); if (!o) return [0.2, 0.18, 0.15]; const a = around(o.sky, y, y + DOOR), t = through(o.sky, 0, y + 1.25, 0.4, [0, 0, -1], y, y + DOOR); return GLOW.map((c, i) => (a[i] + t[i] + c * (ROUND + POWER * 0.5)) / 0.65); }
 
   /** where all of it is at the moment, in any place that has it */
   moves(g: GpuSheet): Moves | undefined {
@@ -127,11 +132,11 @@ export class Belt {
     const pose: Pose = { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y: q.y - rise, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll };
     let vis = this.sights.get(g); if (!vis) this.sights.set(g, (vis = new VisibleSet())); vis.compute(s, pose.x, pose.z, pose.y, pose.yaw, pose.pitch, G.tanV, G.aspect); const o = this.cabs(g), move: Moves = new Map(); if (o) for (const c of o.l) move.set(c.i, null);
     this.cut = way > 0 ? wedge(B, v, q.y, B.high - B.thick + 0.01, 1) : wedge(B, v, q.y, -B.thick - 0.01, -1);
-    return [{ g, lamp: G.lampsOf(n.p), pose, free: isoMul(G.cur.free, isoInv(T)), vis, move, rise, cut: way > 0 ? wedge(C, v, pose.y, -C.thick - 0.01, -1) : wedge(C, v, pose.y, C.high - C.thick + 0.01, 1) }];
+    return [{ g, lamp: G.lampsOf(n.p), pose, free: isoMul(G.cur.free, isoInv(T)), vis, move, rise, folk: this.riders.folk(n.p), cut: way > 0 ? wedge(C, v, pose.y, -C.thick - 0.01, -1) : wedge(C, v, pose.y, C.high - C.thick + 0.01, 1) }];
   }
 
-  update(_dt: number): void {
-    const G = this.G, P = G.P, B = G.cur.s!.belt; if (!B || !this.aboard) return; const c = this.laden(this.aboard, this.cabin); if (c && LARGE[c.type]) P.round = [...P.round, [c.x, c.z, LARGE[c.type]]];
+  update(dt: number): void {
+    this.riders.dial = this.dial; this.riders.update(dt); const G = this.G, P = G.P, B = G.cur.s!.belt; if (!B || !this.aboard) return; const c = this.laden(this.aboard, this.cabin); if (c && LARGE[c.type]) P.round = [...P.round, [c.x, c.z, LARGE[c.type]]];
   }
 }
 

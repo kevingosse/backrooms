@@ -13,7 +13,7 @@ import { COATS } from '../world/mats.ts';
 import { CELL } from '../world/sheet.ts';
 import type { Chain, Mouth } from './chain.ts';
 import type { Game } from './game.ts';
-import { sees } from './look.ts';
+import { lightIn, sees } from './look.ts';
 import { free } from './walk.ts';
 import type { Place } from './world.ts';
 
@@ -47,7 +47,6 @@ export class Brink {
   private any(q: Who): boolean { const x = q.x + q.ux * q.out, z = q.z + q.uz * q.out; return [1.72, 1.3, 0.8, 0.1].some((y) => this.view(q.p, x, z, y)); }
   /** and their face */
   private face(q: Who): boolean { return this.view(q.p, q.x + q.ux * q.out, q.z + q.uz * q.out, 1.62) && (q.p === this.G.cur || this.chain.bright(q.p) > LIGHT); }
-  private light(p: Place, x: number, z: number): number[] { const s = p.s!, c = (Math.floor(z / CELL) * s.w + Math.floor(x / CELL)) * 4, f = p.g!.b.floorLight, l = this.G.lampsOf(p), a = f[c + 3] ?? 0; return [0, 1, 2].map((k) => (f[c + k] ?? 0) + a * l[k]); }
 
   /** what is drawn of them, as somebody sees it whose eye is there */
   folk(p: Place, eye: { x: number; y: number; z: number }): Body[] {
@@ -63,7 +62,7 @@ export class Brink {
       const o = this.mouth(p), at = this.to(p); if (!o || !at) continue; const [a, b, c, d] = o.box, mx = (a + c) / 2, mz = (b + d) / 2, X = isoPX(at.T, P.x / CELL, P.z / CELL) * CELL - mx, Z = isoPZ(at.T, P.x / CELL, P.z / CELL) * CELL - mz;
       for (const k of [0, 1, 2, 3].sort((e, f) => DX[e] * X + DZ[e] * Z - DX[f] * X - DZ[f] * Z).slice(0, 3)) for (let i = 0; i < 4; i++) { // not on the side on which they are themselves: that one is under their feet
         const t = r.range(-0.75, 0.75), ux = DX[k], uz = DZ[k], x = mx + ux * ((c - a) / 2 + EDGE) + uz * t, z = mz + uz * ((d - b) / 2 + EDGE) + ux * t; let back = 0; while (back < BACK && free(p, x + ux * back, z + uz * back)) back += 0.1; if (back < 1.1) continue;
-        const q: Who = { p, x, z, ux, uz, out: 0, back: back - 0.1, how: 0, t: 0, seen: 0, off: 0, still: 0, look: 0, v: 0, phase: 0, step: 0, light: this.light(p, x, z), coat: r.chance(0.6) ? 1 + r.int(COATS.length) : 0 }; if (q.light[0] + q.light[1] + q.light[2] < 0.1 || this.any(q)) continue; return q;
+        const q: Who = { p, x, z, ux, uz, out: 0, back: back - 0.1, how: 0, t: 0, seen: 0, off: 0, still: 0, look: 0, v: 0, phase: 0, step: 0, light: lightIn(G, p, x, z), coat: r.chance(0.6) ? 1 + r.int(COATS.length) : 0 }; if (q.light[0] + q.light[1] + q.light[2] < 0.1 || this.any(q)) continue; return q;
       }
     }
     return null;
@@ -86,7 +85,7 @@ export class Brink {
     if (here && any && falls && q.look > 0.3 && this.met.by < 1) this.met.by = 1; if (q.how === 1 && q.t > 0.8 && face) this.met.who = Math.max(1, this.met.who);
     if (q.off > 0.35 && !here && q.how === 2 && q.out > 0.7) return this.gone(150); if (q.how === 1) { if (q.t > 2.1 && !here && !falls) { q.how = 2; q.t = 0; } else if (q.off > 6 && !falls) this.gone(120); return; }
     // and back they go, without turning round
-    const left = q.back - q.out; if (left < 0.03 && any && !here && q.v < 0.05 && (q.still += dt) > 1.4) return this.out(q); const was = Math.floor(q.phase / Math.PI); q.v = damp(q.v, left < 0.03 ? 0 : Math.min(0.85, 0.2 + left * 1.6), 4, dt); const d = Math.min(left, q.v * dt); q.out += d; q.phase -= d * 5.2; q.step = damp(q.step, clamp(q.v / 1.5, 0, 1) * 0.36, 8, dt); const l = this.light(q.p, q.x + q.ux * q.out, q.z + q.uz * q.out), k = 1 - Math.exp(-dt * 3); q.light = q.light.map((v, i) => v + (l[i] - v) * k);
+    const left = q.back - q.out; if (left < 0.03 && any && !here && q.v < 0.05 && (q.still += dt) > 1.4) return this.out(q); const was = Math.floor(q.phase / Math.PI); q.v = damp(q.v, left < 0.03 ? 0 : Math.min(0.85, 0.2 + left * 1.6), 4, dt); const d = Math.min(left, q.v * dt); q.out += d; q.phase -= d * 5.2; q.step = damp(q.step, clamp(q.v / 1.5, 0, 1) * 0.36, 8, dt); const l = lightIn(G, q.p, q.x + q.ux * q.out, q.z + q.uz * q.out), k = 1 - Math.exp(-dt * 3); q.light = q.light.map((v, i) => v + (l[i] - v) * k);
     if (Math.floor(q.phase / Math.PI) !== was) { const at = this.to(q.p)!, I = isoInv(at.T), x = (q.x + q.ux * q.out) / CELL, z = (q.z + q.uz * q.out) / CELL, s = q.p.s!; this.heard.push({ x: isoPX(I, x, z) * CELL, y: -(at.T.ty ?? 0) / 100, z: isoPZ(I, x, z) * CELL, floor: s.fMat[Math.floor(z) * s.w + Math.floor(x)] }); }
   }
 }
