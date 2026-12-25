@@ -80,7 +80,7 @@ export const NAMED: AttractorDef[] = [
         S.at('confetti', C[0] - 0.4, C[1] + 0.2, 0, { w: 9, l: 7, n: 420, s: 7 }, { seed: 61 }); S.wall(14, 12, 2, 'broom', {}, 0, 0);
       }
       S.mark(3, 2, 13, 10);
-      for (let i = 0; i < 4; i++) S.wall(4 + i, 12, 2, 'chair', { wood: 1, gilt: 1, c: 0xbf9a50 }, 0, 0, { ...plain, out: 0.27 }); for (let i = 0; i < 6; i++) S.wall(15, 2 + i, 1, 'chair', { wood: 1, gilt: 1, c: 0xbf9a50 }, 0, 0, { ...plain, out: 0.27 });
+      for (let i = 0; i < 4; i++) S.wall(4 + i, 12, 2, 'chair', { wood: 1, gilt: 1, c: 0xcdb581 }, 0, 0, { ...plain, out: 0.27 }); for (let i = 0; i < 6; i++) S.wall(15, 2 + i, 1, 'chair', { wood: 1, gilt: 1, c: 0xcdb581 }, 0, 0, { ...plain, out: 0.27 });
       S.wall(8, 12, 2, 'slip', { t: rev === 3 ? 'BALLROOM|THE BAND HAS SNAPPED.|IT WENT ON UNTIL|ALL OF THEM WERE FLAT.|PLEASE SWEEP UP.' : 'BALLROOM|THEY COME IN PAIRS|AND IN EVENING DRESS.|THEY TURN AND TURN|FOR AS LONG AS|THE BAND PLAYS.' }, 1.5, 0); S.note(12, 12, 2, 10);
     },
   },
@@ -135,6 +135,34 @@ export const NAMED: AttractorDef[] = [
         S.at('mushknife', X + 0.42 / CELL, Z + 0.12 / CELL, 250, {}, { y: 0.004 });
       }
       S.wall(5, 11, 2, 'slip', { t: v === 4 ? 'MUSHROOM|ALL OF THESE|WERE GOOD.|THERE WILL BE MORE|IN THE MORNING.' : 'MUSHROOM|THEY COME UP OVERNIGHT|WHERE IT IS DAMP.|SOME ARE GOOD.|NOBODY CAN TELL.' }, 1.5, 0); S.note(9, 11, 2, 21); S.note(0, 6, 3, 15, 1);
+    },
+  },
+  {
+    // it is made of china, and has been filled
+    id: 'tea', name: 'TEA ROOM', biome: HOTEL, w: 13, h: 11, note: 21, revs: 5, thing: ['teacup', 'teapot', 'teabag', 'sugar', 'lemonslice', 'bigspoon', 'lipmark', 'tealeaves', 'slip', 'clock'],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.china, M.china, M.ceilPlaster, 420).rect(0, 0, 13, 11), v = Math.min(4, rev), deep = -45, RIM = 3.05, s = g.s; R.mood = 'tea' + v;
+      S.port(0, 4, 3, E_DOOR).port(8, 0, 0, E_WIDE, 2).port(12, 0, 1, E_DOOR); R.light = { px: 9, pz: 9, ox: 0, oz: 0, type: 'none', rot: 0, int: 0, col: 3 };
+      // the edge goes round two sides of it. The rest is full, or has been
+      S.each(2, 2, 11, 9, (c, i, j) => { s.floorH[c] = (j === 0 && i > 2 && i < 6) || (i === 0 && j > 5) ? -22 : deep; if (v < 4) s.wet[c] = 255; else { s.dye[c] = 8 + Math.round((s.floorH[c] - deep < 1 ? 39 : 16) / 4); s.ident[c] = 1; } });
+      for (let i = 0; i < 13; i++) { if (i > 1) S.at('goldline', i + 0.5, 2, 180, {}, plain); for (const [a, b, d] of [[i, 0, 0], [i, 10, 2]]) S.wall(a, b, d, 'cuprim', {}, RIM - S.floor(a, b), 0, { ...plain, out: 0 }); } for (let j = 0; j < 11; j++) { if (j > 1) S.at('goldline', 2, j + 0.5, 90, {}, plain); for (const [a, b, d] of [[0, j, 3], [12, j, 1]]) S.wall(a, b, d, 'cuprim', {}, RIM - S.floor(a, b), 0, { ...plain, out: 0 }); }
+      for (const [a, b] of [[4.6, 4.4], [9.4, 6.8]]) S.at('lustre', a, b, a * 9, { w: 0.85, n: 10, d: 0.45, lc: 0, i: 13 }, { ...plain, y: 4.2 - S.floor(a, b), seed: Math.round(a) });
+      // the tables: where, how many chairs, from which one on, and what is on them
+      const T = 0.745, tables: [number, number, number, number][] = [[4.9, 4.6, 3, 30], [8.6, 4.4, 2, 75], [11.2, 6.2, 2, 160], [5.2, 8.6, 3, 80], [8.9, 8.4, 4, 45]], cloth = [0x2f4f86, 0x9a3f48, 0x4d6b3c];
+      tables.forEach(([a, b, n, turn], i) => {
+        S.at('roundtable', a, b, turn, { r: 0.52, c: 0xf2ede0 }, plain); for (let k = 0; k < n; k++) {
+          const w = ((turn + (k * 360) / n) * Math.PI) / 180, X = Math.sin(w), Z = Math.cos(w), off = v === 4 ? [0.96, 0.82, 1.12][(i + k) % 3] : 0.8; S.at('chair', a + (X * off) / CELL, b + (Z * off) / CELL, (Math.round(360 - turn - (k * 360) / n + (v === 4 ? [24, -9, -31][(i * 2 + k) % 3] : 0)) + 720) % 360, { wood: 1, gilt: 1, c: 0xe6decd }, { seed: i * 8 + k });
+          const cup = (e: number, late = 0): void => { S.at('teacup', a + (X * 0.31) / CELL, b + (Z * 0.31) / CELL, (Math.round(-turn - (k * 360) / n) + 740) % 360, { k: e, c: cloth[(i + k) % 3], ...(late ? { late } : {}) }, { y: T, seed: i * 8 + k }); }; if (v === 0) { cup(0, 1); cup(1, 2); } else cup(v === 4 ? 2 : 1);
+        } if (i !== 1) S.at('teapot', a, b, turn * 3, { c: cloth[i % 3] }, { ...plain, y: T });
+      });
+      // how it has been made
+      S.at('teabag', 1.996, 6.4, 90, v === 4 ? { dry: 1 } : {}, { seed: 4 }); const lump = (a: number, b: number, yaw: number, y: number, k = 0): void => { S.at('sugar', a, b, yaw, k ? { k } : {}, { y, seed: Math.round(a * 7 + b * 3) }); };
+      const many = [2, 5, 4, 3, 1][v]; [[11.6, 1.45, 8, 0], [11.05, 1.5, -5, 0], [11.4, 1.4, 21, 0.525], [10.5, 1.42, 14, 0], [10.95, 1.42, -12, 0.525]].slice(0, many).forEach(([a, b, yaw, y]) => lump(a, b, yaw + 360, y)); if (v > 1 && v < 4) { lump(7.0, 6.4, 30, 0, 1); lump(3.9, 7.0, 70, 0, 1); }
+      if (v === 2) S.at('lemonslice', 7.1, 8.0, 0, { r: 0.56, qf: 3 }, { y: 0.375 }); if (v === 2 || v === 3) S.wall(10, 10, 2, 'bigspoon', {}, 0, 0, { out: 0 }); else if (v === 4) S.at('bigspoon', 6.5, 10.3, 90, { flat: 1 }, {});
+      if (v === 4) { S.wall(5, 0, 0, 'lipmark', {}, RIM - 0.16, 0, { out: 0 }); S.at('tealeaves', 6.9, 6.5, 180, { k: 1, n: 560 }, { seed: 2 }); S.at('tealeaves', 7.1, 6.5, 0, { n: 430, w: 9.6, l: 8.2, hole: 0.42 }, { seed: 5 }); }
+      // when it is open. There are two of them, one for before
+      const five = { d: 0.5, i: 0, a: 0, a2: 150 }; if (v === 0) { S.wall(10, 0, 0, 'clock', { ...five, a: 306, a2: 146, late: 1 }, 2.1, 0); S.wall(10, 0, 0, 'clock', { ...five, late: 2 }, 2.1, 0); } else S.wall(10, 0, 0, 'clock', v === 4 ? { ...five, a: 190, a2: 166 } : five, 2.1, 0);
+      S.wall(0, 2, 3, 'slip', { t: v === 4 ? 'TEA ROOM|CLOSED.|WE HOPE THAT YOU HAVE|ENJOYED YOUR ROOM.' : 'TEA ROOM|IT IS OPEN FROM FIVE.|IT IS SERVED HOT.|MILK? SUGAR? LEMON?' }, 1.5, 0); S.note(1, 0, 0, 21); S.note(0, 9, 3, 13, 1); S.wall(4, 0, 0, 'coatstand', { c: 0x2b2c34 }, 0, 0, { ...plain, out: 0.32 });
     },
   },
 ];

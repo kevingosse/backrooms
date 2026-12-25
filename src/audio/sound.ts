@@ -246,7 +246,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -467,6 +467,18 @@ export class Sound {
     for (const e of near) {
       let q = this.rolled.get(e.n); if (!q || !this.spots.has(q.o)) { q = { o: this.spot(e.x, e.z, 0.1), next: t }; q.o.in.gain.value = 0; q.o.send.gain.value = 0.25; q.o.lp.frequency.value = 1500; this.rolled.set(e.n, q); } q.o.x = e.x; q.o.z = e.z; q.o.until = G.time + 1; this.to(q.o.in.gain, clamp(1.5 / (1 + e.d * 0.5), 0, 0.9) * Math.min(1, e.v), 0.12);
       if (q.next < t + 0.12) { const a = Math.max(q.next, t + 0.01); q.next = a + 0.3; S.air(q.o.in, a, { type: 'lowpass', f: 150, q: 1.1, g: 0.3 }, 0.3); S.air(q.o.in, a, { f: 520, q: 0.8, g: 0.035 }, 0.3); if (r.chance(0.5)) S.noise(q.o.in, a + r.next() * 0.25, { type: 'lowpass', f: 260, q: 1.5, g: 0.16, a: 0.002, d: 0.05 }); if (r.chance(0.09)) S.creak(q.o.in, a + 0.05, 0.035, r.range(330, 520)); }
+    }
+  }
+  /** what goes on at the tables where nobody sits */
+  private served(t: number): void {
+    const G = this.G, S = this.S, r = S.r; for (const e of G.tea.heard.splice(0)) {
+      const sp = this.spot(e.x, e.z, e.y + 0.1), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z), q = t + 0.02 + r.range(0, 0.05); sp.until = G.time + (e.k === 'five' ? 13 : 5); o.gain.value = 1 / (1 + d * 0.14); sp.send.gain.value = 0.6; sp.lp.frequency.value = e.k === 'talk' ? 620 : 9000;
+      const china = (a: number, g: number, f = r.range(2300, 3400)): void => { S.tone(o, a, { f, g: 0.1 * g, a: 0.0008, d: 0.16 }); S.tone(o, a, { f: f * 1.62, g: 0.05 * g, a: 0.0008, d: 0.09 }); S.tone(o, a, { f: f * 2.41, g: 0.025 * g, a: 0.0006, d: 0.05 }); S.noise(o, a, { f: 5200, q: 1.5, g: 0.05 * g, a: 0.0006, d: 0.008 }); };
+      if (e.k === 'five') for (let i = 0; i < 5; i++) { const a = q + i * 1.32; for (const [f, g, l] of [[523, 0.12, 1.9], [1047 * 1.004, 0.05, 1.2], [1577, 0.03, 0.7], [2640, 0.014, 0.3]]) S.tone(o, a, { f, g, a: 0.002, d: l }); S.noise(o, a, { f: 2100, q: 1.2, g: 0.05, a: 0.0008, d: 0.014 }); }
+      else if (e.k === 'cup') { china(q, 0.9); if (r.chance(0.6)) china(q + r.range(0.06, 0.13), 0.45); }
+      else if (e.k === 'spoon') { const f = r.range(2600, 3300); for (let i = 0, a = q, n = r.irange(3, 8); i < n; i++) { china(a, r.range(0.2, 0.42), f * r.range(0.985, 1.015)); a += r.range(0.15, 0.24); } if (r.chance(0.5)) { china(q + 1.9, 0.6, f * 1.05); china(q + 2.02, 0.4, f * 1.06); } }
+      else if (e.k === 'down') { S.tone(o, q, { f: 66, f2: 47, g: 0.24, a: 0.012, d: 0.42 }); S.tone(o, q, { f: 188, f2: 176, g: 0.11, a: 0.003, d: 1.5 }); S.tone(o, q, { f: 511, g: 0.05, a: 0.003, d: 1.9 }); S.noise(o, q, { type: 'lowpass', f: 300, q: 0.8, g: 0.2, a: 0.004, d: 0.12 }); S.noise(o, q + 0.25, { f: 480, f2: 260, q: 0.6, g: 0.05, a: 0.5, d: 2.2 }); }
+      else { const p = r.pick([104, 122, 138, 176, 204]); let w = q; for (let i = r.irange(2, 4); i > 0; i--) w += S.speak(o, w, r.pick(['a.mo e.a', 'i o a.u', 'e.a mo.a e', 'o i.a', 'u a.e i', 'e mm.', 'a a.a.a']), p * r.range(0.95, 1.06), 0.13, { rate: 0.12, breath: 0.08 }) + r.range(0.08, 0.3); }
     }
   }
   /** the small ones, who are at home: a switch, a door, and what goes on behind it, which is a lot of them, and very small */

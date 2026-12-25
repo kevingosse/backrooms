@@ -274,6 +274,8 @@ export function tunnels(g: Gen, R: Room): void {
 }
 /** halls that have air and water of their own: haze, brightness and water as in Biome */
 interface Mood { fog: [number, number, number, number]; bright: number; /** where there is no end to it: how bright it is there, compared with the rest */ end?: number; water?: readonly [number, number, number, number, number, number, number] }
+/** the tea room. It gets stronger as long as the bag is in, then there is milk in it, and then it has been drunk */
+const TEA: Record<string, Mood> = Object.fromEntries(([[0.55, 1.35, 4.6, 0.4, 0.016, 0.009, 0.002], [1.15, 2.7, 8.5, 0.28, 0.02, 0.0095, 0.002], [2.6, 5.6, 15, 0.14, 0.022, 0.0085, 0.0015], [15, 16.5, 18, 0, 0.56, 0.385, 0.225], [0.55, 1.35, 4.6, 0.4, 0.016, 0.009, 0.002]] as Mood['water'][]).map((water, i) => ['tea' + i, { fog: [0.42, 0.36, 0.27, i === 4 ? 0.002 : 0.0055], bright: 1.2, water }]));
 export const MOODS: Record<string, Mood> = {
   beach: { fog: [0.62, 0.7, 0.7, 0.006], bright: 1.35, water: [1.1, 0.2, 0.12, 0.8, 0.05, 0.2, 0.2] },
   rain: { fog: [0.2, 0.235, 0.25, 0.014], bright: 1.2, water: CLEAR },
@@ -291,7 +293,7 @@ export const MOODS: Record<string, Mood> = {
   takes: { fog: [0.014, 0.0143, 0.017, 0.011], bright: 1.2, water: CLEAR },
   gallery: { fog: [0.4, 0.4, 0.385, 0.004], bright: 1.25, water: CLEAR },
   collection: { fog: [0.03, 0.034, 0.04, 0.009], bright: 1.3, water: CLEAR },
-  /* the rooms in named.ts */ living: { fog: [0.12, 0.085, 0.058, 0.005], bright: 1.45, water: CLEAR }, board: { fog: [0.05, 0.041, 0.031, 0.006], bright: 1.3, water: CLEAR }, rest: { fog: [0.02, 0.024, 0.028, 0.006], bright: 1.45, water: CLEAR }, dance: { fog: [0.3, 0.25, 0.18, 0.0035], bright: 1.2, water: CLEAR }, mush: { fog: [0.04, 0.036, 0.028, 0.006], bright: 1.2, water: CLEAR },
+  /* the rooms in named.ts */ living: { fog: [0.12, 0.085, 0.058, 0.005], bright: 1.45, water: CLEAR }, board: { fog: [0.05, 0.041, 0.031, 0.006], bright: 1.3, water: CLEAR }, rest: { fog: [0.02, 0.024, 0.028, 0.006], bright: 1.45, water: CLEAR }, dance: { fog: [0.3, 0.25, 0.18, 0.0035], bright: 1.2, water: CLEAR }, mush: { fog: [0.04, 0.036, 0.028, 0.006], bright: 1.2, water: CLEAR }, ...TEA,
   /* not a hall: the room with the stair that goes round */ spiral: { fog: [0.21, 0.25, 0.21, 0.007], bright: 1.1, water: [1.15, 0.13, 0.2, 0.9, 0.008, 0.13, 0.112] },
 };
 /** where the lamps are off there is nothing for the haze to be seen in */

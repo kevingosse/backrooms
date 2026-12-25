@@ -44,4 +44,5 @@ import './props_rest.ts';
 import './props_dance.ts';
 import './props_living.ts';
 import './props_mush.ts';
+import './props_tea.ts';
 export { PROPS, buildProp } from './registry.ts';

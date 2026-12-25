@@ -222,6 +222,8 @@ export const M = {
   foilCeil: def('foilCeil', L.paint, 0x7d8082, { rough: 0.04, nrm: 0, stain: 0 }), sunWall: def('sunWall', L.concrete, 0x77787a, { free: 1, rough: 0.9, nrm: 0.9, stain: 0.9 }), sunFloor: def('sunFloor', L.concrete, 0x6d6e70, { free: 1, rough: 0.86, nrm: 0.6, stain: 0.8 }),
   pWool: def('pWool', L.stucco, 0xf1f1ee, { rough: 0.98, nrm: 0.35, stain: 0.04, sheen: 0.7, scale: 3 }),
   snow: def('snow', L.snow, 0xf3f6fb, { free: 1, rough: 0.95, nrm: 0.8, stain: 0, sheen: 0.12 }), snowWall: def('snowWall', L.panel, 0x4a5a63, { rough: 0.5, nrm: 0.8, stain: 0.7 }),
+  // a cup of the size of a room
+  china: def('china', L.paint, 0xefebe0, { free: 1, rough: 0.2, nrm: 0.12, stain: 0.03 }),
 } as const;
 
 export type MatName = keyof typeof M;
