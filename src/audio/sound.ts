@@ -15,6 +15,7 @@ import { CELL, E_OPEN, E_TALL, E_WALL, PropInst, Sheet, getEdge, isOpen } from '
 import { reel } from '../world/film.ts';
 import { notes } from '../world/waltz.ts';
 import { FASTEST, fastest, hollow } from '../world/deep.ts';
+import { SHAFT, SPACE, fromBelt } from '../world/belt.ts';
 import { L, M, MATS, isDay, isSky } from '../world/mats.ts';
 import { faces, seenIn } from '../world/glass.ts';
 import { clear } from '../game/walk.ts';
@@ -291,7 +292,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.dropped(t); this.fanned(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.dropped(t); this.fanned(t); this.hauled(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -549,6 +550,19 @@ export class Sound {
       const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z), q = t + 0.02 + r.range(0, 0.05); sp.until = G.time + 3; o.gain.value = 1 / (1 + d * 0.3); sp.send.gain.value = 0.35; sp.lp.frequency.value = 7000;
       S.noise(o, q, { f: 2300 * r.range(0.9, 1.1), q: 3, g: 0.07 * e.v, a: 0.0006, d: 0.012 }); S.tone(o, q, { f: 700, f2: 520, g: 0.03 * e.v, a: 0.0008, d: 0.02 }); S.tone(o, q + 0.05, { type: 'triangle', f: 92, f2: 124, g: 0.022 * e.v, a: 0.5, d: 1.3 }); S.noise(o, q + 0.05, { f: 340, f2: 470, q: 0.7, g: 0.026 * e.v, a: 0.5, d: 1.4 });
     }
+  }
+  /** The lift that does not stop (game/belt.ts). What drives it is a long way off, and comes up through the shafts with the chain. The cabins are made of wood, and each of them lifts a flap at the edge of the floor for a moment */
+  private engine: Spot | null = null; private nextHaul = 0; private nextLink = 0; private cabs: [number, number, number] = [-1, 0, 0];
+  private hauled(t: number): void {
+    const G = this.G, S = this.S, r = S.r, L = G.belt, P = G.P, C = G.cur.s!.belt, q = t + 0.015, at = (x: number, y: number, z: number, lp: number, send: number): AudioNode => { const sp = this.spot(x, z, y); sp.until = G.time + 3; sp.lp.frequency.value = lp; sp.send.gain.value = send; sp.in.gain.value = 1 / (1 + Math.hypot(x - P.x, z - P.z) * 0.32); return sp.in; };
+    for (const e of L.riders.heard.splice(0)) S.step(at(e.x, e.y + 0.1, e.z, 2600, 0.45), q, KIND[MATS[e.floor].layer] ?? 'grit', 0.5);
+    for (const e of L.heard.splice(0)) { const o = at(e.x, e.y, e.z, 5200, 0.25), i = e.k === 'in'; S.tone(o, q, { f: 112, f2: 80, g: 0.085, a: 0.003, d: 0.17 }); S.noise(o, q, { type: 'lowpass', f: 260, q: 0.9, g: 0.06, a: 0.004, d: 0.12 }); S.creak(o, q + 0.09, 0.009, i ? 290 : 350); if (i) S.creak(o, q + 0.7, 0.005, 225); }
+    const [x, z] = C ? fromBelt(C, 0, 0.6) : [0, 0], d = C ? Math.hypot(x - P.x, z - P.z) : 99; if (!C || d > 24) { if (this.engine) { this.to(this.engine.in.gain, 0, 0.3); this.engine.until = G.time + 1.5; this.engine = null; } return; }
+    let o = this.engine; if (!o || !this.spots.has(o)) { o = this.engine = this.spot(x, z, 1.1); o.in.gain.value = 0; o.send.gain.value = 0.3; this.nextHaul = this.nextLink = 0; } o.x = x; o.z = z; o.y = 1.1 + P.y; o.until = G.time + 1.5; const aboard = !!L.aboard; this.to(o.lp.frequency, aboard ? 1700 : lerp(2600, 420, clamp(d / 18, 0, 1)), 0.3); this.to(o.in.gain, (aboard ? 0.85 : clamp(1.1 / (1 + d * 0.45), 0, 0.75)) * clamp((24 - d) / 9, 0, 1), 0.3);
+    if (this.nextHaul < t + 0.25) { const n = Math.max(this.nextHaul, t + 0.03), w = 1 + 0.012 * Math.sin(n * 1.3); this.nextHaul = n + 0.8; S.hum(o.in, n, { type: 'triangle', f: 36.7 * w, g: 0.03 }, 0.8); S.hum(o.in, n, { f: 73.3 * w, g: 0.016 }, 0.8); S.hum(o.in, n, { type: 'triangle', f: 110.6 * w, g: 0.006 }, 0.8); S.air(o.in, n, { type: 'lowpass', f: 320, q: 0.7, g: 0.055 }, 0.8); S.air(o.in, n, { f: 880, q: 0.6, g: 0.013 }, 0.8); }
+    if (this.nextLink < t + 0.2) { const n = Math.max(this.nextLink, t + 0.02); this.nextLink = n + 0.43 * r.range(0.96, 1.04); S.noise(o.in, n, { f: 610, q: 2.2, g: 0.026, a: 0.002, d: 0.03 }); S.noise(o.in, n, { type: 'lowpass', f: 165, q: 1, g: 0.04, a: 0.004, d: 0.07 }); if (r.chance(0.045)) S.creak(o.in, n + 0.1, 0.007, r.range(205, 330)); }
+    // the floor of one of them is level with this one
+    const l: [number, number, number] = [G.cur.id, Math.floor(L.up / SPACE), Math.floor(L.down / SPACE)], was = this.cabs; this.cabs = l; if (was[0] !== l[0]) return; for (const k of [1, 2]) if (was[k] !== l[k]) { const [X, Z] = fromBelt(C, k === 1 ? SHAFT : -SHAFT, 0.05), c = at(X, 0.05, Z, 5600, 0.3); for (const [a, g] of [[0, 1], [0.15, 0.55]]) { S.noise(c, q + a, { f: 1350 * r.range(0.94, 1.06), q: 1.6, g: 0.085 * g, a: 0.0008, d: 0.022 }); S.tone(c, q + a, { f: 205, f2: 158, g: 0.075 * g, a: 0.001, d: 0.065 }); } }
   }
   /** the small ones, who are at home: a switch, a door, and what goes on behind it, which is a lot of them, and very small */
   private villagers(t: number): void {
