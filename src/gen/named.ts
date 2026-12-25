@@ -143,8 +143,8 @@ export const NAMED: AttractorDef[] = [
     build(g, R, x, z, rev, r) {
       const S = new Site(g, R, x, z, r).skin(M.china, M.china, M.ceilPlaster, 420).rect(0, 0, 13, 11), v = Math.min(4, rev), deep = -45, RIM = 3.05, s = g.s; R.mood = 'tea' + v;
       S.port(0, 4, 3, E_DOOR).port(8, 0, 0, E_WIDE, 2).port(12, 0, 1, E_DOOR); R.light = { px: 9, pz: 9, ox: 0, oz: 0, type: 'none', rot: 0, int: 0, col: 3 };
-      // the edge goes round two sides of it. The rest is full, or has been
-      S.each(2, 2, 11, 9, (c, i, j) => { s.floorH[c] = (j === 0 && i > 2 && i < 6) || (i === 0 && j > 5) ? -22 : deep; if (v < 4) s.wet[c] = 255; else { s.dye[c] = 8 + Math.round((s.floorH[c] - deep < 1 ? 39 : 16) / 4); s.ident[c] = 1; } });
+      // the edge goes round two sides of it. The rest is full, or has been. Whoever stands in there must not be moved: a copy of it would have no steps
+      S.each(2, 2, 11, 9, (c, i, j) => { s.floorH[c] = (j === 0 && i > 2 && i < 6) || (i === 0 && j > 5) ? -22 : deep; s.ident[c] = 1; if (v < 4) s.wet[c] = 255; else s.dye[c] = 8 + Math.round((s.floorH[c] - deep < 1 ? 39 : 16) / 4); });
       for (let i = 0; i < 13; i++) { if (i > 1) S.at('goldline', i + 0.5, 2, 180, {}, plain); for (const [a, b, d] of [[i, 0, 0], [i, 10, 2]]) S.wall(a, b, d, 'cuprim', {}, RIM - S.floor(a, b), 0, { ...plain, out: 0 }); } for (let j = 0; j < 11; j++) { if (j > 1) S.at('goldline', 2, j + 0.5, 90, {}, plain); for (const [a, b, d] of [[0, j, 3], [12, j, 1]]) S.wall(a, b, d, 'cuprim', {}, RIM - S.floor(a, b), 0, { ...plain, out: 0 }); }
       for (const [a, b] of [[4.6, 4.4], [9.4, 6.8]]) S.at('lustre', a, b, a * 9, { w: 0.85, n: 10, d: 0.45, lc: 0, i: 13 }, { ...plain, y: 4.2 - S.floor(a, b), seed: Math.round(a) });
       // the tables: where, how many chairs, from which one on, and what is on them
