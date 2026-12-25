@@ -125,7 +125,7 @@ defProp('egghouse', (b, p, r) => {
 
 // ------------------------------------------------------------------ overhead
 /** a closed hand, and through it something upright that is 2.7 cm thick, 6.8 cm from the wrist. The arm comes from -x and a little below, the thumb is on top */
-function fist(b: MB, c: number): void {
+export function fist(b: MB, c: number): void {
   const F = [0.96, 1.04, 1, 0.88], nail = mix(c, 0xf0cdb8, 0.55), dark = mix(c, 0x8a4a34, 0.4), segs = (x: number, y: number, z: number): [number, number] => {
     let d = smin(rbox(x, y, z, [0.046, 0, -0.026], [0.041, 0.041, 0.0135], 0.0128), cap(x, y, z, [-0.075, -0.044, -0.014], [0.006, -0.008, -0.02], 0.0265, 0.03), 0.026); d = smin(d, ell(x, y, z, [0.022, 0.012, -0.006], [0.034, 0.03, 0.022]), 0.018); let e = 9;
     for (let i = 0; i < 4; i++) { const Y = 0.0322 - i * 0.0212, f = F[i], k: V3 = [0.085, Y, -0.028], a: V3 = [0.085 + 0.0135 * f, Y - 0.001, -0.004], m: V3 = [0.0905, Y - 0.002, 0.0195], t: V3 = [0.064, Y - 0.002, 0.0225], q: V3 = [0.054, Y - 0.002, 0.011], g = smin(smin(cap(x, y, z, k, a, 0.0116, 0.0106), cap(x, y, z, a, m, 0.0106, 0.0101), 0.005), smin(cap(x, y, z, m, t, 0.0101, 0.0095), cap(x, y, z, t, q, 0.0095, 0.0085), 0.005), 0.004); e = Math.min(e, g); }
