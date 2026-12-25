@@ -11,8 +11,9 @@ import { computeAnchors, wallAnchors } from './anchors.ts';
 import { beams, shade } from '../world/sun.ts';
 import { VisibleSet } from '../world/visible.ts';
 import { BILLS } from '../world/atlas.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER, STORAGE } from './biomes.ts';
 import { Stage } from './studio.ts';
+import { units } from './store.ts';
 import { decorate } from './decor.ts';
 import { DriftSpec, applyDrift } from './drift.ts';
 import { fieldSheet } from './field.ts';
@@ -90,6 +91,8 @@ export interface SheetSpec {
   away?: boolean;
   /** what the calendars say: which day it is, which day is the first Sunday (from 0), and whether there would be a tree in the room */
   today?: [number, number, number];
+  /** areas a room of which is kept there, see store.ts */
+  kept?: number[];
   /** the very first place: begin in front of the landmark's description, with the attempt behind you */
   start?: boolean;
 }
@@ -329,6 +332,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (const p of doors) { const n = outside(p); if (s.open[n] && !s.frozen[n]) { setEdge(s, p.x, p.z, p.d, p.k); g.join(p.room, s.room[n]); } }
   // a fragment may show a place that lies lower or higher, but not how to get there
   for (const N of stranded(g)) if (!flight(g, spec.biome, size, { from: N, to: 0 }) && tryNo < 8) throw new Retry('no stairs');
+  if (spec.biome === STORAGE) units(g, true, spec.kept, spec.today);
   // 8. fill what is left, but not all of it: a place should be something you can get to know and get out of
   const total = (W - 4) * (H - 4), dead = new Set<number>(), enough = Math.min(B.fill * total, pre.irange(560, 760) + load * 0.55 + g.rooms.reduce((a, R) => a + (R.hall ? R.cells.length * 0.6 : 0), 0));
   let ups = 0; for (let i = 0; i < 3; i++) if (r.chance(LEVELS[spec.biome])) ups++;
@@ -350,6 +354,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (let pass = 0; pass < 6; pass++) { let ch = false; for (const R of g.rooms) { if (!R.cells.length || R.kind === 'hinge') continue; for (const [id, l] of g.shared(R)) if (g.find(id) !== g.find(R.id)) { g.connect(R, g.rooms[id - 1], l); ch = true; } } if (!ch) break; }
   for (let i = 0; i < 9 && bridge(g, spec.biome); i++);
   for (const R of g.rooms) { if (!R.cells.length) continue; for (const [id, l] of g.shared(R)) if (id > R.id && !g.isLinked(id, R.id) && l.length >= 2 && r.chance(B.loops)) g.connect(R, g.rooms[id - 1], l); }
+  if (spec.biome === STORAGE) units(g, false);
   // 10. insides
   for (const R of [...g.rooms]) if (R.cells.length) g.interior(R);
   if (spec.rotor && !s.rotor) { const o = layRotor(g, spec.rotor, spec.biome, wide, spots); if (!o) throw new Retry('nowhere for the round door'); s.rotor = o; must.push(o.room); }
@@ -371,7 +376,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
  * A fragment may show a bit of whatever was behind the landmark's doors. Give those cells rooms of their own again
  * and let them lead somewhere. Returns the cells the fragment's room itself has to continue into.
  */
-export const info = (g: Gen, R: Room): Sheet['rooms'][number] => { const [x0, z0, x1, z1] = g.bounds(R); return { id: R.id, kind: R.kind, biome: R.biome, x0, z0, x1, z1, area: R.cells.length, wm: R.wm, fm: R.fm, cm: R.cm, dye: R.dye, ceil: R.ceil, floor: R.floor, light: R.light, hall: R.hall, foreign: R.foreign, mood: R.mood }; };
+export const info = (g: Gen, R: Room): Sheet['rooms'][number] => { const [x0, z0, x1, z1] = g.bounds(R); return { id: R.id, kind: R.kind, biome: R.biome, x0, z0, x1, z1, area: R.cells.length, wm: R.wm, fm: R.fm, cm: R.cm, dye: R.dye, ceil: R.ceil, floor: R.floor, light: R.light, hall: R.hall, foreign: R.foreign, mood: R.mood, ...(g.units.length ? { kept: g.units.find((u) => u.room === R.id) } : {}) }; };
 /** everything that stands in a room that has been washed has been washed as well */
 /** the line that water has left is at the same height all over a room, whatever the floor does */
 export function even(g: Gen): void { const s = g.s; for (const R of g.rooms) if (R.dye && R.dye >= 8) for (const c of R.cells) if (!s.frozen[c]) s.dye[c] = deeper(R.dye, R.floor - s.floorH[c]) ?? 0; }
@@ -460,7 +465,7 @@ export function layEntry(g: Gen, e: EntrySpec, win: [number, number, number, num
 }
 
 /** corridors without an end, per area: how often one is level, how often it is a staircase, how often a ramp */
-export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8], [WEATHER]: [2.4, 1, 1.2] };
+export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8], [WEATHER]: [2.4, 1, 1.2], [STORAGE]: [3, 0.6, 1] };
 /** what the next one is like: nothing for a level one */
 export function straight(biome: number, r: RNG): SheetSpec['climb'] {
   const [flat, stairs, ramp] = STRAIGHT[biome], kind = r.weighted([[0, flat], [1, stairs], [2, ramp]] as const); if (!kind) return undefined; const sign = r.chance(0.65) ? 1 : -1; return kind === 1 ? { ...r.pick([{ steps: 4, rise: 60 }, { steps: 4, rise: 68 }, { steps: 3, rise: 45 }]), sign } : { steps: 0, rise: r.pick([16, 20, 24]), sign };
@@ -532,7 +537,7 @@ export function stranded(g: Gen): Room[] {
   const out: Room[] = [], done = new Set<number>(); for (const R of g.rooms) { const k = g.find(R.id); if (R.kind !== 'nextdoor' || Math.abs(R.floor) <= 32 || ground.has(k) || done.has(k) || !R.cells.some((c) => !s.frozen[c] && !s.tilt[c])) continue; done.add(k); out.push(R); } return out;
 }
 /** how likely it is that a room leads to one on another level. It is asked three times per place */
-const LEVELS: Record<number, number> = { [LOBBY]: 0.4, [OFFICE]: 0.3, [POOLS]: 0.12, [HOTEL]: 0.3, [UTILITY]: 0.5, [CLINIC]: 0.25, [HOME]: 0.5, [MALL]: 0.2, [PARKING]: 0.25, [SCHOOL]: 0.4, [STREET]: 0.3, [NIGHT]: 0.3, [AIRPORT]: 0.25, [METRO]: 0.5, [CINEMA]: 0.35, [STUDIO]: 0.35, [MUSEUM]: 0.35, [WEATHER]: 0.3 }, RAMPS: Record<number, number> = { [WEATHER]: 0.5, [MUSEUM]: 0.35, [STUDIO]: 0.4, [CINEMA]: 0.3, [AIRPORT]: 0.5, [METRO]: 0.2, [STREET]: 0.5, [NIGHT]: 0.5, [POOLS]: 0.3, [CLINIC]: 0.6, [MALL]: 0.3, [PARKING]: 0.7, [UTILITY]: 0.25 };
+const LEVELS: Record<number, number> = { [LOBBY]: 0.4, [OFFICE]: 0.3, [POOLS]: 0.12, [HOTEL]: 0.3, [UTILITY]: 0.5, [CLINIC]: 0.25, [HOME]: 0.5, [MALL]: 0.2, [PARKING]: 0.25, [SCHOOL]: 0.4, [STREET]: 0.3, [NIGHT]: 0.3, [AIRPORT]: 0.25, [METRO]: 0.5, [CINEMA]: 0.35, [STUDIO]: 0.35, [MUSEUM]: 0.35, [WEATHER]: 0.3, [STORAGE]: 0.3 }, RAMPS: Record<number, number> = { [STORAGE]: 0.7, [WEATHER]: 0.5, [MUSEUM]: 0.35, [STUDIO]: 0.4, [CINEMA]: 0.3, [AIRPORT]: 0.5, [METRO]: 0.2, [STREET]: 0.5, [NIGHT]: 0.5, [POOLS]: 0.3, [CLINIC]: 0.6, [MALL]: 0.3, [PARKING]: 0.7, [UTILITY]: 0.25 };
 /**
  * Stairs (or a ramp) between walls, from a room to another one that does not exist yet and lies higher or lower.
  * from, to: which room, and how high the other one has to be; otherwise that is up to chance. into: the room they lead to. False when there is no space for it.

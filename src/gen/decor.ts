@@ -5,13 +5,14 @@ import { ARCS, BILLS, CHALKS, CLOCKS, DRAWINGS, EXITS, NOTES, PICTURES, SHOPS } 
 import { GLOSSY, M, MATS, isDay, isSky, matAvg } from '../world/mats.ts';
 import { OTHERWISE } from '../world/words.ts';
 import { CELL, E_CRAWL, E_DOOR, E_HALF, E_OPEN, E_WALL, E_WIDE, HALF, PropInst, WATER, addProp, getEdge, isOpen, ledge, propHash, sideKind } from '../world/sheet.ts';
-import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER, STORAGE } from './biomes.ts';
 import { museum, snapshot, unfinished } from './decor_museum.ts';
 import { measured, weather } from './decor_weather.ts';
 import { backstage, dress, studio } from './decor_studio.ts';
 import { beyond, fronts } from './decor_beyond.ts';
 import { described, fans, labels } from './decor_told.ts';
 import { dropped, swinging } from './decor_left.ts';
+import { facade, storage, unit } from './decor_store.ts';
 import { sea } from './decor_sea.ts';
 import { seasonal } from './decor_season.ts';
 import { Gen, Room } from './gen.ts';
@@ -97,8 +98,9 @@ const DOORC = [0x9a8468, 0xb7a88c, 0x8b6f52, 0xc9c0a8];
 
 export function decorate(g: Gen, spec: SheetSpec): void {
   const D = (g.deco = new Deco(g, new RNG(hashInts(g.s.seed, 4242)), spec.weird)), r = D.r, s = g.s;
+  if (g.rooms.some((R) => R.biome === STORAGE)) facade(D);
   for (const R of g.rooms) {
-    if (!R.cells.length || R.kind === 'attractor') continue; const B = BIOMES[R.biome], n = R.cells.length, area = n * 1.44, hinge = R.kind === 'hinge' || R.kind === 'stairs'; if (hinge) continue;
+    if (!R.cells.length || R.kind === 'attractor') continue; const B = BIOMES[R.biome], n = R.cells.length, area = n * 1.44, hinge = R.kind === 'hinge' || R.kind === 'stairs'; if (hinge) continue; if (R.kind === 'unit') { const u = g.units.find((q) => q.room === R.id); if (u) unit(D, u); continue; }
     if (g.stage && R.hall?.kind === 'stage') { vast(D, R, R.hall); backstage(D, R, g.stage); fittings(D, R); continue; } if (R.kind === 'set') { const q = g.stage?.sets.find((t) => t.room === R.id); if (q) dress(D, R, q); continue; }
     if (pure(R.hall)) { vast(D, R, R.hall!); /* and nobody else puts anything there */ if (R.hall!.kind === 'snow') for (const c of R.cells) D.taken[c] = 2; continue; }
     fittings(D, R);
@@ -106,12 +108,12 @@ export function decorate(g: Gen, spec: SheetSpec): void {
     const pass = R.kind === 'passage' || R.kind === 'corridor'; if (R.hall && R.hall.kind !== 'bath') { if (R.biome === AIRPORT && !g.torus && R.hall.kind !== 'runway') panes(D, R, r.chance(0.5) ? [0, 2] : [1, 3]); if (R.hall.kind === 'platform' || R.hall.kind === 'tunnel') mouths(D, R, R.hall); vast(D, R, R.hall); if (R.biome === MALL && !g.torus) shops(D, R, 0.9); if (R.biome === PARKING && !g.torus) pipes(D, R, 3); if (R.hall.kind === 'gym' && !g.torus) bars(D, R); continue; }
     switch (R.biome) {
       case LOBBY: lobby(D, R, pass); break; case OFFICE: office(D, R, pass); break; case POOLS: pools(D, R, pass); break; case HOTEL: hotel(D, R, pass); break;
-      case UTILITY: utility(D, R, pass); break; case CLINIC: clinic(D, R, pass); break; case HOME: home(D, R, pass); break; case MALL: mall(D, R, pass); break; case PARKING: parking(D, R, pass); break; case SCHOOL: school(D, R, pass); break; case AIRPORT: airport(D, R, pass); break; case METRO: metro(D, R, pass); break; case CINEMA: cinema(D, R, pass); break; case STUDIO: studio(D, R, pass); break; case MUSEUM: museum(D, R, pass); break; case WEATHER: weather(D, R, pass); break; case STREET: case NIGHT: if (isSky(R.cm)) yard(D, R, pass); else home(D, R, pass); break;
+      case UTILITY: utility(D, R, pass); break; case CLINIC: clinic(D, R, pass); break; case HOME: home(D, R, pass); break; case MALL: mall(D, R, pass); break; case PARKING: parking(D, R, pass); break; case SCHOOL: school(D, R, pass); break; case AIRPORT: airport(D, R, pass); break; case METRO: metro(D, R, pass); break; case CINEMA: cinema(D, R, pass); break; case STUDIO: studio(D, R, pass); break; case MUSEUM: museum(D, R, pass); break; case WEATHER: weather(D, R, pass); break; case STORAGE: storage(D, R, pass); break; case STREET: case NIGHT: if (isSky(R.cm)) yard(D, R, pass); else home(D, R, pass); break;
     }
     void B; void area;
   }
   // something to read, and marks somebody left, spread over the sheet
-  const plain = r.shuffle(g.rooms.filter((R) => R.cells.length > 5 && !['hinge', 'attractor', 'stairs'].includes(R.kind) && !pure(R.hall))); let notes = 3 + r.int(4);
+  const plain = r.shuffle(g.rooms.filter((R) => R.cells.length > 5 && !['hinge', 'attractor', 'stairs', 'unit'].includes(R.kind) && !pure(R.hall))); let notes = 3 + r.int(4);
   for (const R of plain) { if (notes <= 0) break; const q = D.run(R, 1, false, (c, d) => !D.doorway(c) && D.cy(c) - D.fy(c) > 2.1 && lit(D, c, d)); if (!q) continue; D.on(q, 'note', note(r), 1.5); D.use(q); notes--; }
   for (const R of plain.slice(0, 3)) { const q = D.run(R, 1); if (q) { const k = r.weighted([['kid', 4], ['tally', 2], ['arrow', 2]] as const); if (k === 'kid') D.on(q, 'paper', { i: 'kid' + r.int(DRAWINGS), w: 0.36, h: 0.283, tilt: r.irange(-5, 5) }, r.pick([0.75, 0.9, 1.3])); else if (k === 'tally') D.on(q, 'paper', { i: 'tally', w: 0.7, h: 0.3 }, r.pick([0.5, 1.2, 1.45])); else D.on(q, 'paper', { i: 'arrow', w: 0.5, h: 0.25, tilt: r.pick([0, 0, 180, 90, 12]) }, r.pick([1.3, 1.5, 0.3])); D.use(q); } }
   for (let i = 0, k = 0; k < (spec.low ?? 0) && i < 24 && plain.length; i++) if (hatch(D, r.pick(plain))) k++;

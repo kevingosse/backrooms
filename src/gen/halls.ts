@@ -11,7 +11,7 @@ import { BILLS, EXITS, PICTURES } from '../world/atlas.ts';
 import { M, isDay } from '../world/mats.ts';
 import { CELL, E_HALF, E_LOWHALF, E_OPEN, E_WALL, HALF, LightPattern, WATER, addProp, deeper, getEdge, isOpen, ledge, onFoot, propHash, setEdge, slope } from '../world/sheet.ts';
 import { below } from '../world/sun.ts';
-import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from './biomes.ts';
+import { AIRPORT, BIOMES, CINEMA, CLEAR, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER, STORAGE } from './biomes.ts';
 import { EARLIER, EXHIBITS, LATEST, VISITOR } from './museum.ts';
 import { GONE, PIECES, UNTITLED } from './decor_museum.ts';
 import { RAILS, SKY, lean, type Gen, type Room } from './gen.ts';

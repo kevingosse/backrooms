@@ -3,7 +3,7 @@ import { DX, DZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { isSky } from '../world/mats.ts';
 import { CELL, E_DOOR, E_WIDE, getEdge } from '../world/sheet.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER, STORAGE } from './biomes.ts';
 import type { Deco } from './decor.ts';
 import { floor } from './decor_told.ts';
 import type { Room } from './gen.ts';
@@ -11,7 +11,7 @@ import type { SheetSpec } from './make.ts';
 
 /** how likely it is that something round lies on the floor, and what: 0 the lid of a pan, 1 from a wheel, 2 from a tin of film */
 const DROPPED: Record<number, readonly [number, number]> = {
-  [LOBBY]: [0.16, 0], [OFFICE]: [0.1, 0], [HOTEL]: [0.2, 0], [UTILITY]: [0.24, 1], [CLINIC]: [0.14, 0], [HOME]: [0.6, 0], [MALL]: [0.14, 0], [PARKING]: [0.55, 1], [SCHOOL]: [0.16, 0], [STREET]: [0.36, 1], [NIGHT]: [0.3, 1], [AIRPORT]: [0.1, 1], [METRO]: [0.14, 2], [CINEMA]: [0.5, 2], [STUDIO]: [0.45, 2], [WEATHER]: [0.12, 1],
+  [LOBBY]: [0.16, 0], [OFFICE]: [0.1, 0], [HOTEL]: [0.2, 0], [UTILITY]: [0.24, 1], [CLINIC]: [0.14, 0], [HOME]: [0.6, 0], [MALL]: [0.14, 0], [PARKING]: [0.55, 1], [SCHOOL]: [0.16, 0], [STREET]: [0.36, 1], [NIGHT]: [0.3, 1], [AIRPORT]: [0.1, 1], [METRO]: [0.14, 2], [CINEMA]: [0.5, 2], [STUDIO]: [0.45, 2], [WEATHER]: [0.12, 1], [STORAGE]: [0.34, 1],
 };
 export function dropped(D: Deco, plain: Room[], spec: SheetSpec): void {
   const g = D.g, s = g.s, r = new RNG(hashInts(s.seed, 961, spec.biome)), w = DROPPED[spec.biome]; if (spec.start || !w || !r.chance(w[0])) return;

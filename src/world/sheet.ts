@@ -60,6 +60,8 @@ export interface RoomInfo extends Fabric {
   foreign?: boolean;
   /** air and water of its own */
   mood?: string;
+  /** it is behind one of the doors, see gen/store.ts. k: what is in it, 'room' if it is somebody else's. at: the cells in front of its door, d: where it is from there */
+  kept?: { k: string; at: number[]; d: number };
 }
 
 /** A bent corridor that is visually closed: from its middle you cannot see either end. */

@@ -31,7 +31,7 @@ export interface Biome {
 export const THIN = 0.4;
 export const CLEAR = [0.62, 0.085, 0.055, 1, 0.03, 0.13, 0.14] as const;
 
-export const LOBBY = 0, OFFICE = 1, POOLS = 2, HOTEL = 3, UTILITY = 4, CLINIC = 5, HOME = 6, MALL = 7, PARKING = 8, SCHOOL = 9, STREET = 10, NIGHT = 11, AIRPORT = 12, METRO = 13, CINEMA = 14, STUDIO = 15, MUSEUM = 16, WEATHER = 17;
+export const LOBBY = 0, OFFICE = 1, POOLS = 2, HOTEL = 3, UTILITY = 4, CLINIC = 5, HOME = 6, MALL = 7, PARKING = 8, SCHOOL = 9, STREET = 10, NIGHT = 11, AIRPORT = 12, METRO = 13, CINEMA = 14, STUDIO = 15, MUSEUM = 16, WEATHER = 17, STORAGE = 18;
 
 export const BIOMES: Biome[] = [
   { // the one everybody knows
@@ -232,25 +232,37 @@ export const BIOMES: Biome[] = [
     light: { type: [['batten', 1]], px: [[3, 4], [4, 2]], pz: [[3, 4], [4, 2]], int: [18, 24], col: 1, dead: 0.03 },
     fog: [0.3, 0.33, 0.35, 0.007], bright: 1.2, sound: 4,
   },
+  { // Whatever is not needed at the moment is kept here, and that goes for rooms as well. See store.ts
+    name: 'storage',
+    skins: [[[M.ribWall, M.storeFloor, M.coldCeil], 1]],
+    ceil: [[285, 6], [300, 2.4], [330, 1]],
+    sizes: [[[2, 2, 11, 24, 'passage'], 6], [[3, 3, 10, 22, 'passage'], 2.4], [[4, 7, 5, 7, 'room'], 1.4], [[3, 4, 3, 4, 'small'], 0.6]],
+    doors: [[[E_OPEN, 2, 2], 5], [[E_WIDE, 2, 2], 3], [[E_DOOR, 1, 1], 1.4]],
+    styles: [['open', 1]],
+    vast: 0.62, spine: 0.85, spineW: [[2, 5], [3, 1.6]], fill: 0.56, loops: 0.5,
+    light: { type: [['batten', 1]], px: [[3, 4], [4, 2]], pz: [[3, 4], [4, 2]], int: [17, 23], col: 1, dead: 0.03 },
+    fog: [0.27, 0.29, 0.31, 0.006], bright: 1.2, sound: 4,
+  },
 ];
 /** which dialects bleed into which */
 export const NEIGHBOURS: W<number>[] = [
-  [[LOBBY, 5], [OFFICE, 2], [POOLS, 1.6], [HOTEL, 1.5], [UTILITY, 1.4], [CLINIC, 1.2], [HOME, 1.2], [MALL, 1.5], [PARKING, 1.3], [SCHOOL, 1.6], [STREET, 1.4], [NIGHT, 0.9], [AIRPORT, 1.5], [METRO, 1.8], [CINEMA, 1.8], [STUDIO, 1.8], [MUSEUM, 1.8], [WEATHER, 1.8]],
-  [[OFFICE, 4], [LOBBY, 3], [CLINIC, 2], [UTILITY, 1.5], [HOTEL, 1], [PARKING, 1.6], [SCHOOL, 1.4], [AIRPORT, 1.2], [METRO, 1.4], [STUDIO, 1.2], [MUSEUM, 1.2], [WEATHER, 1.2]],
+  [[LOBBY, 5], [OFFICE, 2], [POOLS, 1.6], [HOTEL, 1.5], [UTILITY, 1.4], [CLINIC, 1.2], [HOME, 1.2], [MALL, 1.5], [PARKING, 1.3], [SCHOOL, 1.6], [STREET, 1.4], [NIGHT, 0.9], [AIRPORT, 1.5], [METRO, 1.8], [CINEMA, 1.8], [STUDIO, 1.8], [MUSEUM, 1.8], [WEATHER, 1.8], [STORAGE, 1.8]],
+  [[OFFICE, 4], [LOBBY, 3], [CLINIC, 2], [UTILITY, 1.5], [HOTEL, 1], [PARKING, 1.6], [SCHOOL, 1.4], [AIRPORT, 1.2], [METRO, 1.4], [STUDIO, 1.2], [MUSEUM, 1.2], [WEATHER, 1.2], [STORAGE, 1.4]],
   [[POOLS, 4], [LOBBY, 3], [UTILITY, 1.5], [CLINIC, 1.2], [HOTEL, 1], [MALL, 1.4], [METRO, 1], [WEATHER, 2]],
-  [[HOTEL, 4], [LOBBY, 3], [HOME, 2], [POOLS, 1], [OFFICE, 1], [MALL, 1], [AIRPORT, 1.2], [CINEMA, 2], [STUDIO, 1], [MUSEUM, 1.6]],
-  [[UTILITY, 3], [LOBBY, 3], [OFFICE, 1.4], [POOLS, 1.6], [CLINIC, 1], [PARKING, 2], [NIGHT, 1.2], [METRO, 2.2], [STUDIO, 1.6], [WEATHER, 2]],
+  [[HOTEL, 4], [LOBBY, 3], [HOME, 2], [POOLS, 1], [OFFICE, 1], [MALL, 1], [AIRPORT, 1.2], [CINEMA, 2], [STUDIO, 1], [MUSEUM, 1.6], [STORAGE, 1.2]],
+  [[UTILITY, 3], [LOBBY, 3], [OFFICE, 1.4], [POOLS, 1.6], [CLINIC, 1], [PARKING, 2], [NIGHT, 1.2], [METRO, 2.2], [STUDIO, 1.6], [WEATHER, 2], [STORAGE, 2.2]],
   [[CLINIC, 4], [LOBBY, 3], [OFFICE, 2], [UTILITY, 1], [HOME, 1], [SCHOOL, 2], [WEATHER, 1.4]],
-  [[HOME, 4], [LOBBY, 3], [HOTEL, 2], [CLINIC, 1], [SCHOOL, 1.4], [STREET, 2.4], [NIGHT, 1.8], [STUDIO, 1.2], [MUSEUM, 1.2]],
-  [[MALL, 4], [LOBBY, 2.4], [PARKING, 2.4], [POOLS, 1.4], [OFFICE, 1], [HOTEL, 1], [STREET, 1], [AIRPORT, 1.8], [METRO, 1.6], [CINEMA, 2.4], [STUDIO, 1.2], [MUSEUM, 1.6]],
-  [[PARKING, 4], [LOBBY, 2.4], [MALL, 2], [UTILITY, 1.8], [OFFICE, 1.4], [STREET, 1.4], [NIGHT, 1.4], [AIRPORT, 1.6], [METRO, 1.6], [CINEMA, 1.2]],
+  [[HOME, 4], [LOBBY, 3], [HOTEL, 2], [CLINIC, 1], [SCHOOL, 1.4], [STREET, 2.4], [NIGHT, 1.8], [STUDIO, 1.2], [MUSEUM, 1.2], [STORAGE, 1.8]],
+  [[MALL, 4], [LOBBY, 2.4], [PARKING, 2.4], [POOLS, 1.4], [OFFICE, 1], [HOTEL, 1], [STREET, 1], [AIRPORT, 1.8], [METRO, 1.6], [CINEMA, 2.4], [STUDIO, 1.2], [MUSEUM, 1.6], [STORAGE, 1.6]],
+  [[PARKING, 4], [LOBBY, 2.4], [MALL, 2], [UTILITY, 1.8], [OFFICE, 1.4], [STREET, 1.4], [NIGHT, 1.4], [AIRPORT, 1.6], [METRO, 1.6], [CINEMA, 1.2], [STORAGE, 2.2]],
   [[SCHOOL, 4], [LOBBY, 2.6], [CLINIC, 1.8], [POOLS, 1.3], [HOME, 1.2], [OFFICE, 1.2], [STREET, 1.4]],
   [[STREET, 4], [HOME, 2.6], [LOBBY, 2.4], [PARKING, 1.6], [SCHOOL, 1.4], [MALL, 1.1], [NIGHT, 2], [METRO, 1], [STUDIO, 1.2], [MUSEUM, 1]],
   [[NIGHT, 4], [HOME, 2.6], [LOBBY, 2.4], [STREET, 2], [PARKING, 1.6], [UTILITY, 1.4], [AIRPORT, 1.2], [METRO, 1.2], [CINEMA, 1.2], [STUDIO, 1.2]],
   [[AIRPORT, 4], [LOBBY, 2.4], [MALL, 1.8], [PARKING, 1.6], [HOTEL, 1.2], [OFFICE, 1.2], [NIGHT, 1], [METRO, 1.8], [WEATHER, 1.6]],
   [[METRO, 4], [LOBBY, 2.4], [UTILITY, 2], [PARKING, 1.6], [AIRPORT, 1.6], [MALL, 1.4], [OFFICE, 1.2], [STREET, 1], [NIGHT, 1], [CINEMA, 1.2]],
   [[CINEMA, 4], [LOBBY, 2.6], [MALL, 2.2], [HOTEL, 1.8], [PARKING, 1.4], [NIGHT, 1.4], [METRO, 1.2], [SCHOOL, 1], [STUDIO, 2.4], [MUSEUM, 1.4]],
-  [[STUDIO, 4], [LOBBY, 2.4], [CINEMA, 2], [UTILITY, 1.6], [OFFICE, 1.4], [HOME, 1.2], [HOTEL, 1.1], [STREET, 1.2], [MALL, 1], [MUSEUM, 1.6], [WEATHER, 1.8]],
-  [[MUSEUM, 4], [LOBBY, 2.4], [SCHOOL, 1.6], [HOTEL, 1.4], [STUDIO, 1.6], [OFFICE, 1.2], [MALL, 1.2], [CINEMA, 1.1], [HOME, 1.2], [AIRPORT, 1.1], [CLINIC, 1], [WEATHER, 1.2]],
-  [[WEATHER, 4], [LOBBY, 2.6], [UTILITY, 1.8], [POOLS, 1.6], [AIRPORT, 1.4], [STUDIO, 1.4], [CLINIC, 1.2], [OFFICE, 1.2], [MUSEUM, 1.2], [STREET, 1.2]],
+  [[STUDIO, 4], [LOBBY, 2.4], [CINEMA, 2], [UTILITY, 1.6], [OFFICE, 1.4], [HOME, 1.2], [HOTEL, 1.1], [STREET, 1.2], [MALL, 1], [MUSEUM, 1.6], [WEATHER, 1.8], [STORAGE, 1.8]],
+  [[MUSEUM, 4], [LOBBY, 2.4], [SCHOOL, 1.6], [HOTEL, 1.4], [STUDIO, 1.6], [OFFICE, 1.2], [MALL, 1.2], [CINEMA, 1.1], [HOME, 1.2], [AIRPORT, 1.1], [CLINIC, 1], [WEATHER, 1.2], [STORAGE, 1.8]],
+  [[WEATHER, 4], [LOBBY, 2.6], [UTILITY, 1.8], [POOLS, 1.6], [AIRPORT, 1.4], [STUDIO, 1.4], [CLINIC, 1.2], [OFFICE, 1.2], [MUSEUM, 1.2], [STREET, 1.2], [STORAGE, 1.2]],
+  [[STORAGE, 4], [LOBBY, 2.4], [PARKING, 1.8], [UTILITY, 1.8], [HOME, 1.6], [MALL, 1.4], [MUSEUM, 1.4], [STUDIO, 1.4], [OFFICE, 1.2], [HOTEL, 1.2], [AIRPORT, 1], [WEATHER, 1]],
 ];

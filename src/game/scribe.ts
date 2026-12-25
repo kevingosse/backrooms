@@ -3,14 +3,14 @@
  * There is only one text and it is the same on all of them, so it does not matter in which place one reads it.
  */
 import { RNG } from '../core/rng.ts';
-import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER } from '../gen/biomes.ts';
+import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER, STORAGE } from '../gen/biomes.ts';
 import type { Game, SwapRecord } from './game.ts';
 import { PULLS } from './pulls.ts';
 import { ELEPHANT } from './names.ts';
 import { isSoaked } from '../gen/halls.ts';
 
 export const COLS = 25, ROWS = 11; const W = 512, H = 400;
-const WHERE: Record<number, string> = { [LOBBY]: 'Everything is yellow.', [OFFICE]: 'There are desks.', [POOLS]: 'There is water.', [HOTEL]: 'There is a carpet.', [UTILITY]: 'It is underneath now.', [CLINIC]: 'It is not ill.', [HOME]: 'Somebody lives here.', [MALL]: 'It does not buy anything.', [PARKING]: 'It has no car.', [SCHOOL]: 'It is back at school.', [STREET]: 'It thinks it is outside.', [NIGHT]: 'It thinks it is night.', [AIRPORT]: 'It has no luggage.', [METRO]: 'It waits for a train.', [CINEMA]: 'It has missed the beginning.', [STUDIO]: 'It has come out at the back.', [MUSEUM]: 'It is looking at itself.', [WEATHER]: 'It has not brought an umbrella.' };
+const WHERE: Record<number, string> = { [LOBBY]: 'Everything is yellow.', [OFFICE]: 'There are desks.', [POOLS]: 'There is water.', [HOTEL]: 'There is a carpet.', [UTILITY]: 'It is underneath now.', [CLINIC]: 'It is not ill.', [HOME]: 'Somebody lives here.', [MALL]: 'It does not buy anything.', [PARKING]: 'It has no car.', [SCHOOL]: 'It is back at school.', [STREET]: 'It thinks it is outside.', [NIGHT]: 'It thinks it is night.', [AIRPORT]: 'It has no luggage.', [METRO]: 'It waits for a train.', [CINEMA]: 'It has missed the beginning.', [STUDIO]: 'It has come out at the back.', [MUSEUM]: 'It is looking at itself.', [WEATHER]: 'It has not brought an umbrella.', [STORAGE]: 'It has been put with the others.' };
 /** what there is to say to somebody who has stopped to read it: how long it waits before that, and what */
 const TO_YOU: [number, string][] = [[0, 'It has found this.'], [2.2, 'It reads.'], [2.6, 'It reads that it reads.'], [5, 'It waits for the next line.'], [4, 'This is the next line.'], [7, 'It has two hands.'], [3, 'They are not finished.'], [7, 'It does not say anything.'], [6, 'It looks for the end.'], [8, 'There is no end.'], [9, 'It can go on now.'], [14, 'It is still here.'], [20, 'So are we.']];
 
