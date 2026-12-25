@@ -41,7 +41,7 @@ export const SINK = 0.04;
 /** how thick the posts between two doors are, as far as they belong to one of them, and how far they stand out from the wall */
 export const POST = 0.08, OUT = 0.07;
 /**
- * A door that rolls up, and all of the wall above it. On a wall it is shut for good. n: how many cells wide it is. H: up to the ceiling. up: how far it is open (cm). two: there is something behind it, so it has another side.
+ * A door that rolls up, and all of the wall above it. On a wall it is shut for good. n: how many cells wide it is. H: up to the ceiling. up: how far it is open (cm). two: there is something behind it, so it has another side. tw: what is written above it is as large as this word would be.
  * t: what is written on top. s: what is written on it. lock: 1 there is a padlock on it
  */
 defProp('rolldoor', (b, p) => {
@@ -61,7 +61,7 @@ defProp('rolldoor', (b, p) => {
   b.mat(M.pPlastic, 0x26292a); box(0, up + 0.13, z - 0.012, 0.16, 0.022, 0.026); // to pull it down with
   b.loose(from);
   edge(b, [e, h, z - 0.0035], [-e, h, z - 0.0035], [-e, h - 0.16, z - 0.0035], [e, h - 0.16, z - 0.0035], 9); for (const s of [-1, 1]) { const x = s * e, q = s * (e - 0.06); if (s > 0) edge(b, [x, 0.03, z - 0.0032], [x, h, z - 0.0032], [q, h, z - 0.0032], [q, 0.03, z - 0.0032], 7); else edge(b, [x, h, z - 0.0032], [x, 0.03, z - 0.0032], [q, 0.03, z - 0.0032], [q, h, z - 0.0032], 7); }
-  if (p.t != null && p.t !== '') { const t = String(p.t), w = spread(t).w, k = Math.min(0.27, (H - h) * 0.56, (2 * e - 0.1) / w); stencil(b, t, 0, (h + H) / 2 + 0.005, -O - 0.0025, k, c === 0xe2b31a ? 0x2b2d2e : c); }
+  if (p.t != null && p.t !== '') { const t = String(p.t), w = spread(String(p.tw ?? t)).w, k = Math.min(0.27, (H - h) * 0.56, (2 * e - 0.1) / w); stencil(b, t, 0, (h + H) / 2 + 0.005, -O - 0.0025, k, c === 0xe2b31a ? 0x2b2d2e : c); }
   if (p.s != null && p.s !== '') { const t = String(p.s), w = spread(t).w, k = Math.min(0.2, (2 * e - 0.24) / w); stencil(b, t, 0, up + 1.52, z - 0.0035, k, c === 0xe2b31a ? 0x2b2d2e : 0xeceeea); }
   b.mat(M.pMetal, 0x9b9fa0); box(0, 0.0035, z - 0.004, 2 * e, 0.007, 0.06, 'xXyZ');
   for (const s of [-1, 1]) b.occBox(s * (e + POST / 2), h / 2, -OUT / 2, POST, h, OUT, { light: false }); b.occBox(0, (h + H) / 2, -OUT / 2, W, H - h, OUT, { light: false }); if (!up && !two) b.occBox(0, h / 2, -0.016, 2 * e, h, 0.03, { light: false });

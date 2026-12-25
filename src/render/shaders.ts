@@ -22,7 +22,7 @@ uniform vec4 uSun; /* see render/foil.ts */
 /* the last channel is light that is not steady: a bad tube, or a film. The place one has just left may have had the other kind */
 vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
 ${SENSE_GLSL}
-out vec3 vP; out vec3 vN; out vec2 vUV; out vec2 vLM; out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
+out vec3 vP; out vec3 vN; out vec2 vUV; centroid out vec2 vLM; centroid out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
 void main(){
   vP = aP+vec3(uShift.x,0.,uShift.y); vN = aN.xyz; vUV = aUV; vC = aC; vM = aM; vL = vec4(0.);
   vec2 t = aLM/16.; vLM = t/uLMSize; vLO = t/vec2(1024.,2048.);
@@ -258,7 +258,7 @@ const RARE = `
         ink = min(v,1.)*.5; if(ink<.004) discard; col = irr*vec3(.95,1.,1.03); } }
     else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }`;
 const surfaces = (all: boolean, sea = false, wet = false, sun = false, snow = false, sense = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
-in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
+in vec3 vP; in vec3 vN; in vec2 vUV; centroid in vec2 vLM; centroid in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec2 uWall; uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
 uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak, uRing[12]; /* uWater: how high it is, how many rings there are on it, -, is there any */ uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;

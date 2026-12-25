@@ -15,7 +15,7 @@ const ROW = YARD.w + 0.42, STEP = 2.62, SIDE = 2.64;
 
 /** what all windows need: somebody out there, and boxes */
 const HEAD = `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
-in vec3 vP; in vec3 vN; in vec2 vUV; in vec2 vLM; in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
+in vec3 vP; in vec3 vN; in vec2 vUV; centroid in vec2 vLM; centroid in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2DArray uAlb; uniform sampler3D uNoise; uniform vec3 uEye; uniform vec4 uFog; uniform float uTime, uGain, uClipOn;
 float hash(ivec2 p){ uvec2 v = uvec2(p+ivec2(65536))*1664525u+1013904223u; v.x += v.y*1664525u; v.y += v.x*1664525u; v ^= v>>16u; v.x += v.y*1664525u; return float((v.x>>8u)&65535u)/65535.; }

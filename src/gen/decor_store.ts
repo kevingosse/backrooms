@@ -40,13 +40,13 @@ export function facade(D: Deco): void {
     if (done[c * 4 + d]) continue; const e = between(g, c, d), n = by(c, d); if ((e !== E_WIDE && e !== E_DOOR) || !s.open[n] || s.room[n] === R.id) continue; const N = g.rooms[s.room[n] - 1], t = (d + 1) & 3, same = (a: number): boolean => s.room[a] === R.id && !s.frozen[a] && !s.tilt[a] && s.floorH[a] === s.floorH[c] && s.ceilH[a] === s.ceilH[c] && !!s.open[a + o[d]] && s.room[a + o[d]] === N.id && between(g, a, d) === e;
     let a = c; while (same(a - o[t])) a -= o[t]; const l: number[] = []; for (; same(a) || a === c; a += o[t]) { l.push(a); done[a * 4 + d] = 1; done[(a + o[d]) * 4 + ((d + 2) & 3)] = 1; } if (N.kind === 'stairs' || high(c) < 2.5) continue;
     const u = g.units.find((q) => q.room === N.id); if (!u && N.biome === STORAGE && !r.chance(N.kind === 'hinge' ? 0.4 : 0.3)) continue; const h = e === E_WIDE ? 2.25 : 2.1;
-    for (let i = 0; i < l.length; ) { const n = e === E_WIDE && i + 1 < l.length ? 2 : 1; door(l[i], d, n, { h, up: Math.round(h * 100) - 7, t: u?.k === 'today' ? DAYS[g.week!.now] : number() }); i += n; }
+    for (let i = 0; i < l.length; ) { const n = e === E_WIDE && i + 1 < l.length ? 2 : 1; door(l[i], d, n, { h, up: Math.round(h * 100) - 7, ...(u?.k === 'today' ? { t: DAYS[g.week!.now], tw: DAYS[2] } : { t: number() }) }); i += n; }
   }
   for (const u of g.units) if (u.k === 'room') { // what it is rolled up on, and room for the door it will have again
     const m = u.at.length, x = u.at.reduce((a, c) => a + g.X(c) + 0.5, 0) / m, z = u.at.reduce((a, c) => a + g.Z(c) + 0.5, 0) / m, e = CELL / 2 + HALF; addProp(s, 'rolldrum', x * CELL + DX[u.d] * e, g.rooms[u.room - 1].floor / 100, z * CELL + DZ[u.d] * e, (u.d * 90) % 360, { n: m, h: m > 1 ? 2.25 : 2.1, c: c0 });
     for (const c of [...u.at.map((a) => a + o[u.d]), ...(u.back === undefined ? [] : [u.back])]) { D.taken[c] = Math.max(D.taken[c], 1); D.wall[c * 4 + ((u.d + 2) & 3)] = 1; }
   }
-  if (g.week) g.week.at.forEach((c, i) => { if (i !== g.week!.now) { done[c * 4 + g.week!.d] = 1; door(c, g.week!.d, 1, { t: DAYS[i], lock: 1 }); } });
+  if (g.week) g.week.at.forEach((c, i) => { if (i !== g.week!.now) { done[c * 4 + g.week!.d] = 1; door(c, g.week!.d, 1, { t: DAYS[i], tw: DAYS[2], lock: 1 }); } });
   // and those that stand in a hall
   for (const u of g.units) if (u.box) { for (const c of u.at) done[c * 4 + u.d] = 1; door(u.at[0], u.d, 2, { h: 2.25, up: 218, t: number() }, 0); }
   // and where there is not, or only the next corridor
