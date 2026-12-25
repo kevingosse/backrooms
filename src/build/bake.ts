@@ -501,10 +501,9 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   };
   const coarse = new Float32Array(9 * 64 * 4);
   const at = (f: Face, a: number, b: number, q: Float32Array) => {
-    const lu = Math.hypot(f.u[0], f.u[1], f.u[2]), lv = Math.hypot(f.v[0], f.v[1], f.v[2]);
-    let u = a * lu, v = b * lv;
-    if (u < f.iu0) u = f.iu0; if (u > lu - f.iu1) u = lu - f.iu1; if (v < f.iv0) v = f.iv0; if (v > lv - f.iv1) v = lv - f.iv1;
-    u /= lu; v /= lv;
+    const lu = Math.hypot(f.u[0], f.u[1], f.u[2]); let u = a * lu; if (u < f.iu0) u = f.iu0; if (u > lu - f.iu1) u = lu - f.iu1; u /= lu;
+    /** what is as high as this at one end is something else at the other, and may be nothing at all at the first */ const lv = f.w ? Math.abs(f.v[1] + f.w[1] * u) : Math.hypot(f.v[0], f.v[1], f.v[2]);
+    let v = b * lv; if (v < f.iv0) v = f.iv0; if (v > lv - f.iv1) v = lv - f.iv1; v = f.w && lv <= f.iv0 + f.iv1 ? 0.5 : v / lv;
     q[0] = f.o[0] + f.u[0] * u + f.v[0] * v + f.n[0] * 0.012; q[1] = f.o[1] + f.u[1] * u + f.v[1] * v + f.n[1] * 0.012; q[2] = f.o[2] + f.u[2] * u + f.v[2] * v + f.n[2] * 0.012; if (f.w) q[1] += f.w[1] * u * v;
   };
   /** the cell a face looks into at the point q. A step faces the one below it, but never one to its side */
