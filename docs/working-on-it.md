@@ -25,7 +25,7 @@ Whatever is pushed to `master` is built and [put online](https://kevingosse.gith
 | | |
 |---|---|
 | `src/core/`, `src/world/` | cells, fingerprints, what is visible, the search for identical views |
-| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` and `named.ts` have the forty-three rooms with an identity (`site.ts` is what they are put together with), `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `rotor.ts` the round door, `decor*.ts` what stands where, `props_*.ts` the objects |
+| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts`, `named.ts` and `storeys.ts` have the forty-four rooms with an identity (`site.ts` is what they are put together with), `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `rotor.ts` the round door, `decor*.ts` what stands where, `props_*.ts` the objects |
 | `src/build/` | meshes and baked light, in background threads |
 | `src/render/` | WebGL2 renderer and generated textures |
 | `src/game/director.ts` | decides **when** you are moved. All the pacing is here |
@@ -71,6 +71,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/store.mjs out.jpg [kept,books,data,ways] [seed:area,…]` | the area where things are kept: is somebody who walks into a room that is kept there moved once and without a trace, does the door come down behind them, with everything one hears and the light under it, is there a way out, do the books know who is in, and can every open door be walked through and no other? |
 | `node test/escalator.mjs out.jpg [long,short,up] [area:seed:sign,…] [area:seed,…]` | gets on, stands still, and is carried: at the right speed, without a jolt, up and down? Can one see it when the long one puts them back, who comes the other way, are there pictures, does it end? And who is taken up to where nothing is |
 | `node test/named.mjs out.jpg [board,dance,living,mush,tea] [seed]` | the rooms with names: does everything in them change only while nobody looks, do they hear somebody coming, and does nobody see who is not there? |
+| `node test/deep.mjs out.jpg [fall,ball,chair,who] [seed]` | the room that is its own cellar: does nobody see that whoever falls is put back up, do they get out again, does the ball come back and the chair not, and does whoever is one storey down do what they do until they are looked at for too long? `node test/run-unit.mjs deep` has the pushing and falling without a browser |
 | `node test/early.mjs out.jpg [seed]` | goes in at once, before everything can be drawn: does what is missing stay away while it is looked at, and is it there the next time? |
 | `node test/wake.mjs out.jpg [area:seed]` | stands still in shallow water until somebody comes: are there rings where nobody is, do they only show in the water, do they stop in front of the player and go on past them, and is nobody there afterwards? |
 | `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |

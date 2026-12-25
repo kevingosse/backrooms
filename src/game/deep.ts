@@ -33,7 +33,7 @@ export interface Heard { k: 'bounce' | 'edge' | 'scrape' | 'tips' | 'past'; x: n
 export class Deep {
   dial = 0.5; heard: Heard[] = [];
   /** how many storeys further down they are than when they came in, and how many of them without touching the ground */ storey = 0; run = 0;
-  /** how often they have fallen in, how many storeys at a time at most, how often they got out again. How often the ball has gone in and has come back, and the chair has gone in. For how long they have fallen beside it. Whether whoever is down there has looked up */ met = { in: 0, most: 0, out: 0, ball: 0, back: 0, chair: 0, beside: 0, up: 0 };
+  /** how often they have fallen in, how many storeys at a time at most, how often they got out again. How often the ball has gone in and has come back, and the chair has gone in. For how long they have watched that fall, and have fallen beside it. Whether whoever is down there has looked up */ met = { in: 0, most: 0, out: 0, ball: 0, back: 0, chair: 0, falls: 0, beside: 0, up: 0 };
   private r: RNG; private shafts = new WeakMap<GpuSheet, Shaft | null>(); private at: State | null = null;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
@@ -191,6 +191,6 @@ export class Deep {
 
   update(dt: number): void {
     const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null; if (!o) { this.at = null; return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
-    if (q.ball) this.ball(o, q.ball, q.chair, dt); if (q.chair) { this.chair(o, q, q.chair, dt); if (q.chair.how === 2 && !P.grounded && this.run > 1) this.met.beside += dt; } if (o.rev === 2) this.who(o, q, dt);
+    if (q.ball) this.ball(o, q.ball, q.chair, dt); if (q.chair) { this.chair(o, q, q.chair, dt); if (q.chair.how === 2) { if (this.open) this.met.falls += dt; if (!P.grounded && this.run > 1) this.met.beside += dt; } } if (o.rev === 2) this.who(o, q, dt);
   }
 }

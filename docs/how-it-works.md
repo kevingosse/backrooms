@@ -14,13 +14,13 @@ Press Tab in the game to see it live. Green is the part of your view that also e
 
 Doors and corridors between places use the same trick. There is a bend in the corridor where you can only see corridor, and that is where you are handed over. This is why going round a block doesn't have to bring you back to where you started.
 
-Stairs are no different. Nothing is on top of anything else, so the floor above is just another place, and it has as little to do with this one as the room behind the next door.
+Stairs are no different. Nothing is on top of anything else, so the floor above is just another place, and it has as little to do with this one as the room behind the next door. Where there is a hole in the floor, what you see through it is a second picture, drawn for an eye that is one storey higher in the place below, and a third one through the hole in that. The place below can be this one.
 
 A hall without an end is one block of about 43 by 43 metres that repeats in all directions. When you walk out of it you are put back into the middle one, and since the view is the same, nothing gives it away.
 
 ## Places you recognise
 
-Forty-three kinds of rooms have an identity: something in them, or their shape, that you will know when you see it again. When the generator builds an ordinary area, it copies *corners* of the rooms you already know into it. You walk through a new area, look into one of those corners, and you are standing in the corner of the old room.
+Forty-four kinds of rooms have an identity: something in them, or their shape, that you will know when you see it again. When the generator builds an ordinary area, it copies *corners* of the rooms you already know into it. You walk through a new area, look into one of those corners, and you are standing in the corner of the old room.
 
 Each row here is one moment from a walk in an early version. The two pictures in the middle were taken right before and right after the move:
 

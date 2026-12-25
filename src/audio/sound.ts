@@ -14,6 +14,7 @@ import { WAVE, reach } from '../world/surf.ts';
 import { CELL, E_OPEN, E_TALL, E_WALL, PropInst, getEdge, isOpen } from '../world/sheet.ts';
 import { reel } from '../world/film.ts';
 import { notes } from '../world/waltz.ts';
+import { FASTEST } from '../world/deep.ts';
 import { L, M, MATS, isDay, isSky } from '../world/mats.ts';
 import { faces, seenIn } from '../world/glass.ts';
 import { clear } from '../game/walk.ts';
@@ -144,7 +145,7 @@ export class Sound {
     for (const [sec, bright, pre] of [[0.32, 0.35, 0.003], [1.1, 0.5, 0.012], [3.4, 0.62, 0.028]]) { const v = c.createConvolver(), g = c.createGain(); v.normalize = false; v.buffer = S.impulse(sec, bright, pre); g.gain.value = 0; this.verb.connect(v).connect(g).connect(this.out); this.rooms.push(g); } this.near.connect(this.verb);
     // fluorescent tubes: mains hum and its harmonics, slightly out of tune with each other, and the hiss on top
     const calm = (this.calm = c.createGain()); calm.connect(this.out); this.hum = c.createGain(); this.hum.gain.value = 0; this.hum.connect(calm); for (const [f, g] of [[60, 0.10], [119.7, 0.34], [120.4, 0.30], [240.6, 0.11], [359.5, 0.055], [480.8, 0.03], [719, 0.012]]) { const o = c.createOscillator(), k = c.createGain(); o.frequency.value = f; k.gain.value = g; o.connect(k).connect(this.hum); o.start(); }
-    const h = S.loop(calm, S.white, 'bandpass', 6100, 2.2); this.hiss = h.g; this.beds = [S.loop(calm, S.brown, 'lowpass', 340, 0.4), S.loop(calm, S.brown, 'bandpass', 720, 0.9, 1.7), S.loop(calm, S.brown, 'lowpass', 90, 3, 0.8), S.loop(calm, S.brown, 'lowpass', 240, 0.6, 1.25)];
+    const h = S.loop(calm, S.white, 'bandpass', 6100, 2.2); this.hiss = h.g; this.beds = [S.loop(calm, S.brown, 'lowpass', 340, 0.4), S.loop(calm, S.brown, 'bandpass', 720, 0.9, 1.7), S.loop(calm, S.brown, 'lowpass', 90, 3, 0.8), S.loop(calm, S.brown, 'lowpass', 240, 0.6, 1.25), S.loop(this.near, S.brown, 'bandpass', 420, 0.5, 1.4)];
     this.fridge = c.createGain(); this.fridge.gain.value = 0; this.fridge.connect(calm); for (const [f, g] of [[49.6, 0.5], [99.4, 0.22], [148.7, 0.12]]) { const o = c.createOscillator(), k = c.createGain(); o.type = 'triangle'; o.frequency.value = f; k.gain.value = g; o.connect(k).connect(this.fridge); o.start(); }
     // out of loudspeakers in the ceiling, a few halls away
     this.tune = c.createGain(); this.tune.gain.value = 0; const lp = c.createBiquadFilter(), hp = c.createBiquadFilter(), dry = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1150; hp.type = 'highpass'; hp.frequency.value = 170; dry.gain.value = 0.35; this.tune.connect(lp).connect(hp); hp.connect(dry).connect(this.out); hp.connect(this.verb);
@@ -246,7 +247,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.dropped(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -481,6 +482,22 @@ export class Sound {
       else { const p = r.pick([104, 122, 138, 176, 204]); let w = q; for (let i = r.irange(2, 4); i > 0; i--) w += S.speak(o, w, r.pick(['a.mo e.a', 'i o a.u', 'e.a mo.a e', 'o i.a', 'u a.e i', 'e mm.', 'a a.a.a']), p * r.range(0.95, 1.06), 0.13, { rate: 0.12, breath: 0.08 }) + r.range(0.08, 0.3); }
     }
   }
+  /** whatever falls, and what it touches on its way. And the air in their ears, if that is them */
+  private floors = 0; private sank = 0;
+  private dropped(t: number): void {
+    const G = this.G, S = this.S, r = S.r, P = G.P, D = G.deep, q = t + 0.015;
+    for (const e of D.heard.splice(0)) {
+      const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - P.x, e.y - P.eye, e.z - P.z), g = clamp(e.v / 6, 0.14, 1); sp.until = G.time + 2.5; sp.send.gain.value = 0.4; sp.lp.frequency.value = 7000; o.gain.value = 1.1 / (1 + d * 0.28);
+      if (e.k === 'bounce') { S.tone(o, q, { f: 196 + r.range(-8, 8), f2: 146, g: 0.34 * g, a: 0.002, d: 0.085 }); S.tone(o, q, { f: 530, f2: 430, g: 0.05 * g, a: 0.001, d: 0.05 }); S.noise(o, q, { type: 'lowpass', f: 720, q: 0.8, g: 0.17 * g, a: 0.001, d: 0.035 }); }
+      else if (e.k === 'edge') { S.tone(o, q, { f: 246 + r.range(-12, 12), f2: 188, g: 0.24 * g, a: 0.001, d: 0.06 }); S.noise(o, q, { f: 1250, q: 1, g: 0.13 * g, a: 0.0008, d: 0.028 }); S.noise(o, q, { type: 'lowpass', f: 420, q: 1, g: 0.14 * g, a: 0.001, d: 0.05 }); }
+      else if (e.k === 'scrape') { S.noise(o, q, { f: r.range(290, 420), f2: r.range(330, 520), q: 1.4, g: 0.11 * e.v, a: 0.06, d: 0.17 }); S.noise(o, q, { f: r.range(1100, 1700), q: 0.9, g: 0.018 * e.v, a: 0.05, d: 0.14 }); if (r.chance(0.12)) S.creak(o, q + 0.03, 0.022, r.range(420, 640)); }
+      else if (e.k === 'tips') { for (const [a, k, f] of [[0, 1, 172], [0.075, 0.6, 205]]) { S.tone(o, q + a, { f, f2: f * 0.72, g: 0.24 * k, a: 0.001, d: 0.08 }); S.noise(o, q + a, { f: 1300, q: 1, g: 0.09 * k, a: 0.0008, d: 0.022 }); } S.creak(o, q + 0.16, 0.03, 380); S.noise(o, q + 0.5, { type: 'lowpass', f: 260, f2: 640, q: 0.8, g: 0.1, a: 0.3, d: 0.3 }); }
+      else { S.noise(o, q, { f: 340, f2: 900, q: 0.8, g: 0.15 * e.v, a: 0.05, d: 0.03 }); S.noise(o, q + 0.05, { f: 900, f2: 260, q: 0.8, g: 0.17 * e.v, a: 0.01, d: 0.2 }); }
+    }
+    // the faster the louder, and a floor going by is a short breath from the side
+    const falls = !P.grounded && !!G.cur.s!.deep && P.vy < -1.5, v = falls ? clamp(-P.vy / FASTEST, 0, 1) : 0, bed = this.beds[4]; this.to(bed.g.gain, 0.62 * v * v, falls ? 0.12 : 0.05); this.to(bed.f.frequency, 260 + 520 * v, 0.1);
+    if (D.storey !== this.floors) { this.floors = D.storey; if (v) { S.noise(this.near, q, { type: 'lowpass', f: 300, f2: 210, q: 0.9, g: 0.3 * v, a: 0.05, d: 0.13 }); S.noise(this.near, q, { f: 1300, f2: 700, q: 0.7, g: 0.035 * v, a: 0.04, d: 0.1 }); } } if (D.run) this.sank = D.run; else if (this.sank) { this.sank = 0; if (P.grounded) S.thud(this.near, q, 0.3); }
+  }
   /** the small ones, who are at home: a switch, a door, and what goes on behind it, which is a lot of them, and very small */
   private villagers(t: number): void {
     const G = this.G, S = this.S, r = S.r; for (const e of G.village.heard.splice(0)) {
@@ -658,5 +675,6 @@ export const VOICES: Record<string, (S: Synth, o: AudioNode, t: number, v: { k: 
   spiral: (S, o, t, v, n) => { v.k++; if (n.still) { S.drip(o, t, 0.24); return S.r.range(1.3, 3.8); } S.step(o, t, 'tile', 0.6); if (v.k % 6 === 0) S.drip(o, t + 0.24, 0.14); return 0.64; }, // whenever you walk, somebody is on the stairs
   stop: (S, o, t, v) => { v.k++; for (const [f, g] of [[41, 0.12], [82.6, 0.07], [124, 0.04]]) S.tone(o, t, { type: 'sawtooth', f, f2: f * 1.42, g, a: 6.5, d: 1.6 }); S.noise(o, t, { type: 'lowpass', f: 260, f2: 620, g: 0.14, a: 6.8, d: 1.2 }); if (v.k % 3 === 0) S.noise(o, t + 8.4, { type: 'highpass', f: 2400, g: 0.05, a: 0.02, d: 0.9 }); return 15; }, // it is about to come round the corner
   moon: (S, o, t) => { for (const [f, g] of [[100, 0.05], [200.4, 0.035], [299, 0.012], [1202, 0.004]]) S.tone(o, t, { f, g, a: 1.2, d: 3.4 }); S.noise(o, t, { f: 5200, q: 3, g: 0.008, a: 1.2, d: 3 }); return 3.1; }, // it is on, and one can hear that
+  hole: (S, o, t, v, n) => { v.k++; if (n.rev === 3) { S.creak(o, t, 0.045, S.r.range(260, 420)); if (S.r.chance(0.4)) S.knock(o, t + S.r.range(0.2, 0.6), 0.05); return S.r.range(2.5, 7); } S.noise(o, t, { type: 'lowpass', f: 150, f2: 270, q: 1.1, g: 0.2, a: 2.1, d: 2.8 }); S.noise(o, t + 0.4, { f: 610, f2: 560, q: 16, g: 0.016, a: 1.8, d: 2.2 }); return S.r.range(3.4, 4.6); }, // it breathes, from below. Nothing that goes down there ever arrives
   garden: (S, o, t, v) => { v.k++; S.noise(o, t, { f: 3000, q: 1, g: 0.12, d: 0.006 }); for (const [a, f, n] of [[0.5, 3300, 4], [1.9, 2700, 2], [3.4, 3900, 6], [5.1, 3300, 4]]) for (let i = 0; i < n; i++) S.tone(o, t + a + i * 0.13, { f, f2: f * 1.28, g: 0.055, a: 0.01, d: 0.07 }); return 6.4; }, // one tape of birds
 };

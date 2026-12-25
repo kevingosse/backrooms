@@ -62,6 +62,7 @@ export const KEEP: Record<string, Kept> = {
   living: { w: 1.15, l: 1.05, say: 'STILL BREATHING', t: [['dozer', { n: 1 }, 0, 0.43]] },
   mush: { w: 0.95, l: 0.95, say: 'NOBODY HAS TRIED IT', t: [['mini', { of: 'mushling', by: 2.2, h: 0.4, k: 1, rad: 0.3, high: 0.9 }]] },
   tea: { w: 0.85, l: 0.85, say: 'ONE LUMP', t: [['sugar', {}]] },
+  hole: { w: 1.45, l: 0.7, say: 'WHAT WAS IN IT', t: [['floorpiece', { w: 1.2, h: 0.2 }, 0, 0.16]] },
 };
 /** what is not on the list either */
 export const other = (): Kept => boxed(0.6, 0.6, 0.6, 'NOT IDENTIFIED');

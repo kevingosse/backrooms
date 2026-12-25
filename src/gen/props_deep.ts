@@ -35,10 +35,19 @@ defProp('cutfloor', (b, p, r) => {
       }
       b.mat(M.pPaint, 0x9c9a92).box(0, 0.036, z + 0.017, len, 0.042, 0.036, { b: 0, skip: 'xXZ' });
     }
-    b.mat(cm).box(0, 0.0075, z + 0.145, len, 0.013, 0.3, { b: 0, skip: 'xXZ' }); b.pop();
+    b.mat(cm).box(0, 0.0075, z + 0.145, len, 0.013, 0.3, { b: 0, skip: 'xXZY' }); b.mat(M.pTrim, 0x6b6357).quad([-len / 2, 0.014, z + 0.295], [len / 2, 0.014, z + 0.295], [len / 2, 0.014, z - 0.005], [-len / 2, 0.014, z - 0.005], undefined, 9); /* nobody has dusted up there */ b.pop();
   }
 });
 
+/** and what has been cut out: a piece of a floor, w x w and h thick, on its edge, leaning against the wall behind it. What one walks on is in front */
+defProp('floorpiece', (b, p, r) => {
+  const W = num(p, 'w', 1.2), H = num(p, 'h', 0.2), fm = num(p, 'fm', M.carpetY), cm = num(p, 'cm', M.ceilY), k = H / 0.4, T = 0.012, B = 0.02; b.tess = 0.3; b.push(0, 0.004, 0, 0, 0, r.range(-0.5, 0.5)).push(0, 0, 0, 0, 7); const z0 = -H / 2, y1 = W;
+  b.mat(fm).box(0, y1 / 2, z0 + T / 2, W, W, T, { b: 0 }); b.mat(M.pFabric, 0x9a8d92).box(0, y1 / 2, z0 + T + 0.004, W - 0.012, W - 0.01, 0.008, { b: 0, skip: 'zZ' }); b.mat(M.ply, 0xe4c79a).tri().box(0, y1 / 2, z0 + T + 0.008 + B / 2, W - 0.004, W - 0.004, B, { b: 0, skip: 'z' });
+  const a = z0 + T + 0.008 + B, e = H / 2 - 0.022 * k, n = 4; for (let i = 0; i <= n; i++) { const x = -W / 2 + 0.03 * k + 0.004 + (i / n) * (W - 0.06 * k - 0.008); b.mat(M.ply, i & 1 ? 0xc99c62 : 0xd2aa72).tri().box(x, y1 / 2, (a + e) / 2, 0.06 * k, W - 0.006, e - a, { b: 0, skip: 'zZ', grain: 'y' }); }
+  for (let i = 0; i < n; i++) if (r.chance(0.7)) { const x = -W / 2 + ((i + 0.5) / n) * W, w = (W / n - 0.075 * k) / 2; b.mat(M.pWool, r.pick([0xd8bd6e, 0xcfae62, 0xdcc78a])).tri().box(x, y1 / 2 + r.range(-0.01, 0.01), (a + e) / 2, w * 2, W - 0.03, (e - a) * 0.86, { b: 0.012 }); }
+  b.mat(M.pPaint, 0x9c9a92); for (const y of [0.04 * k, W * 0.5, W - 0.04 * k]) b.box(0, y, e + 0.01 * k, W - 0.004, 0.05 * k, 0.018 * k, { b: 0 }); b.mat(cm).box(0, y1 / 2, H / 2 - 0.006, W, W, 0.012, { b: 0 });
+  b.pop().pop(); b.occBox(0, W / 2, W * 0.06, W, W, H + 0.04);
+});
 /** something one can push about, tip over and drop: built about its own middle, which is cy above its feet. Nothing to bump into and no shadow. pit, rol: how it lies. rad: it is not going anywhere */
 defProp('adrop', (b, p, r) => {
   const { of, cy, pit, rol, rad, ...q } = p, a = b.occ.length, c = b.col.length, l = b.lights.length; b.push(0, 0, 0, 0, num(p, 'pit', 0), num(p, 'rol', 0)).push(0, -num(p, 'cy', 0.45), 0); PROPS[String(of)](b, q, r); b.pop().pop(); b.occ.length = a; b.col.length = c; b.lights.length = l; void cy; void pit; void rol;
