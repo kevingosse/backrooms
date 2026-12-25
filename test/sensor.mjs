@@ -33,7 +33,15 @@ try {
       say.push(`${how}: ${JSON.stringify(S.met, (q, v) => (typeof v === 'number' ? +v.toFixed(1) : v))}, came from ${near[0]?.toFixed(0)} m in ${T.toFixed(0)} s`);
     }
     if (list.includes('meet')) { // on the other side of the hall it does the opposite, and there is nobody where the two of them meet
-      S.dial = 1; Object.assign(S.met, { other: 0, here: 0, meet: 0, ran: 0 }); let one = false; const b = await go('9:3:lockers'), bot = new B.Bot(G, 3), w = G.cur.s.w, t = await run(140, () => { const o = S.who; if (!o) return b.walk(); if (!one && S.met.other > 0.8) { one = true; shot('towards the other light'); } if (!bot.path?.length) bot.goto(Math.floor((o.z + P.z) / 2.4) * w + Math.floor((o.x + P.x) / 2.4)); return bot.input(1 / 60); }, () => S.met.meet > 0); if (t < 0) wrong.push('they never meet'); else shot('and there is nobody'); say.push(`they met after ${t.toFixed(0)} s`);
+      // from a place with a straight way to the middle of the hall, and on: it comes along the same line from the other end
+      S.dial = 1; Object.assign(S.met, { other: 0, here: 0, meet: 0, ran: 0 }); let one = false, met = 0; const tried = ['9:3:lockers', '15:7:stock', '8:12:bays'];
+      for (const at of tried) {
+        await go(at, 9); const p = G.cur, q = S.grid(p.s), l = [...q.own].map((k) => [q.ox + ((k % 4096) - 2048) * q.px, q.oz + (Math.floor(k / 4096) - 2048) * q.pz]), cx = l.reduce((a, c) => a + c[0], 0) / l.length, cz = l.reduce((a, c) => a + c[1], 0) / l.length, ways = [];
+        for (let a = 0; a < 24; a++) { const sx = Math.sin((a * Math.PI) / 12), sz = -Math.cos((a * Math.PI) / 12); let d = 0; while (d < 17 && B.feet.free(p, cx - sx * d, cz - sz * d)) d += 0.3; let e = 0; while (e < 17 && B.feet.free(p, cx + sx * e, cz + sz * e)) e += 0.3; if (Math.min(d, e) > 8.5) ways.push([Math.min(d, e) - 0.6, sx, sz]); }
+        ways.sort((a, b) => b[0] - a[0]); say.push(`${at}: ${ways.length} ways through the middle`); if (!ways.length) continue; const [d, sx, sz] = ways[0]; P.place(cx - sx * d, cz - sz * d, Math.atan2(sx, -sz), p.s.rooms.find((r) => r.hall?.sense).floor / 100, -0.05); G.see(); anew(); S.due = 0; S.way = 12; S.met.other = S.met.meet = 0;
+        const t = await run(30, () => { if (S.who && S.who.s > 0) S.who = null; if (!one && S.met.other > 0.8) { one = true; shot('towards the other light'); } return { fwd: 1 }; }, () => S.met.meet > 0); if (t < 0) continue; met++; shot('and there is nobody'); say.push(`they met after ${t.toFixed(0)} s, ${S.met.other.toFixed(1)} s in view`); break;
+      }
+      if (!met) wrong.push('they never meet');
     }
     for (const how of ['still', 'walk']) if (list.includes(how)) { // in the dark one room is like any other
       const E = new B.Director(G, how === 'still' ? 5 : 6); E.cursor = 0.6; S.dial = 0; const first = E.begin({ id: 'dog', rev: 0 }); while (!first.g) { G.W.tick(); await nap(); } G.enter(first); G.fade = 1; for (let i = 0; i < 200; i++) { G.step(1 / 60, { ...still, dyaw: 0.03 }); if (i % 20 === 0) await nap(); } const p = await place('9:3:lockers'); G.time += 200; G.enter(p); anew(); const b = stand(p, 13); let dark = 255, moving = 0, n = 0, before = -1; const T0 = G.time;
