@@ -1,5 +1,6 @@
 /** What there is around an opening from one storey into the next, see world/deep.ts */
-import { hollow } from './deep.ts';
+import { Iso, rotVX, rotVZ } from '../core/iso.ts';
+import { Deep, hollow } from './deep.ts';
 import { CELL, Sheet } from './sheet.ts';
 import { VisibleSet } from './visible.ts';
 
@@ -15,4 +16,14 @@ export function through(s: Sheet): Through | null {
 /** Is all that can be seen from in there between this floor and the next one? What is higher or lower would stick out into another storey, and there it would be in the picture as well */
 export function fits(s: Sheet): boolean {
   const o = through(s), D = s.deep; if (!o || !D) return true; for (let i = 0; i < o.wide.n; i++) { const c = o.wide.list[i]; if (!hollow(s, c) && (s.floorH[c] < -D.thick * 100 || s.ceilH[c] > D.high * 100)) return false; } return true;
+}
+
+/** b is what is below a: where whoever is in a would be in b. The openings are one above the other. k: how it has been turned for that (quarter turns) */
+export function join(a: Deep, b: Deep, k: number): Iso { const n = (v: number): number => Math.round((v / CELL) * 2) / 2, x = n(a.x), z = n(a.z); return { k, tx: Math.round(n(b.x) - rotVX(k, x, z)), tz: Math.round(n(b.z) - rotVZ(k, x, z)), ty: Math.round((a.thick + b.high - b.thick) * 100) }; }
+
+/** how far a picture reaches through the opening: below the floor that it is in, and above the ceiling (m, at the far end of it). Below 0: not even through */
+export function reaches(o: Through, D: Deep, q: { x: number; y: number; z: number; pitch: number }, tan: number, aspect: number): [number, number] {
+  const t = tan * 1.04, S = Math.sin(q.pitch), C = Math.cos(q.pitch), far = Math.max(...o.rim.map(([x, z]) => Math.hypot(x - q.x, z - q.z))) + 0.1;
+  /** how steep it gets at the lower (-1) or upper edge of the picture, in the middle or in the corners */ const steep = (v: number): number => Math.max(...[0, 1.05 * aspect].map((u) => { const y = (S + v * t * C) * v, f = C - v * t * S; return !u && f <= 0.02 ? 1e4 : y / Math.max(0.02, Math.hypot(f, u * t)); }), 0);
+  return [steep(-1) * far - q.y - D.thick, steep(1) * far - (D.high - D.thick - q.y)];
 }

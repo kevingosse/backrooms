@@ -7,6 +7,7 @@
  */
 import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoMul, isoPX, isoPZ } from '../core/iso.ts';
 import { ATTRACTORS } from '../gen/attractors.ts';
+import { BIOMES } from '../gen/biomes.ts';
 import type { Director } from '../game/director.ts';
 import { PULLS, type Game, type SwapRecord } from '../game/game.ts';
 import type { Place } from '../game/world.ts';
@@ -27,7 +28,7 @@ export class Seams {
   toggle(on: boolean): void { this.on = on; this.cv.style.display = on ? 'block' : 'none'; this.G.proof = on; this.wait = 0; if (!on) { this.G.R.seam = 0; this.G.R.setCells(0, 0, null); this.key = ''; } }
   swapped(r: SwapRecord, a: Place, b: Place): void {
     if (r.kind === 'seam') { this.key = ''; return; }
-    if (r.kind === 'deep' && a === b) { const l = this.log.at(-1), n = r.t - this.fell < 1.5 && l?.deep ? l.deep + 1 : 1, m = (r.t / 60) | 0, s = String((r.t | 0) % 60).padStart(2, '0'); if (n > 1) this.log.pop(); this.fell = r.t; this.log.push({ t: r.t, deep: n, text: `${m}:${s} through the floor: ${n > 1 ? n + ' storeys, and up here again each time' : 'up here again'}`, bad: r.diff ? `${(r.diff.bad * 100).toFixed(r.diff.bad ? 3 : 0)}%` : '' }); if (this.log.length > 7) this.log.shift(); this.key = ''; return; }
+    if (r.kind === 'deep') { const l = this.log.at(-1), n = r.t - this.fell < 1.5 && l?.deep ? l.deep + 1 : 1, m = (r.t / 60) | 0, s = String((r.t | 0) % 60).padStart(2, '0'); if (n > 1) this.log.pop(); this.fell = r.t; this.log.push({ t: r.t, deep: n, text: `${m}:${s} through the floor: ${a !== b ? `${n > 1 ? n + ' storeys, the last one is ' : ''}${BIOMES[b.spec.biome].name}` : n > 1 ? n + ' storeys, and up here again each time' : 'up here again'}`, bad: r.diff ? `${(r.diff.bad * 100).toFixed(r.diff.bad ? 3 : 0)}%` : '' }); if (this.log.length > 7) this.log.shift(); this.key = ''; return; }
     this.back = PULLS.has(r.kind) || r.kind === 'push' ? { o: { b: a, T: isoInv(r.T), n: 0, name: 'where you just were' }, until: r.t + 14 } : null;
     const m = (r.t / 60) | 0, s = String((r.t | 0) % 60).padStart(2, '0'), n = ATTRACTORS[r.note]?.name ?? r.note.toUpperCase(), text = r.kind === 'eye' ? 'to the other side of a door' : r.kind === 'glass' ? (r.note === 'in' ? 'into the mirror' : 'out of a mirror') : r.kind === 'hinge' ? 'through a corridor, elsewhere' : r.kind === 'loop' ? 'corridor: ' + far(r.T) : r.kind === 'well' ? `stairwell: ${a === b ? 'the same floor again' : 'another floor'}` : r.kind === 'lift' ? `the lift: ${r.note}` : r.kind === 'round' ? `the door that goes round: ${r.note === 'shut' ? 'no opening yet' : r.note === '2' ? 'out on the other side' : 'out where it was in'}` : r.kind === 'turn' ? `round stairs: ${a === b ? 'another turn of the same' : r.note === 'up' ? 'through another floor' : 'down to the water'}` : r.kind === 'drift' ? 'behind you: ' + r.note.replace(/\+/g, ', ') : r.kind === 'dark' ? `while the light was off: ${n}` : r.kind === 'push' ? `taken away from: ${n}` : r.kind === 'new' ? `somewhere new: ${n}` : `put back: ${n}` + (r.T.k ? `, turned ${r.T.k * 90}°` : '');
     this.log.push({ t: r.t, text: `${m}:${s} ${text}`, bad: r.diff ? `${(r.diff.bad * 100).toFixed(r.diff.bad ? 3 : 0)}%` : '' }); if (this.log.length > 7) this.log.shift(); this.best = this.natural = null; this.wait = 0; this.key = ''; this.queue = [];

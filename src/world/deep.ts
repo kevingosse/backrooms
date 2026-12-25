@@ -6,11 +6,12 @@ import { IDENT, Iso, isoInv, isoMul } from '../core/iso.ts';
 import { M } from './mats.ts';
 import type { Sheet } from './sheet.ts';
 
-export interface Deep { /** for whoever is one storey further down: where that is up here. Half a turn about the middle of the opening, and up */ T: Iso; /** from one floor to the next, and how thick a floor is (m) */ high: number; thick: number; /** the middle of the opening (m) */ x: number; z: number }
+export interface Deep { /** for whoever is one storey further down: where that is up here. Half a turn about the middle of the opening, and up */ T: Iso; /** from one floor to the next, and how thick a floor is (m) */ high: number; thick: number; /** the middle of the opening (m) */ x: number; z: number; /** what is above and below is not this place but another one, and another one after that (gen/deck.ts). As long as there is none, it is dark there */ chain?: boolean }
 
 /** nothing below, nothing above: here one storey goes on in the next */
 export const hollow = (s: Sheet, c: number): boolean => !!s.deep && s.fMat[c] === M.nothing && s.cMat[c] === M.nothing;
 /** the same for n storeys. Below 0: further up */
 export function storeys(T: Iso, n: number): Iso { let o = IDENT; const q = n < 0 ? isoInv(T) : T; for (let i = Math.abs(n); i > 0; i--) o = isoMul(q, o); return o; }
-/** nobody falls faster than that (m/s). Three storeys a second would flicker */
+/** nobody falls faster than that (m/s). Three storeys a second would flicker. And where every one of them is another place there is more to be seen on the way */
 export const FASTEST = 8.4;
+export const fastest = (d: Deep): number => (d.chain ? 5.2 : FASTEST);

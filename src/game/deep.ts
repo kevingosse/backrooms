@@ -11,10 +11,12 @@ import { Quat, STILL, qaxis, qturn } from '../core/quat.ts';
 import { RNG } from '../core/rng.ts';
 import type { Body, GpuSheet, Level, Moves, Pose, Turn } from '../render/renderer.ts';
 import { Deep as Down, FASTEST, hollow, storeys } from '../world/deep.ts';
+import { isDay } from '../world/mats.ts';
 import { CELL, EDGE_HI, EDGE_LO, E_DOOR, HALF, isOpen, ledge, sideKind } from '../world/sheet.ts';
 import type { PropInst } from '../world/sheet.ts';
-import { Through, through } from '../world/through.ts';
+import { reaches, through } from '../world/through.ts';
 import type { VisibleSet } from '../world/visible.ts';
+import { Chain, Mouth } from './chain.ts';
 import type { Game } from './game.ts';
 import { sees } from './look.ts';
 import type { Place } from './world.ts';
@@ -24,7 +26,7 @@ const MOST = 22, PEOPLE = 9;
 /** how far something may stick out of the ceiling before there is anything else to be seen up there (m) */
 const OUT = 0.6;
 const G0 = 9.8, /** the middle of a chair above its feet, how large it is for whoever walks into it, and how fast it can be pushed */ CHAIR = 0.45, WIDE = 0.21, SLIDES = 0.95;
-interface Shaft extends Through { /** what is loose in here */ ball: Loose | null; chair: Loose | null; rev: number }
+interface Shaft extends Mouth { /** what is loose in here */ ball: Loose | null; chair: Loose | null; rev: number }
 interface Loose { /** which of the meshes, and which of them is its shadow */ i: number; shade: number; p: PropInst; R: number }
 /** where it is, how fast it goes, which way round it is compared to how it has been built, and how it turns (rad/s). how: 0 it lies or stands there, 1 it is going over the edge, 2 it falls. deep: how many storeys it has fallen. lit: how much of the light it is in is that of where it is now */
 interface Thing { at: V3; v: V3; q: Quat; w: V3; how: 0 | 1 | 2; deep: number; lit: number; /** while it goes over: about which point of the edge, which way, how far already and how fast, and where it was */ tip?: { x: number; z: number; ux: number; uz: number; a: number; va: number; back: number; q: Quat } }
@@ -34,15 +36,17 @@ export interface Heard { k: 'bounce' | 'edge' | 'scrape' | 'tips' | 'past'; x: n
 export class Deep {
   dial = 0.5; heard: Heard[] = [];
   /** how many storeys further down they are than when they came in, and how many of them without touching the ground */ storey = 0; run = 0;
-  /** how often they have fallen in, how many storeys at a time at most, how often they got out again. How often the ball has gone in and has come back, and the chair has gone in. For how long they have watched that fall, and have fallen beside it. Whether whoever is down there has looked up */ met = { in: 0, most: 0, out: 0, ball: 0, back: 0, chair: 0, falls: 0, beside: 0, up: 0 };
-  private r: RNG; private shafts = new WeakMap<GpuSheet, Shaft | null>(); private at: State | null = null;
-  constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
+  /** how often they have fallen in, how many storeys at a time at most, how often they got out again. How often the ball has gone in and has come back, and the chair has gone in. For how long they have watched that fall, and have fallen beside it. Whether whoever is down there has looked up. And where it goes through all of them: how often they have got out somewhere else, how many different places they have come past on the way at most, and whether they have fallen out of the sky, and past where they had come from */ met = { in: 0, most: 0, out: 0, ball: 0, back: 0, chair: 0, falls: 0, beside: 0, up: 0, sunk: 0, floors: 0, sky: 0, round: 0 };
+  private r: RNG; private shafts = new WeakMap<GpuSheet, Shaft | null>(); private at: State | null = null; /** where these storeys have been counted */ private place = -1;
+  /** what is below and above, where that is somewhere else */ readonly chain: Chain; /** where they have fallen in, and what they have come past since */ private from: Place | null = null; private past1 = new Set<number>();
+  /** how much a floor shines. None does while they fall past it: what is further down is seen without anything in it */ shine = 1;
+  constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.chain = new Chain(G, new RNG(seed + 500), (g) => this.shaft(g)); }
 
   private shaft(g: GpuSheet): Shaft | null {
     let o = this.shafts.get(g); if (o !== undefined) return o; const s = g.b.sheet, w = through(s); o = null;
     if (w) {
       const find = (type: string, k: number, R: number): Loose | null => { const at = (f: (p: PropInst) => boolean): number => g.b.propMeshes.findIndex((m) => f(s.props[m.prop])), i = at((p) => p.type === type && !p.p.rad); return i < 0 ? null : { i, shade: at((p) => p.type === 'floorshade' && p.p.for === k), p: s.props[g.b.propMeshes[i].prop], R }; };
-      o = { ...w, ball: find('kickball', 2, 0.14), chair: find('adrop', 1, WIDE), rev: Number(s.tags.rev ?? 0) % 1000 };
+      const end = (up: number): number => g.b.propMeshes.findIndex((m) => s.props[m.prop].type === 'shaftend' && Number(s.props[m.prop].p.up ?? 0) === up); o = { ...w, ends: [end(0), end(1)], ball: find('kickball', 2, 0.14), chair: find('adrop', 1, WIDE), rev: Number(s.tags.rev ?? 0) % 1000 };
     }
     this.shafts.set(g, o); return o;
   }
@@ -66,17 +70,15 @@ export class Deep {
   /** every other storey that is in the picture, the nearest ones first */
   levels(q: Pose, vis: VisibleSet | null, move?: Moves): Level[] {
     const G = this.G, g = G.cur.g!, D = g.b.sheet.deep, o = D ? this.shaft(g) : null; if (!D || !o || (vis && !o.cells.some((c) => vis.has(c)))) return [];
+    if (D.chain) return this.chain.levels(q, G.tanV, G.aspect, move);
     /** whoever falls with them has their feet in the next one already, or their head still in the last */ const own = o.rev === 2; return this.stack(o, D, G.cur.free, q, G.tanV, G.aspect, MOST, Math.max(OUT, own ? G.P.y + 1.85 * G.P.size - D.high + D.thick : 0), Math.max(OUT, own ? 0.1 - G.P.y - D.thick : 0), (n) => this.folk(o, n), move);
   }
   /** the same for a picture that a camera takes of such a place. It does not see very far, and nobody */
   taken(g: GpuSheet, free: Iso, q: Pose, vis: VisibleSet | null | undefined, tan: number, aspect: number): Level[] | undefined {
-    const D = g.b.sheet.deep, o = D ? this.shaft(g) : null; return D && o && (!vis || o.cells.some((c) => vis.has(c))) ? this.stack(o, D, free, q, tan, aspect, 4, OUT, OUT, () => []) : undefined;
+    const D = g.b.sheet.deep, o = D && !D.chain ? this.shaft(g) : null; return D && o && (!vis || o.cells.some((c) => vis.has(c))) ? this.stack(o, D, free, q, tan, aspect, 4, OUT, OUT, () => []) : undefined;
   }
   private stack(o: Shaft, D: Down, free: Iso, q: Pose, tan: number, aspect: number, most: number, low: number, high: number, folk: (n: number) => Body[], move?: Moves): Level[] {
-    const t = tan * 1.04, S = Math.sin(q.pitch), C = Math.cos(q.pitch), far = Math.max(...o.rim.map(([x, z]) => Math.hypot(x - q.x, z - q.z))) + 0.1, l: Level[] = [];
-    /** how steep it gets at the lower (-1) or upper edge of the picture, in the middle or in the corners */ const steep = (v: number): number => Math.max(...[0, 1.05 * aspect].map((u) => { const y = (S + v * t * C) * v, f = C - v * t * S; return !u && f <= 0.02 ? 1e4 : y / Math.max(0.02, Math.hypot(f, u * t)); }), 0);
-    /** how far below this floor, and how far above this ceiling, the picture gets by the far end of the opening */
-    const down = steep(-1) * far - q.y - D.thick, up = steep(1) * far - (D.high - D.thick - q.y);
+    const l: Level[] = [], [down, up] = reaches(o, D, q, tan, aspect);
     for (const [way, by, out] of [[1, down, low], [-1, up, high]]) for (let i = 1; i <= most && by > (i - 1) * D.high - out; i++) {
       const T = storeys(D.T, way * i); l.push({ pose: { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y: q.y + (T.ty ?? 0) / 100, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll }, free: isoMul(free, isoInv(T)), vis: i < 3 ? o.wide : o.near, folk: folk(way * i), move, cut: way > 0 ? [0, -1, 0, D.high] : [0, 1, 0, D.thick] });
     }
@@ -85,18 +87,23 @@ export class Deep {
 
   /** right after they have moved: whoever has fallen so far that their eyes are below the floor is up here again */
   fall(): void {
-    const G = this.G, P = G.P, D = G.cur.s!.deep; if (this.at?.place !== G.cur.id) this.storey = this.run = 0; if (!D) return; if (P.grounded) { if (this.run) this.met.out++; this.run = 0; }
-    while (P.y < 0 && P.eye < 0 && hollow(G.cur.s!, G.cell)) { G.see(); G.swap(G.cur, D.T, 'deep'); }
+    const G = this.G, P = G.P; let D = G.cur.s!.deep; if (this.place !== G.cur.id) { this.place = G.cur.id; this.storey = this.run = 0; } if (!D) return; if (P.grounded) { if (this.run) { this.met.out++; const a = this.from; if (a && a !== G.cur) { this.met.sunk++; G.sunk(a, G.cur, this.run); } } this.run = 0; }
+    while (P.y < 0 && P.eye < 0 && hollow(G.cur.s!, G.cell)) { G.see(); const q = D!.chain ? this.chain.first() : null; G.swap(q?.p ?? G.cur, q?.T ?? D!.T, 'deep'); D = G.cur.s!.deep; }
   }
-  /** that was one more */
-  next(): void { this.storey++; if (!this.run++) this.met.in++; this.met.most = Math.max(this.met.most, this.run); }
+  /** that was one more. left: what was not in its place where they come from */
+  next(a: Place, b: Place, T: Iso, left?: Moves): void {
+    this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
+    this.chain.next(a, b, T, left); this.place = b.id; if (b === this.from && this.past1.size > 2) this.met.round++; this.past1.add(b.id); this.met.floors = Math.max(this.met.floors, this.past1.size); const o = b.g ? this.shaft(b.g) : null, c = o ? o.cells[0] - 1 : -1; if (c >= 0 && isDay(s.cMat[c])) this.met.sky++;
+  }
+  /** nothing holds them */ get falls(): boolean { const G = this.G, g = G.cur.g, o = g ? this.shaft(g) : null; return !!o && !G.P.grounded && (this.run > 0 || this.over(o, G.P.x, G.P.z) > 0); }
+  /** how much of the light is on where they are */ get light(): number { return this.G.cur.s?.deep?.chain ? this.chain.light : 1; } get ends(): Moves | undefined { return this.G.cur.s?.deep?.chain ? this.chain.ends : undefined; }
 
   /** is something not where it has been built, and could they see that? */
   inTheWay(): boolean {
     const q = this.here(), g = this.G.cur.g, o = g ? this.shaft(g) : null; if (!q || !o) return false;
     for (const [l, t] of [[o.ball, q.ball], [o.chair, q.chair]] as const) if (l && t && (t.how || Math.hypot(t.at[0] - l.p.x, t.at[2] - l.p.z) > 0.02) && (sees(this.G, l.p.x, l.p.z, 0.35) || sees(this.G, t.at[0], t.at[2], 0.35))) return true; return false;
   }
-  moved(T: Iso, a: Place, b: Place): void { const q = this.at, x = a.spec.attractor, y = b.spec.attractor; if (q && a !== b && a.s?.deep && x && x.id === y?.id && x.rev === y.rev && !T.k && !T.tx && !T.tz) q.place = b.id; else if (a !== b) this.at = null; }
+  moved(T: Iso, a: Place, b: Place): void { if (a !== b && a.s?.deep?.chain && b.s?.deep?.chain && !T.k && !T.tx && !T.tz && this.place === a.id) { this.chain.stays(a, b); this.place = b.id; } const q = this.at, x = a.spec.attractor, y = b.spec.attractor; if (q && a !== b && a.s?.deep && x && x.id === y?.id && x.rev === y.rev && !T.k && !T.tx && !T.tz) q.place = b.id; else if (a !== b) this.at = null; }
   moves(g: GpuSheet): Moves | undefined {
     const q = this.here(), o = this.G.cur.g === g ? this.shaft(g) : null; if (!q || !o) return undefined; const m: Moves = new Map(), L = this.glow(o);
     for (const [l, t] of [[o.ball, q.ball], [o.chair, q.chair]] as const) {
@@ -198,7 +205,7 @@ export class Deep {
   }
 
   update(dt: number): void {
-    const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null; if (!o) { this.at = null; return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
+    const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null, falls = this.falls; this.shine = clamp(this.shine + (falls ? -dt / 0.3 : dt / 0.9), 0, 1); if (!o) { this.at = null; return; } if (G.cur.s!.deep!.chain) { this.at = null; this.chain.fill(this.open, falls); return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
     if (q.ball) this.ball(o, q.ball, q.chair, dt); if (q.chair) { this.chair(o, q, q.chair, dt); if (q.chair.how === 2) { if (this.open) this.met.falls += dt; if (!P.grounded && this.run > 1) this.met.beside += dt; } } if (o.rev === 2) this.who(o, q, dt);
   }
 }

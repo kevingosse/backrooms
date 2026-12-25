@@ -7,9 +7,13 @@ import { IDENT, Iso, isoInv, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../src/c
 import { wrapPi } from '../src/core/math.ts';
 import { Deep } from '../src/game/deep.ts';
 import type { Game } from '../src/game/game.ts';
+import type { Place } from '../src/game/world.ts';
 import { Input, Player } from '../src/game/player.ts';
 import { VisibleSet } from '../src/world/visible.ts';
 import { storeys } from '../src/world/deep.ts';
+import { join } from '../src/world/through.ts';
+import { HOTEL, LOBBY, METRO, MUSEUM, PARKING, STREET } from '../src/gen/biomes.ts';
+import type { Pose } from '../src/render/renderer.ts';
 import { CELL } from '../src/world/sheet.ts';
 import { M } from '../src/world/mats.ts';
 
@@ -22,7 +26,7 @@ function room(id: string, rev: number, seed = 5) {
   const s = makeSheet({ seed, biome: ATTRACTORS[id].biome, exits: 3, weird: 0.5, attractor: { id, rev } }), g = { b: finishSheet(s, 0) }, P = new Player(), ox = (s.tags.ax as number) * CELL, oz = (s.tags.az as number) * CELL;
   const G = { cur: { id: 1, g, s, spec: { attractor: { id, rev } }, free: IDENT }, P, time: 0, vis: new VisibleSet(), tanV, aspect, others: { light: () => [1, 1, 1], you: () => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, size: 1, phase: 0, step: 0, nod: P.pitch, veil: 1, light: [1, 1, 1], on: 1 }) },
     get cell(): number { return Math.floor(P.z / CELL) * s.w + Math.floor(P.x / CELL); }, see(): void { G.vis.compute(s, P.x, P.z, P.eye, P.yaw, P.pitch, tanV, aspect); },
-    swap(_b: unknown, T: Iso): void { const x = isoPX(T, P.x / CELL, P.z / CELL) * CELL, z = isoPZ(T, P.x / CELL, P.z / CELL) * CELL, vx = rotVX(T.k, P.vx, P.vz), vz = rotVZ(T.k, P.vx, P.vz); P.x = x; P.z = z; P.vx = vx; P.vz = vz; P.y += (T.ty ?? 0) / 100; P.eyeY += (T.ty ?? 0) / 100; P.yaw = wrapPi(P.yaw + (T.k * Math.PI) / 2); G.cur.free = isoMul(G.cur.free, isoInv(T)); D.next(); G.see(); } };
+    swap(b: unknown, T: Iso): void { const x = isoPX(T, P.x / CELL, P.z / CELL) * CELL, z = isoPZ(T, P.x / CELL, P.z / CELL) * CELL, vx = rotVX(T.k, P.vx, P.vz), vz = rotVZ(T.k, P.vx, P.vz); P.x = x; P.z = z; P.vx = vx; P.vz = vz; P.y += (T.ty ?? 0) / 100; P.eyeY += (T.ty ?? 0) / 100; P.yaw = wrapPi(P.yaw + (T.k * Math.PI) / 2); G.cur.free = isoMul(G.cur.free, isoInv(T)); D.next(b as Place, b as Place, T); G.see(); } };
   const D = new Deep(G as unknown as Game, 7), step = (i: Partial<Input> = {}, dt = 1 / 60): void => { P.update(g.b, { ...NO, ...i }, dt, null); D.fall(); G.see(); P.round = []; D.update(dt); G.time += dt; }, at = (x: number, z: number, yaw: number, pitch = 0): void => { P.place(ox + x * CELL, oz + z * CELL, (yaw * Math.PI) / 180, 0, (pitch * Math.PI) / 180); G.see(); step(); };
   /** until something is so, or so many seconds */
   const run = (sec: number, i: Partial<Input> | ((t: number) => Partial<Input>) = {}, stop: (t: number) => boolean = () => false): number => { let t = 0; for (; t < sec && !stop(t); t += 1 / 60) step(typeof i === 'function' ? i(t) : i); return t; };
@@ -54,8 +58,23 @@ const off = (q: { X: number; Z: number }, x: number, z: number): number => Math.
     if (say) console.log(`chair: ${c().deep} storeys, at most ${out.toFixed(2)} m from the middle`);
   }
 }
-for (const rev of [1, 3]) { // what is copied of such a place has a floor. Without the thing the room has never had an opening, and whoever is next door must not see it from where they are put somewhere else
-  const { s } = room('hole', rev, 9 + rev); finishAnchors(s); const v = vacate(s, 1), R = s.tags.attractorRoom; ok(v && v.stamp.cells.every((c) => c.fm !== M.nothing && c.cm !== M.nothing && c.f === 0) && !v.stamp.props.some((p) => p.type === 'adrop' || p.type === 'chairjam'), `emptied, version ${rev} still has an opening`); let n = 0;
+{ // where it goes through all of them (game/chain.ts): one opening is exactly above the other, there is always another storey, and whoever gets hold of an edge is somewhere else
+  const at = [LOBBY, STREET, HOTEL, PARKING, METRO, MUSEUM].map((biome, i) => { const s = makeSheet({ seed: 60 + i, biome, exits: 2, weird: 0.5, shaft: 4 }); return { id: i + 1, g: { b: finishSheet(s, 0) }, s, spec: { biome }, free: IDENT, visited: false }; }), all = new Map(at.map((p) => [p.id, p]));
+  for (const a of at) for (const b of at) for (let k = 0; k < 4; k++) { // the corners of the one are the corners of the other
+    const A = a.s.deep!, B = b.s.deep!, T = join(A, B, k), c = (D: typeof A): string => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => `${(D.x + x * CELL).toFixed(2)},${(D.z + z * CELL).toFixed(2)}`).sort().join(' '), to = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => { const X = A.x / CELL + x, Z = A.z / CELL + z; return `${(isoPX(T, X, Z) * CELL).toFixed(2)},${(isoPZ(T, X, Z) * CELL).toFixed(2)}`; }).sort().join(' ');
+    ok(to === c(B), `${a.spec.biome} does not stand on ${b.spec.biome}, turned ${k}: ${to} | ${c(B)}`); ok(Math.abs(-A.thick + T.ty! / 100 - (B.high - B.thick)) < 1e-6, `${a.spec.biome} is ${T.ty} above ${b.spec.biome}`);
+  }
+  const P = new Player(), out: number[][] = [], G = { cur: at[0], P, time: 0, vis: new VisibleSet(), tanV, aspect, W: { get: (id: number) => all.get(id) }, sensor: { heard: [] as unknown[] }, lampsOf: () => [0, 0, 0, 0, 0, 0], sunk: (a: { id: number }, b: { id: number }, n: number): void => { out.push([a.id, b.id, n]); }, others: { light: () => [1, 1, 1] },
+    get cell(): number { return Math.floor(P.z / CELL) * G.cur.s.w + Math.floor(P.x / CELL); }, see(): void { G.vis.compute(G.cur.s, P.x, P.z, P.eye, P.yaw, P.pitch, tanV, aspect); },
+    swap(b: (typeof at)[0], T: Iso): void { const x = isoPX(T, P.x / CELL, P.z / CELL) * CELL, z = isoPZ(T, P.x / CELL, P.z / CELL) * CELL, vx = rotVX(T.k, P.vx, P.vz), vz = rotVZ(T.k, P.vx, P.vz), a = G.cur; P.x = x; P.z = z; P.vx = vx; P.vz = vz; P.y += (T.ty ?? 0) / 100; P.eyeY += (T.ty ?? 0) / 100; P.yaw = wrapPi(P.yaw + (T.k * Math.PI) / 2); b.free = isoMul(a.free, isoInv(T)); G.cur = b; b.visited = true; D.next(a as unknown as Place, b as unknown as Place, T); G.see(); } };
+  const D = new Deep(G as unknown as Game, 7), C = D.chain, step = (i: Partial<Input> = {}, dt = 1 / 60): void => { P.update(G.cur.g.b as Parameters<Player['update']>[0], { ...NO, ...i }, dt, null); D.fall(); G.see(); P.round = []; C.ready = (at as unknown as Place[]).filter((p) => !p.visited && p !== (G.cur as unknown as Place)); C.more = C.ready.length > 0; D.update(dt); G.time += dt; }, run = (sec: number, i: Partial<Input> = {}, stop: () => boolean = () => false): number => { let t = 0; for (; t < sec && !stop(); t += 1 / 60) step(i); return t; };
+  const o = at[0].s.deep!, line = (): string => `${C.up.map((q) => q.p.id).reverse()} | ${G.cur.id} | ${C.down.map((q) => q.p.id)}`, pose = (): Pose => ({ x: P.camX, y: P.eye, z: P.camZ, yaw: P.yaw, pitch: P.pitch, roll: 0 }); at[0].visited = true; C.more = true; P.place(o.x, o.z - 1.9, Math.PI, 0, -0.9); G.see(); run(6); if (say) console.log('storeys: ' + line());
+  ok(new Set(C.down.map((q) => q.p.id)).size === C.down.length && C.down.length > 2 && C.down.every((q) => q.p.id !== 1), `they are not all there: ${line()}`); ok(C.up.length > 2 && C.up[0].p !== C.down[0].p, `nothing above: ${line()}`); const l = D.levels(pose(), null); ok(l.length >= 2 && l.every((q, i) => !i || q.gain! <= l[i - 1].gain! + 1e-6), `what is seen of them: ${l.map((q) => q.gain!.toFixed(3))}`); ok(l[0]?.gain! > 0.9, `the next one is dark: ${l[0]?.gain}`);
+  run(1.5, { fwd: 1 }, () => P.y < -0.5); const seen = new Set<number>(); let dark = 0, most = 0; run(9, {}, () => { seen.add(G.cur.id); const n = D.levels({ ...pose(), pitch: -1.5 }, null); if (!n.length || n[0].gain! < 0.8) dark++; most = Math.max(most, n.length); return false; }); ok(seen.size === at.length, `only ${seen.size} of them`); ok(D.run > 11, `only ${D.run} storeys`); ok(!dark, `${dark} times there was nothing below them`); ok(D.met.round > 0 && D.met.sky > 0, JSON.stringify(D.met)); if (say) console.log(`${D.run} storeys, ${seen.size} places, up to ${most} at a time: ${line()}`);
+  for (const yaw of [0, 100, 200, 290]) { P.yaw = (yaw * Math.PI) / 180; const n = out.length, from = G.cur.id, t = run(5, { fwd: 1 }, () => P.grounded); run(0.5, { fwd: 1 }); ok(P.grounded && Math.abs(P.y) < 0.01 && out.length > n, `they do not get out to ${yaw}: ${P.y.toFixed(2)}, ${JSON.stringify(out)}`); if (say) console.log(`out at ${yaw} after ${t.toFixed(2)} s: ${JSON.stringify(out.at(-1))}`); void from; const q = G.cur.s.deep!; P.place(q.x, q.z - 1.6, Math.PI, 0, -0.5); step(); run(2, { fwd: 1 }, () => P.y < -0.5); run(1.3); }
+}
+for (const rev of [1, 3, 4]) { // what is copied of such a place has a floor. Without the thing the room has never had an opening, and whoever is next door must not see it from where they are put somewhere else
+  const { s } = room('hole', rev, 9 + rev); finishAnchors(s); const v = vacate(s, 1), R = s.tags.attractorRoom; ok(v && v.stamp.cells.every((c) => c.fm !== M.nothing && c.cm !== M.nothing && c.f === 0) && !v.stamp.props.some((p) => p.type === 'adrop' || p.type === 'chairjam' || p.type === 'shaftend'), `emptied, version ${rev} still has an opening`); let n = 0;
   for (const q of s.rooms) { if (q.id === R || q.hall) continue; const own: number[] = [], mark = new Uint8Array(s.open.length); for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === q.id) own.push(c); for (const c of own.slice(0, 4)) mark[c] = 1; for (const a of computeAnchors(s, q.id, mark)) { n++; ok(a.cells.every((c) => s.fMat[c] !== M.nothing), `a view of room ${q.id} has the opening in it`); } } if (say) console.log(`${n} views of the rooms next door`);
 }
 console.log(bad ? `deep: ${bad} FAILED` : 'deep: ok'); if (bad) process.exitCode = 1;

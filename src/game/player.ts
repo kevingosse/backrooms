@@ -1,7 +1,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import { BODY, RAD, STEP, passable } from '../world/flood.ts';
 import { Glass, beside, faces, front, glasses, seenIn } from '../world/glass.ts';
-import { FASTEST, hollow } from '../world/deep.ts';
+import { fastest, hollow } from '../world/deep.ts';
 import { fence, inShaft, overHole, tread, uphill as roundUp } from '../world/spiral.ts';
 import { clamp, damp, wrapPi } from '../core/math.ts';
 import { COMB, ARC, SLOPE, forward, tread as stepAt, upTo } from '../world/ride.ts';
@@ -137,7 +137,7 @@ export class Player {
     if (g < -1e8 && !(s.deep && hollow(s, c))) { this.vy = 0; return; }
     if (this.y > g + 0.002) { // falling, or stepping down a small riser without leaving the ground
       if (this.grounded && this.y - g < STEP + 0.02) { this.y = g; this.vy = 0; return; }
-      this.grounded = false; this.vy -= 9.8 * h; if (s.deep) this.vy = Math.max(this.vy, -FASTEST); this.y += this.vy * h; if (this.y <= g) { this.y = g; this.onLand(-this.vy); this.vy = 0; this.grounded = true; }
+      this.grounded = false; this.vy -= 9.8 * h; if (s.deep) this.vy = Math.max(this.vy, -fastest(s.deep)); this.y += this.vy * h; if (this.y <= g) { this.y = g; this.onLand(-this.vy); this.vy = 0; this.grounded = true; }
     } else { this.y = g; this.vy = 0; this.grounded = true; }
   }
 }

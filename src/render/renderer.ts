@@ -54,6 +54,7 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 const sight = (s: Sheet, m: PropMesh): number => (s.props[m.prop].type === 'filmframe' ? 4 : s.props[m.prop].type === 'foil' ? 3 : s.props[m.prop].type === 'rotorwing' ? 2 : s.props[m.prop].p.st === 5 ? 1 : 0), SIGHTS: [string, string][] = [[FS_YARD, 'yard'], [FS_TUB, 'tub'], [FS_PANE, 'pane'], [FS_FOIL, 'foil'], [FS_FRAME, 'frame']], KINDS = [0, 1, 2, 3, 4];
 const OFF = [-1, 0, -1, 0, 0, 0, 0, 1], DRY = [-1, 0, 0, 0], /** nobody at any of the windows out there, and all is lit that is usually lit */ NOBODY = [...new Array<number>(20).fill(0), ...YARD.chair, 0, 0, 0, 0, 0, 0], /** no room is being washed */ STILL = new Array<number>(24).fill(0);
 export type Moves = Map<number, [number, number] | Turn | null>;
+const both = (a?: Moves, b?: Moves): Moves | undefined => (a?.size && b?.size ? new Map([...a, ...b]) : b?.size ? b : a);
 /** something has been set moving, or the loose parts of it have (MB.loose): about a line through a point, each of them by its own angle (rad, a right-hand screw). all: it is not only its loose parts. In metres and directions of the place, like everything there */
 export interface Turn { pin: V3; axis: V3; /** where that point has got to */ hop: V3; a: number[]; all?: boolean; /** it is round, and rolls: this is how bright the floor is where it is, and it is lit from above whichever way round it is. The fourth: how much of that counts already, and not what it has been built with */ light?: number[]; /** it falls through the floor: it is in two storeys at once, and all of it is in the picture of either */ whole?: boolean }
 /** it goes nowhere, but through the floor */ const STAYS: Turn = { pin: [0, 0, 0], axis: [0, 1, 0], hop: [0, 0, 0], a: [], whole: true };
@@ -75,10 +76,10 @@ export interface Nest {
 /** from what one view calls right, up and ahead to what the other one does */
 function turned(A: M4, B: M4): M4 { const m = m4(), f = [1, 1, -1]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let q = 0; for (let k = 0; k < 3; k++) q += A[k * 4 + i] * B[k * 4 + j]; m[j * 4 + i] = q * f[i] * f[j]; } return m; }
 /** the same place, one or more storeys further down or up: where they are in that one. cut: what is above it, or below, belongs to the next. See game/deep.ts */
-export interface Level { /** if it is another place */ g?: GpuSheet; lamp?: number[]; pose: Pose; free: Iso; vis: VisibleSet | null; folk?: Body[]; move?: Moves; cut: number[] }
+export interface Level { /** if it is another place */ g?: GpuSheet; lamp?: number[]; /** how much of its light gets as far as here */ gain?: number; pose: Pose; free: Iso; vis: VisibleSet | null; folk?: Body[]; move?: Moves; cut: number[] }
 
 export interface FrameOpts {
-  /** see Level */ deep?: Level[];
+  /** see Level */ deep?: Level[]; /** the same for the one they are in, and what is left out of it (or moved) in this view only, and not where it is reflected */ gain?: number; ends?: Moves;
   g: GpuSheet; pose: Pose; tanV: number; vis: VisibleSet | null; free: Iso;
   oldMix: number; flick: number; /** what lamps that are not steady add to the light, as a colour: a bad tube, or a film. Then the same for the light that came along from the last place */ lamp: number[]; time: number; dt: number;
   fog: [number, number, number, number];
@@ -247,13 +248,14 @@ export class Renderer {
   free(g: GpuSheet): void { const gl = this.gl; gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo); gl.deleteTexture(g.lm); if (g.cloud) gl.deleteTexture(g.cloud); }
 
   /** how far round the door is that goes round, from where its wings were built (radians). There is only one. And what is behind its panes: the light in front of them (3) and behind them (3), then uWho and uLeft, see pane.ts */ spin = 0; /** how far the steps have got that go by themselves, see world/ride.ts */ step = 0; /** how full the lungs are of a room that lives, and its pulse, see game/breath.ts */ lung: [number, number] = [0, 0]; behind: number[] = new Array(14).fill(0);
+  /** the place that light has been captured for. There may be others in the picture */ private whose: GpuSheet | null = null;
   /**
    * The moment of a swap. Lighting depends on things the player cannot see, so even a perfect twin of the
    * current view is lit slightly differently. Copy the light currently on screen into the layout of the new
    * sheet; the main shader then relaxes from it to the real thing over a few seconds.
    */
   captureLight(A: GpuSheet, B: GpuSheet, T: Iso, vis: VisibleSet, prevMix: number, /** in the round shaft and in the round door, where the lattice does not know what is the same */ round: '' | 'shaft' | 'drum' = '', /** lamps of what was fading here, and of B, if they are of another kind than in A */ fold: (number[] | null)[] = []): number {
-    const gl = this.gl, a = A.b, b = B.b, sa = a.sheet, sb = b.sheet, k = T.k;
+    if (A !== this.whose) prevMix = 0; this.whose = B; const gl = this.gl, a = A.b, b = B.b, sa = a.sheet, sb = b.sheet, k = T.k;
     // grow the visible region through identical cells so the boundary between old and new light falls out of sight
     const own = (c: number): boolean => (round === 'drum' ? sa.room[c] === sa.rotor?.room : inShaft(sa, c)), twin = round ? (c: number): number => (own(c) ? isoCZ(T, c % sa.w, (c / sa.w) | 0) * sb.w + isoCX(T, c % sa.w, (c / sa.w) | 0) : -1) : (c: number): number => (sa.open[c] ? same(sa, sb, T, c) : -1);
     const region = new Map<number, number>(); let front: number[] = [];
@@ -333,7 +335,7 @@ export class Renderer {
   /** opaque geometry of one sheet into the bound framebuffer */
   /** what the lamps of the lift show */ private lit: number[] = OFF; /** what is on the glass of the washing machine */ private suds: number[] = DRY; /** who is at the windows over there */ private yard: number[] = NOBODY; private tub: number[] = STILL;
   private scene(g: GpuSheet, vp: M4, eye: Pose, free: Iso, vis: VisibleSet | null, o: { w: number; h: number; oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; clip?: number[]; /** the same, but not for people */ cut?: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; gain?: number; mirrorTex?: WebGLTexture | null; clear?: number; screenTex?: WebGLTexture | null; seam?: number; seen?: WebGLTexture | null; move?: Moves; /** there is no end to what one sees */ open?: boolean; /** only the things, not the room they are in */ bare?: boolean; /** see uDye */ dye?: [number, number]; /** what else is drawn before everything that one can see through */ inner?: () => void; folk?: Body[]; /** see Body.on */ pass?: number; /** see game/soles.ts */ soles?: Float32Array | null; /** how it rains, and whether the drops are drawn as well or only what they do to the floor */ rain?: Rainfall; drops?: boolean; /** the cloud, if there is one */ cloud?: Cloudy | null; /** what is to be seen in the mirror overhead */ over?: RT | null }): void {
-    const q = o.soak, gl = this.gl, b = g.b, s = b.sheet, t = s.tile, rays = this.shafts(g, vis, eye, o.time, !!o.clip);
+    if (o.oldMix && g !== this.whose) o = { ...o, oldMix: 0 }; const q = o.soak, gl = this.gl, b = g.b, s = b.sheet, t = s.tile, rays = this.shafts(g, vis, eye, o.time, !!o.clip);
     const hung = this.hung?.g === g ? this.hung : null, clear = !hung && this.glazed?.g === g ? this.glazed : null, cast = !hung && !clear && this.thrown?.g === g ? this.thrown : null, cs = [1, 0, -1, 0][free.k], sn = [0, 1, 0, -1][free.k], near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL;
     /** what a shader has to know about this view */
     const tell = (p: Prog): Prog => { p.use().m4('uVP', vp).tex('uLM', 0, g.lm).tex('uOld', 1, this.old.tex).tex('uAlb', 2, this.mats.albedo, gl.TEXTURE_2D_ARRAY).tex('uNrm', 3, this.mats.normal, gl.TEXTURE_2D_ARRAY).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D)
@@ -547,7 +549,7 @@ export class Renderer {
   }
 
   /** and the storeys below and above, into the same picture. Every one is nothing but the same place, seen from somewhere else */
-  private levels(g: GpuSheet, l: Level[], P: M4, com: Omit<Parameters<Renderer['scene']>[5], 'cut' | 'folk' | 'move'>): void { const V = m4(), VP = m4(); for (const q of l) { m4mul(VP, P, m4view(V, q.pose.x, q.pose.y, q.pose.z, q.pose.yaw, q.pose.pitch, q.pose.roll)); const o = q.g && q.g !== g ? q.g : g; this.scene(o, VP, q.pose, q.free, q.vis, { ...com, ...(o === g ? {} : { oldMix: 0, lamp: q.lamp ?? com.lamp }), folk: q.folk, move: q.move, cut: q.cut }); } }
+  private levels(g: GpuSheet, l: Level[], P: M4, com: Omit<Parameters<Renderer['scene']>[5], 'cut' | 'folk' | 'move'>): void { const V = m4(), VP = m4(); for (const q of l) { m4mul(VP, P, m4view(V, q.pose.x, q.pose.y, q.pose.z, q.pose.yaw, q.pose.pitch, q.pose.roll)); this.scene(q.g ?? g, VP, q.pose, q.free, q.vis, { ...com, lamp: q.lamp ?? com.lamp, gain: q.gain ?? com.gain, folk: q.folk, move: q.move, cut: q.cut }); } }
   frame(o: FrameOpts): void {
     const gl = this.gl, { w, h } = this, asp = w / h, q = o.pose;
     this.stats.draws = 0; this.stats.tris = 0; this.lazy = !!o.lazy; if (o.clock) this.now = o.clock;
@@ -581,7 +583,7 @@ export class Renderer {
 
     // --- main view
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(o.fog); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
-    this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: o.move, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
+    this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: both(o.move, o.ends), gain: o.gain, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
     if (this.ms) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hdr.fb); const [c0, c1] = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
       gl.readBuffer(c0); gl.drawBuffers([c0, gl.NONE]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c1); gl.drawBuffers([gl.NONE, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c0); gl.drawBuffers([c0, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
@@ -620,14 +622,14 @@ export class Renderer {
    * and in the one they enter (after), and compare. No culling, no post, so nothing can hide a difference.
    */
   private snapRT: RT | null = null; private snapRefl: RT | null = null; private snapOver: RT | null = null;
-  snap(q: { g: GpuSheet; pose: Pose; free: Iso; oldMix: number; vis: VisibleSet; art?: FrameOpts['art']; move?: Moves; beam?: FrameOpts['beam']; deep?: Level[]; folk?: Body[]; /** only what is in vis. Otherwise all there is, which is the better proof, but between two storeys there would be more in the picture than in the game */ only?: boolean }, tanV: number, asp: number, com: { flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; foil?: number | null; above?: Body[]; rain?: Rainfall; cloud?: Cloudy | null }, W = 480): Float32Array {
+  snap(q: { g: GpuSheet; pose: Pose; free: Iso; oldMix: number; vis: VisibleSet; art?: FrameOpts['art']; move?: Moves; beam?: FrameOpts['beam']; deep?: Level[]; gain?: number; ends?: Moves; folk?: Body[]; /** only what is in vis. Otherwise all there is, which is the better proof, but between two storeys there would be more in the picture than in the game */ only?: boolean }, tanV: number, asp: number, com: { flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; reflY?: number | null; reflK?: number; waterY?: number | null; foil?: number | null; above?: Body[]; rain?: Rainfall; cloud?: Cloudy | null }, W = 480): Float32Array {
     const gl = this.gl, H = Math.round(W / asp);
     if (!this.snapRT || this.snapRT.w !== W || this.snapRT.h !== H) { freeRT(gl, this.snapRT); freeRT(gl, this.snapRefl); freeRT(gl, this.snapOver); this.snapOver = null; this.snapRT = makeRT(gl, W, H, gl.RGBA16F, gl.NEAREST, true); this.snapRefl = this.makeRefl(W * 2, H * 2); /* finer than in play: a lamp's glint must not hang on one pixel */ }
     const P = m4persp(m4(), tanV, asp, NEAR, 140), p = q.pose, VP = m4mul(m4(), P, m4view(m4(), p.x, p.y, p.z, p.yaw, p.pitch, p.roll)), ry = com.waterY ?? com.reflY ?? null, keep = this.refl; this.state3d(); this.hung = this.glazed = this.thrown = null; if (q.beam) this.cast(q.g, q.beam); if (q.art) this.fresco(q.g, q.art, q.free, tanV, { ...com, oldMix: q.oldMix }); this.refl = this.snapRefl;
     if (ry != null) this.reflect(q.g, p, VP, ry, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, rain: com.rain, cloud: com.cloud, move: q.move });
     if (com.foil != null) this.reflect(q.g, p, VP, com.foil, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, folk: com.above, move: q.move }, (this.snapOver ??= this.makeRefl(W * 2, H * 2)));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.snapRT.fb); gl.viewport(0, 0, W, H); this.clear(com.fog);
-    this.scene(q.g, VP, p, q.free, q.only ? q.vis : null, { ...com, drops: true, reflY: ry, over: com.foil != null ? this.snapOver : null, oldMix: q.oldMix, w: W, h: H, move: q.move, folk: q.folk }); if (q.deep) this.levels(q.g, q.deep, P, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, w: W, h: H });
+    this.scene(q.g, VP, p, q.free, q.only ? q.vis : null, { ...com, drops: true, reflY: ry, over: com.foil != null ? this.snapOver : null, oldMix: q.oldMix, w: W, h: H, move: both(q.move, q.ends), gain: q.gain, folk: q.folk }); if (q.deep) this.levels(q.g, q.deep, P, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, w: W, h: H });
     if (ry != null && com.waterY != null) { // the water sheet itself, over black: what it reflects is what matters here
       const m = this.by(q.g).use(); m.tex('uScreen', 7, this.black).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(q.g.vao); gl.disable(gl.CULL_FACE); this.pond(q.g, null); gl.enable(gl.CULL_FACE);
     }

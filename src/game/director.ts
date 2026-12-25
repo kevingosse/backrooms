@@ -11,6 +11,7 @@ import { RNG, hashInts } from '../core/rng.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
 import { Held, oclock } from '../gen/keep.ts';
 import { BIOMES, NEIGHBOURS, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
+import { DECKS } from '../gen/deck.ts';
 import type { DriftSpec } from '../gen/drift.ts';
 import { enclosed, endless } from '../gen/halls.ts';
 import { KinSpec, STRAIGHT, SheetSpec, anchorWeight, bound, cutDoor, cutKept, pastOf, runs, straight, vacate } from '../gen/make.ts';
@@ -69,7 +70,7 @@ export class Director {
 
   /** ever: what is already on their list, from this walk or an earlier one */
   constructor(private G: Game, public seed: number, private ever: { has(id: string): boolean; missing(start: string): string[] } = { has: () => false, missing: () => [] }) {
-    this.r = new RNG(hashInts(seed, 99)); this.order = this.r.shuffle(ATTRACTOR_IDS.filter((i) => i !== 'dog')); G.W.told = () => this.ever.missing('made-'); G.W.away = () => (this.marks.get('parts')?.rev ?? 0) > 3; const holes = new RNG(hashInts(seed, 98)); G.W.plan = (from, h) => (holes.chance(0.3) ? { ...this.plan(from, h), low: 1 } : this.plan(from, h)); G.think = (dt) => this.think(dt); G.wait = (sec) => { const t = this.t + sec; this.nextPull = Math.max(this.nextPull, t); this.nextLead = Math.max(this.nextLead, t); this.nextDrift = Math.max(this.nextDrift, t); }; G.onSwap = (r, a, b) => this.swapped(r, a, b); G.W.onReady = (p) => this.ready(p); G.behindDoor = (h) => this.behindDoor(h); G.glass = () => { const g = this.glasses.get(G.cur.id); return g && g.g ? g : null; }; G.feed = (p) => this.feed(p); G.known = () => [...this.marks.values()].filter((l) => l.first >= 0 && l.place.g).map((l) => ({ id: l.id, p: l.place })); G.eye = (p) => this.eye(p); G.unseen = () => this.promise(); G.tub = (rev, done) => this.tub(rev, done);
+    this.no = 2 + (hashInts(seed, 95) % 8); this.r = new RNG(hashInts(seed, 99)); this.order = this.r.shuffle(ATTRACTOR_IDS.filter((i) => i !== 'dog')); G.W.told = () => this.ever.missing('made-'); G.W.away = () => (this.marks.get('parts')?.rev ?? 0) > 3; const holes = new RNG(hashInts(seed, 98)); G.W.plan = (from, h) => (holes.chance(0.3) ? { ...this.plan(from, h), low: 1 } : this.plan(from, h)); G.think = (dt) => this.think(dt); G.wait = (sec) => { const t = this.t + sec; this.nextPull = Math.max(this.nextPull, t); this.nextLead = Math.max(this.nextLead, t); this.nextDrift = Math.max(this.nextDrift, t); }; G.onSwap = (r, a, b) => this.swapped(r, a, b); G.sunk = (a, b, n) => this.sunk(a, b, n); G.W.onReady = (p) => this.ready(p); G.behindDoor = (h) => this.behindDoor(h); G.glass = () => { const g = this.glasses.get(G.cur.id); return g && g.g ? g : null; }; G.feed = (p) => this.feed(p); G.known = () => [...this.marks.values()].filter((l) => l.first >= 0 && l.place.g).map((l) => ({ id: l.id, p: l.place })); G.eye = (p) => this.eye(p); G.unseen = () => this.promise(); G.tub = (rev, done) => this.tub(rev, done);
   }
   say(what: string): void { this.log.push({ t: this.G.time, what }); if (this.log.length > 200) this.log.shift(); }
   get t(): number { return this.G.time; }
@@ -198,8 +199,8 @@ export class Director {
 
   /** the last word on what is going to be built. A test may have its own */
   amend(spec: SheetSpec): SheetSpec { return spec; }
-  /** well: it has to have this stairwell. head: the stairs that go round come out there. cabin: the lift stops there. rotor: the door that goes round is there */
-  private plan(from: Place, h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec { const s = this.amend(this.next(from, h, well, head, cabin, rotor)); if (this.G.flip && !s.loop && !s.field && this.n - this.panes > 2) s.glass = true; /* whoever is on the wrong side comes past a mirror more often, see ready() */ return s; }
+  /** shaft: it is another storey of the one that goes through all of them. well: it has to have this stairwell. head: the stairs that go round come out there. cabin: the lift stops there. rotor: the door that goes round is there */
+  private plan(from: Place, h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle, shaft = false): SheetSpec { const s = this.amend(shaft ? this.storey(from) : this.next(from, h, well, head, cabin, rotor)); if (this.G.flip && !s.loop && !s.field && this.n - this.panes > 2) s.glass = true; /* whoever is on the wrong side comes past a mirror more often, see ready() */ return s; }
   private next(from: Place, _h?: HingeInfo, well?: WellStyle, head = false, cabin?: CabinStyle, rotor?: RotorStyle): SheetSpec {
     const r = this.r, seed = hashInts(this.seed, ++this.n, 7), c = this.cursor;
     const here = from.spec.attractor; if (here && here.rev < 1000 && !this.marks.has(here.id)) this.add(here.id, from); // they are about to see it
@@ -214,15 +215,37 @@ export class Director {
     // or a stairwell, which is one more way out, and in
     if (well) spec.well = well; else if (head) spec.head = true; else if (cabin) spec.cabin = cabin; else if (rotor) spec.rotor = rotor; else if (this.enabled.loop && this.n > 3 && this.n - this.wells > 5 && r.chance(this.wells < 0 ? 0.3 + 0.3 * old : 0.16)) { spec.well = wellStyle(biome, r); this.wells = this.n; }
     // or a hole in the floor, with stairs in it. They go down to the water
-    else if (!rotor && this.enabled.loop && this.n > 4 && this.n - this.holes > 6 && biome !== POOLS && r.chance(this.unseen('spiral') ? 0.1 + 0.2 * old : 0.05)) { spec.head = true; this.holes = this.n; } if (spec.well || spec.head) spec.exits = 2;
+    else if (!rotor && this.enabled.loop && this.n > 4 && this.n - this.holes > 6 && biome !== POOLS && r.chance(this.unseen('spiral') ? 0.1 + 0.2 * old : 0.05)) { spec.head = true; this.holes = this.n; }
+    // or an opening in the floor, and what is below it is somewhere else
+    else if (!rotor && this.enabled.loop && this.n > 5 && this.n - this.pits > 7 && r.chance(this.ever.has('sunk') || this.G.deep.met.sunk ? 0.07 : 0.16 + 0.26 * old)) { spec.shaft = this.no; this.pits = this.n; } if (spec.well || spec.head || spec.shaft) spec.exits = 2;
     // or a lift, and that one goes
     else if (!cabin && !rotor && this.enabled.loop && this.n > 5 && this.n - this.lifts > (this.G.lift.rides || this.ever.has('lift-goes') ? 5 : 2) && r.chance(this.G.lift.rides ? 0.12 : (this.ever.has('lift-goes') ? 0.2 : 0.42) + 0.3 * old)) spec.cabin = this.cab ??= cabinStyle(new RNG(hashInts(this.seed, 97))); if (spec.cabin) this.lifts = this.n;
     // or a door that goes round. There are halls on its other side, and one more every time
-    else if (!rotor && !spec.well && !spec.head && this.enabled.loop && this.n > 4 && this.n - this.mills > (this.G.rotor.rides || this.ever.has('round') ? 6 : 2) && r.chance(this.G.rotor.rides ? 0.13 : (this.ever.has('round') ? 0.2 : 0.42) + 0.3 * old)) spec.rotor = this.mill ??= rotorStyle(new RNG(hashInts(this.seed, 98))); if (spec.rotor) this.mills = this.n;
+    else if (!rotor && !spec.well && !spec.head && !spec.shaft && this.enabled.loop && this.n > 4 && this.n - this.mills > (this.G.rotor.rides || this.ever.has('round') ? 6 : 2) && r.chance(this.G.rotor.rides ? 0.13 : (this.ever.has('round') ? 0.2 : 0.42) + 0.3 * old)) spec.rotor = this.mill ??= rotorStyle(new RNG(hashInts(this.seed, 98))); if (spec.rotor) this.mills = this.n;
     // a place worth remembering: one that has not been seen, and does not already wait behind another door
     const fresh = this.left(from);
-    if (fresh.length && !spec.cabin && !spec.rotor && (known.length < cast || old > 0.5)) { spec.attractor = this.newly(fresh[0] === this.promised ? fresh[0] : fresh.find((q) => ATTRACTORS[q].biome === biome) ?? fresh[0]); spec.twins = 2; }
+    if (fresh.length && !spec.cabin && !spec.rotor && !spec.shaft && (known.length < cast || old > 0.5)) { spec.attractor = this.newly(fresh[0] === this.promised ? fresh[0] : fresh.find((q) => ATTRACTORS[q].biome === biome) ?? fresh[0]); spec.twins = 2; }
     this.share(spec, known); return spec;
+  }
+  /** one more storey: anywhere, as long as it is not where they have just come past. What they have not seen for longest is the most likely, and no matter what goes with what */
+  private storey(from: Place): SheetSpec {
+    const r = this.r, late = new Set([this.G.cur, from, ...this.decks, ...this.G.deep.chain.up.map((q) => q.p)].map((q) => q.spec.biome)), l = DECKS.filter((b) => !late.has(b)); return { seed: hashInts(this.seed, ++this.n, 7), biome: r.weighted((l.length ? l : DECKS).map((b) => [b, Math.pow(this.worth(b), 1.4)] as const)), exits: 2, weird: clamp(0.4 + (this.t / 60) * 0.015 + this.cursor * 0.15, 0.2, 1), shaft: this.no };
+  }
+  /**
+   * An opening in the floor, and what is below it is somewhere else (game/chain.ts). So many places have to be there before anybody looks into it, and one more for each that they fall past. What they have fallen past, and cannot be
+   * seen any more, is not needed any longer, unless they have got out there
+   */
+  private decks: Place[] = []; private pits = -99; /** what is written on the wall down there, on every storey */ private readonly no: number;
+  private sink(): void {
+    const G = this.G, W = G.W, p = G.cur, C = G.deep.chain, D = p.s!.deep, off = (q: Place): void => { q.keep = false; if (q !== p && W.get(q.id) === q) W.drop(q); };
+    if (!D?.chain) { if (this.decks.length) { this.decks.forEach(off); this.decks = []; C.ready = []; C.more = false; } return; }
+    this.decks = this.decks.filter((q) => { if (q.failed || W.get(q.id) !== q) { if (q.failed) off(q); return false; } if (q === p || !q.visited || C.has(q)) return true; off(q); return false; });
+    const near = Math.hypot(G.P.x - D.x, G.P.z - D.z) < 13 || G.deep.open, ahead = this.decks.filter((q) => !q.visited).length; if (ahead < (near ? 5 : 2) && W.pending < 3) { const q = W.request(this.plan(this.decks[this.decks.length - 1] ?? p, undefined, undefined, false, undefined, undefined, true), near ? 6 : 2); q.keep = true; this.decks.push(q); }
+    C.ready = this.decks.filter((q) => q.g && !q.visited); C.more = this.decks.some((q) => !q.g && !q.failed) || ahead < 5;
+  }
+  /** they have got hold of another floor than the one they have left. a: where that was */
+  private sunk(a: Place, b: Place, n: number): void {
+    const W = this.G.W, t = this.t; this.decks = this.decks.filter((q) => q !== b); b.keep = false; this.say(`out again ${n} storeys further down: ${BIOMES[b.spec.biome].name}`); W.expand(b); W.forget(b, a); W.evict(b, 22); this.nextPull = Math.max(this.nextPull, t + 25); this.nextLead = Math.max(this.nextLead, t + 30); this.nextDrift = Math.max(this.nextDrift, t + 15);
   }
   /** what waits behind doors that were not taken was planned before this landmark was known. Nobody has seen it: plan it again when they come back */
   private rethink(p: Place): void {
@@ -286,7 +309,7 @@ export class Director {
 
   private think(dt: number): void {
     const G = this.G, p = G.cur, s = p.s!, c = G.cell, t = this.t, P = G.P; this.watch(dt); this.revise(); this.sides();
-    if (this.right()) return;
+    this.sink(); if (this.right() || G.deep.falls) return;
     const room = s.room[c]; if (room !== this.room || p.id !== this.knownPlace) this.enterRoom(room, p); this.roomT += dt;
     for (let i = 0; i < G.vis.n; i++) { const q = G.vis.list[i]; this.known.add(q); this.knownAt.set(q, t); }
     const at = p.spec.attractor; if (at && at.rev < 1000) {
@@ -564,6 +587,6 @@ export class Director {
     if (this.door && _a !== b) { const q = this.door.p; this.door = null; q.keep = false; if (q !== b && !q.visited && this.G.W.get(q.id) === q) this.G.W.drop(q); } // they have gone without looking
     if (rec.kind === 'round') { this.halls = this.halls.filter((q) => q !== b); b.keep = false; if (_a === b) return; this.say('the round door'); }
     if (rec.kind === 'lift') { this.deck = null; this.say(`the lift: ${rec.note}`); }
-    if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint' || (rec.kind === 'deep' && _a === b)) return; if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop'; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.heir.set(_a.id, { to: b.id, by: IDENT }); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
+    if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint' || rec.kind === 'deep') return; if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop'; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.heir.set(_a.id, { to: b.id, by: IDENT }); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
   }
 }

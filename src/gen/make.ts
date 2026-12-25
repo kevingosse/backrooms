@@ -25,6 +25,7 @@ import { CabinStyle, glow, inFront, layCabin } from './cabin.ts';
 import { RotorStyle, keep, layRotor } from './rotor.ts';
 import { WellStyle, layWell } from './well.ts';
 import { layHead } from './wind.ts';
+import { layDeck } from './deck.ts';
 import { EYE as SENSOR, doze } from './doze.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { shaft } from './shaft.ts';
@@ -80,6 +81,8 @@ export interface SheetSpec {
   well?: WellStyle;
   /** the staircase that goes round comes out of the floor here, see wind.ts */
   head?: boolean;
+  /** a storey of a shaft is in it (deck.ts), and this is written on its wall */
+  shaft?: number;
   /** the same corridor, but it goes up (sign 1) or down all the way: so many cm per cell, in so many steps (0: a ramp) */
   climb?: { steps: number; rise: number; sign: number; /** and it goes by itself, see world/ride.ts */ run?: number };
   /** so many more holes in the walls that only something low fits through */
@@ -212,7 +215,7 @@ function lay(spec: SheetSpec): Sheet {
 
 /** again >= 0: repeat an earlier layout up to the landmark and do the rest differently each time */
 function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): Sheet {
-  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
+  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft ? 60 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
   const g = new Gen(W, H, seed); g.guests = spec.guests ?? []; const s = g.s, r = g.r, B = BIOMES[spec.biome];
   s.tags.biome = spec.biome; s.tags.seed = spec.seed; s.tags.seed0 = seed; s.tags.try0 = tryNo;
   const must: number[] = []; // rooms that have to end up reachable
@@ -223,6 +226,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   if (spec.entry) must.push(layEntry(g, spec.entry, [2, 2, W - 3, H - 3], (x, z, d) => { const vx = W / 2 - x, vz = H / 2 - z; return DX[d] * vx + DZ[d] * vz > 4 && Math.max(Math.abs(vx) / W, Math.abs(vz) / H) > 0.22; }));
   if (spec.well) { const w = layWell(g, spec.well); if (!w) throw new Retry('stairwell'); s.well = w; must.push(w.room); }
   if (spec.cabin) { const c = layCabin(g, spec.cabin, spec.biome); if (!c) throw new Retry('lift'); s.cabin = c; must.push(c.room, s.room[inFront(s, c)]); }
+  if (spec.shaft) { const id = layDeck(g, spec.biome, spec.shaft); if (id === null) throw new Retry('storey of a shaft'); must.push(id); s.tags.shaft = id; }
   if (spec.head) { const id = layHead(g, spec.biome); if (id === null) throw new Retry('spiral stairs'); must.push(id); s.tags.head = id; }
   interface Job { greet: boolean; c: number; d: number }
   const jobOf = (h: HingeInfo): Job | null => { const p = (h.innerOpen ? (h as HingeX).inP : (h as HingeX).outP)[0], c = p.c + DX[p.d] + DZ[p.d] * W; return s.open[c] ? null : { greet: !h.innerOpen, c, d: p.d }; }; s.tags.jobs = '';
