@@ -37,6 +37,7 @@ export class Ride {
   /** how far the steps have got, how fast they are (m/s, below 0: the wrong way round), how much longer they are to go */ phase = 0; speed = 0; private hold = 0; private dir = 1; private seq: { t: number; /** when it stops, when it goes back, when that stops, when it goes on */ at: [number, number, number]; k: number } | null = null; private tried = new Set<number>();
   private all = new WeakMap<Sheet, Line[]>(); private r: RNG; private who: Rider | null = null; private on = 0; private due = 9; private place = 0; private next = 30; private lost: { x: number; z: number; t: number } | null = null; private last = -1; /** how many steps have gone by in all, and how much that is off where they are, see loose() */ private gone = 0; private off = 0;
   /** for how much longer somebody talks over the loudspeakers (s), and from where that comes */ voice = 0; horn: [number, number, number] = [0, 0, 0]; private nextVoice = 40; private booth: Place | null = null; private self = false;
+  /** for how long they have been walking against it (s), when it lets them go, and from when on it may do it again */ private against = 0; private until = 16; private calm = 0;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.due = this.r.range(6, 12); this.next = this.r.range(18, 50); }
 
   lines(s: Sheet): Line[] {
@@ -73,6 +74,9 @@ export class Ride {
   run(dt: number): void {
     const G = this.G, P = G.P, s = G.cur.s; if (!s) return; const ls = this.lines(s), l = ls.length ? this.close(ls) : null; if (l) { this.hold = Math.max(this.hold, l.deep ? 40 : 13); this.self = false; } else this.hold = Math.max(0, this.hold - dt);
     let want = this.hold > 0 ? PACE * this.dir : 0, a = want ? 0.55 : 0.8; const q = this.seq; if (q) { q.t += dt; const k = q.t < q.at[0] ? 0 : q.t < q.at[1] ? 1 : q.t < q.at[2] ? 2 : 3; if (k !== q.k) { q.k = k; if (k === 3) this.seq = null; } this.dir = k === 1 ? -1 : 1; want = k === 1 ? -PACE : k === 3 ? PACE : 0; a = k === 0 ? 4.5 : k === 2 ? 1.4 : 0.5; }
+    // they walk against it, on one of the long ones: after a moment it is exactly as fast as they are. Whoever runs does get on
+    const g = Math.hypot(P.goX, P.goZ), own = s.tags.run && !this.seq && this.hold > 0 && P.lane?.lane?.way && g > 0.05 ? -(P.vx * P.goX + P.vz * P.goZ) / g : 0, up = own > 0.9 && G.time > this.calm; this.against = up ? this.against + dt : Math.max(0, this.against - dt * 4);
+    if (up && this.against > lerp(3.4, 1.4, this.dial)) { want = Math.min(2.2, (own * Math.abs(this.speed)) / g) * this.dir; a = 0.5; if (this.against > this.until) { this.calm = G.time + this.r.range(50, 100); this.until = this.r.range(13, 22); this.against = 0; } } if (own > 0.9 && Math.abs(own - g) < 0.16) this.met.wrong += dt;
     const was = this.speed; this.speed += clamp(want - was, -a * dt, a * dt); if (Math.abs(this.speed) < 1e-4) this.speed = 0; if (!was && this.speed) this.say('start'); if (was && !this.speed) { this.say(q && q.k === 0 ? 'jolt' : 'stop'); if (q && q.k === 0) { const h = this.hum(); if (h) this.heard.push({ k: 'breath', x: h.x, y: h.y + 2.2, z: h.z, v: 1 }); } }
     this.gone += (this.speed * dt) / PITCH; this.phase = mod(this.phase + (this.speed * dt) / PITCH, 1); P.step = G.R.step = this.phase; P.pace = this.speed;
   }
@@ -80,7 +84,7 @@ export class Ride {
   update(dt: number): void {
     const G = this.G, P = G.P, s = G.cur.s!, ls = this.lines(s), go = Math.abs(this.speed) > 0.3; if (G.cur.id !== this.place) { this.place = G.cur.id; this.on = 0; this.due = this.r.range(7, 15); this.voice = 0; this.nextVoice = this.r.range(34, 60); this.film = null; this.cut = null; if (s.tags.run) this.cut = this.scout(G.cur); }
     this.show(dt); if (!ls.length) { this.who = null; return; }
-    const o = P.lane?.lane; if (o && go) { this.on += dt; if (o.way) this.met.ride += dt; if (s.tags.run) this.met.long = Math.max(this.met.long, this.on); const v = P.vx * P.goX + P.vz * P.goZ; if (o.way && v < -0.4 * this.speed * this.speed) this.met.wrong += dt; } else if (!o) this.on = Math.max(0, this.on - dt * 3);
+    const o = P.lane?.lane; if (o && go) { this.on += dt; if (o.way) this.met.ride += dt; if (s.tags.run) this.met.long = Math.max(this.met.long, this.on); } else if (!o) this.on = Math.max(0, this.on - dt * 3);
     const deep = ls.find((l) => l.deep); if (deep) { const [a] = this.along(deep, P.x, P.z); if (this.on > 20 && !o && a < 0) this.met.end = 1; this.deep(dt, deep, a); this.talk(dt, deep, a); } else { this.others(dt, ls); if (this.self && go && ls.some((l) => this.sees(...this.spot(l, 0, l.top / 2)))) this.met.alone += dt; } this.move(dt);
   }
 

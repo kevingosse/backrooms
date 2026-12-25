@@ -245,7 +245,7 @@ function vast(D: Deco, R: Room, h: Hall): void {
   const mid = (n: number): number => { let b = -1, bd = 1e9; for (const c of R.cells) { const d = Math.hypot(g.X(c) - mx, g.Z(c) - mz) + r.next() * 5; if (d < bd && room(c, n)) { bd = d; b = c; } } return b; }, turn = r.int(4), put = (c: number, t: string, yaw: number, p: PropParams = {}, dx = 0, dz = 0, y = 0): void => { const a = (turn * Math.PI) / 2, cs = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a)); D.stand(c, t, (yaw + turn * 90) % 360, p, { dx: dx * cs - dz * sn, dz: dx * sn + dz * cs, y }); };
   if (R.biome === HOME && h.kind === 'bare') { const c = mid(2); if (c < 0) return; put(c, 'rug', 0, { w: 3, l: 2.2 }); put(c, 'sofa', 0, { n: 3, c: 0x6d5646 }, 0, 1.75); put(c, 'crt', 180, { on: r.chance(0.7) ? 1 : 0 }, 0, -1.6); put(c, 'floorlamp', 0, {}, 1.75, 1.3); put(c, 'table', 0, { w: 1.1, l: 0.6, h: 0.42 }); D.hold(c, 2); return; }
   if (h.kind === 'atrium' || h.kind === 'court') { centre(D, R, mid, put); return; }
-  if (['gates', 'checkin', 'claim', 'tickets', 'arcade'].includes(h.kind) && new RNG(hashInts(s.seed, 1909, R.id)).chance(0.16)) nowhere(D, R);
+  if (['gates', 'checkin', 'claim', 'tickets', 'arcade'].includes(h.kind) && new RNG(hashInts(s.seed, 1909, R.id)).chance(0.22)) nowhere(D, R);
   if (h.kind !== 'bare' && h.kind !== 'posts' && h.kind !== 'baffles' && h.kind !== 'crosses' && h.kind !== 'cistern') return;
   const c = mid(1); if (c < 0 || !r.chance(0.75)) return; const k = r.weighted([['chair', 5], ['phone', 1.4], ['floorlamp', 2], ['crt', 1.6], ['door', 1.6], ['wchairs', 1.6], ['bed', 1], ['row', 2], ['plant', 1], ['lamppost', R.ceil > 400 ? 3 : 0], ['ladder', 0.5]] as const); D.hold(c, 1);
   if (k === 'phone') { put(c, 'table', 0, { w: 0.6, l: 0.6 }); put(c, 'phone', 0, {}, 0, 0, 0.745); } else if (k === 'door') { put(c, 'door', 0); put(c, 'door', 180); } else if (k === 'row') { for (let i = -3; i <= 3; i++) { const n = c + i * (turn & 1 ? g.W : 1); if (own.has(n) && !s.frozen[n] && !D.isWall(n, turn)) put(n, 'chair', 0, { c: 0x7a7a72 }); } }
@@ -254,7 +254,7 @@ function vast(D: Deco, R: Room, h: Hall): void {
 
 /** what they put in the middle, so that people would have somewhere to meet */
 function centre(D: Deco, R: Room, mid: (n: number) => number, put: (c: number, t: string, yaw: number, p?: PropParams, dx?: number, dz?: number, y?: number) => void): void {
-  const r = D.r, k = r.weighted([['fountain', 3], ['escalator', 3], ['prize', 2], ['people', 1.4], ['', 2]] as const); if (!k) return; if (k === 'escalator') { nowhere(D, R); return; } const c = mid(2); if (c < 0) return; D.hold(c, 2);
+  const r = D.r, k = r.weighted([['fountain', 3], ['escalator', 5], ['prize', 2], ['people', 1.4], ['', 2]] as const); if (!k) return; if (k === 'escalator') { nowhere(D, R); return; } const c = mid(2); if (c < 0) return; D.hold(c, 2);
   if (k === 'fountain') put(c, 'fountain', 0, { m: r.pick([M.tileGreen, M.tileAqua, M.tilePink]) });
   else if (k === 'prize') { put(c, 'rug', 0, { w: 2.4, l: 4.8 }); put(c, 'car', 0, { on: 0, n: r.chance(0.6) ? 4 : 6, c: r.pick([0x8a3b32, 0x3d5f8a, 0xd8d2bd]) }); put(c, 'stanchion', 0, { n: 4, w: 2.9, l: 5.1 }); }
   else { const v = r.pick([1, 2, 0]), n = r.irange(5, 7), out = r.chance(0.5); for (let i = 0; i < n; i++) { const a = Math.round((i / n) * 360), q = (a * Math.PI) / 180; put(c, 'mannequin', out ? a : (a + 180) % 360, { v: i === 2 ? 3 : v }, Math.sin(q) * 1.7, -Math.cos(q) * 1.7); } }
@@ -262,12 +262,14 @@ function centre(D: Deco, R: Room, mid: (n: number) => number, put: (c: number, t
 /** Stairs that go by themselves, to the floor above. There is none. As near to the middle of the hall as there is room for them */
 function nowhere(D: Deco, R: Room): void {
   const g = D.g, s = g.s, r = new RNG(hashInts(s.seed, 1907, R.id)), own = new Set(R.cells), [x0, z0, x1, z1] = g.bounds(R), mx = (x0 + x1 + 1) / 2, mz = (z0 + z1 + 1) / 2;
-  const fits = (c: number, w: number, l: number): boolean => { for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) { const q = c + i + j * g.W; if (!own.has(q) || s.frozen[q] || D.taken[q] || s.wet[q] || s.tilt[q] || s.floorH[q] !== s.floorH[c] || s.ceilH[q] < s.ceilH[c] || (i && getEdge(s, g.X(q), g.Z(q), 3) !== E_OPEN) || (j && getEdge(s, g.X(q), g.Z(q), 0) !== E_OPEN)) return false; } return true; };
+  const busy = new Set<number>(), mark = (x: number, z: number): void => { for (const i of [-0.7, 0, 0.7]) for (const j of [-0.7, 0, 0.7]) busy.add(Math.floor((z + j) / CELL) * g.W + Math.floor((x + i) / CELL)); };
+  for (const p of s.props) if (p.y < (R.floor + R.ceil) / 100 - 0.3) { mark(p.x, p.z); if (p.type === 'stairway') for (let k = 1, a = (p.yaw * Math.PI) / 180; k < 14; k++) mark(p.x - Math.sin(a) * k * 0.6, p.z + Math.cos(a) * k * 0.6); }
+  const fits = (c: number, w: number, l: number): boolean => { for (let j = 0; j < l; j++) for (let i = 0; i < w; i++) { const q = c + i + j * g.W; if (!own.has(q) || busy.has(q) || R.clear?.has(q) || s.frozen[q] || D.taken[q] || s.wet[q] || s.tilt[q] || s.floorH[q] !== s.floorH[c] || s.ceilH[q] < s.ceilH[c] || (i && getEdge(s, g.X(q), g.Z(q), 3) !== E_OPEN) || (j && getEdge(s, g.X(q), g.Z(q), 0) !== E_OPEN)) return false; } return true; };
   for (const h of [3.6, 2.9, 2.25, 1.4]) {
-    if (h > R.ceil / 100 - 1.9) continue; const [a, e] = reach(h), long = Math.ceil((a + e) / CELL); let b: [number, number, number] | null = null, bd = 1e9;
+    if (h > R.ceil / 100 - 1.9) continue; const [a, e] = reach(h), n = Math.ceil((a + e) / CELL), long = n + 2; let b: [number, number, number] | null = null, bd = 1e9; // two more in front of it, for whoever wants to go up
     for (const c of R.cells) for (const t of [0, 1]) { const w = t ? long : 3, l = t ? 3 : long, d = Math.hypot(g.X(c) + w / 2 - mx, g.Z(c) + l / 2 - mz); if (d < bd && fits(c, w, l)) { bd = d; b = [c, w, l]; } } if (!b) continue;
-    const [c, w, l] = b, cells = Array.from({ length: w * l }, (_, i) => c + (i % w) + Math.floor(i / w) * g.W); if (!D.passable(R, cells)) continue; for (const q of cells) D.taken[q] = 2;
-    const up = w > l ? r.pick([1, 3]) : r.pick([0, 2]), m = (a - e) / 2; addProp(s, 'stairway', (g.X(c) + w / 2) * CELL + DX[up] * m, D.fy(c), (g.Z(c) + l / 2) * CELL + DZ[up] * m, ((up + 2) & 3) * 90, { n: 2, w: 0.8, h, go: 'ud', free: 1, nw: 1 }, { seed: 7 }); return;
+    const [c, w, l] = b, wide = w > l, all = Array.from({ length: w * l }, (_, i) => c + (i % w) + Math.floor(i / w) * g.W), ups = r.chance(0.5) ? [0, 1] : [1, 0], of = (k: number): number[] => all.filter((q) => { const j = wide ? g.X(q) - g.X(c) : g.Z(q) - g.Z(c); return k ? j >= 2 : j < n; }), far = ups.find((k) => D.passable(R, of(k))); if (far === undefined) continue; for (const q of all) D.taken[q] = 1; for (const q of of(far)) D.taken[q] = 2;
+    const up = wide ? (far ? 1 : 3) : far ? 2 : 0, m = (a - e) / 2 + CELL; addProp(s, 'stairway', (g.X(c) + w / 2) * CELL + DX[up] * m, D.fy(c), (g.Z(c) + l / 2) * CELL + DZ[up] * m, ((up + 2) & 3) * 90, { n: 2, w: 0.8, h, go: 'ud', free: 1, nw: 1 }, { seed: 7 }); return;
   }
 }
 /** closed shops along the walls, one next to the other wherever two cells of wall are free */

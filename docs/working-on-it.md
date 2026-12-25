@@ -44,7 +44,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 |---|---|
 | `node test/all.mjs` | every check that needs a browser, one after the other |
 | `LONG=420 node test/soak.mjs 1 900 .5` | about an hour of play in 7 minutes; also watches memory and dead ends |
-| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 16, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `ROUND=1` the same with the round door, `LEFT=1` keeps things moving that somebody has just let go of, `EYES=1` a wanderer who cannot go past a door with an eye in it, `WET=1` puts water into every hall, `SEA=1` with `AREA=2` makes them beaches, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
+| `AREA=10 node test/soak.mjs 1 30 .5` | the same in one area only (0 to 18, in the order of `src/gen/biomes.ts`). `WIDE=1` builds halls without an end as often as possible, `LIFTS=1` a lift wherever there is room for one, and a wanderer who likes to ride it, `RUN=1` a long escalator in every other place, `ROUND=1` the same with the round door, `LEFT=1` keeps things moving that somebody has just let go of, `EYES=1` a wanderer who cannot go past a door with an eye in it, `WET=1` puts water into every hall, `SEA=1` with `AREA=2` makes them beaches, `TODAY=24,5,1` makes it Christmas, `PAGE=x.html` tests another build |
 | `node test/route.mjs 1,2 60 .5` | what a wanderer finds and when: new areas and rooms, the longest wait, how often it was put back or led on. With `LOST=1` it never looks for a way out |
 | `node test/endless.mjs 2,10 out.jpg` | walks across the seams of the endless halls and compares every one |
 | `node test/climb.mjs 1 8 out.jpg` | the same for corridors that climb |
@@ -69,6 +69,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/snow.mjs out.jpg [seed 8]` | walks through the hall with the snow: is there a track, does it lead to somebody, do they go when one comes close, does what one walks into come down and stay down, and can nobody be moved while any of that is in view? |
 | `node test/sensor.mjs out.jpg [lamps,come,ran,meet,still,walk]` | the halls where the light goes on for whoever moves: does it go on in time and out again, do the lamps of somebody else come, go on above whoever stands still, and run from whoever moves, do two of them meet, and are they somewhere else after it was dark, but not the first time? |
 | `node test/store.mjs out.jpg [kept,books,data,ways] [seed:area,…]` | the area where things are kept: is somebody who walks into a room that is kept there moved once and without a trace, does the door come down behind them, with everything one hears and the light under it, is there a way out, do the books know who is in, and can every open door be walked through and no other? |
+| `node test/escalator.mjs out.jpg [long,short,up] [area:seed:sign,…] [area:seed,…]` | gets on, stands still, and is carried: at the right speed, without a jolt, up and down? Can one see it when the long one puts them back, who comes the other way, are there pictures, does it end? And who is taken up to where nothing is |
 | `node test/early.mjs out.jpg [seed]` | goes in at once, before everything can be drawn: does what is missing stay away while it is looked at, and is it there the next time? |
 | `node test/wake.mjs out.jpg [area:seed]` | stands still in shallow water until somebody comes: are there rings where nobody is, do they only show in the water, do they stop in front of the player and go on past them, and is nobody there afterwards? |
 | `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |
@@ -85,7 +86,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 
 ## Tools
 
-Those that end in `.ts` ask the generator and need no browser: `node tools/run.mjs tools/plan.ts …`. Those that end in `.mjs` take pictures or measure in one. The first line of each file says what it wants to know. Areas are numbers from 0 to 17, in the order of `src/gen/biomes.ts`.
+Those that end in `.ts` ask the generator and need no browser: `node tools/run.mjs tools/plan.ts …`. Those that end in `.mjs` take pictures or measure in one. The first line of each file says what it wants to know. Areas are numbers from 0 to 18, in the order of `src/gen/biomes.ts`.
 
 | | |
 |---|---|
