@@ -95,6 +95,7 @@ Those that end in `.ts` ask the generator and need no browser: `node tools/run.m
 | `views.ts dog 5 0,1`, `revdiff.ts dog 0 1` | a room with an identity: from how many views can one be moved into it, and do its versions differ where they must not? |
 | `overlap.ts 0 1 20`, `poke.ts 1`, `inside.ts` | things that stand inside each other, stick through walls or are inside out |
 | `toldwhere.ts 1 10`, `toldone.ts 1 20 0:coat` | where the described things end up, and how often one of them finds a place |
+| `told.mjs out.jpg "0:5:coat=coatstand:3:1" 640 3` | pictures of them where the game has put them: area, seed, which one, what it is made as, from how far away, how high up one looks |
 | `layout.ts 1`, `ends.ts`, `greet.ts 1` | why layouts fail |
 | `vcount.ts "chair;bed:w=1.4"` | how many corners a thing has |
 | `things.mjs out.jpg 3 640 "chair@25,2.2,1.62,.5"` | a thing from chosen sides |

@@ -1,5 +1,5 @@
 // which closed surfaces show their inside? Every kind of thing, as it occurs in generated places. node tools/run.mjs tools/inside.ts
-// false alarms: stairs, paddling, bulb, umbrella, the hole in swingdoor, the drums in washer, dryers, roomwash and washdrum, and what is built after one of those
+// false alarms: stairs, paddling, bulb, umbrella, the lampshades of pooltable, the hole in swingdoor, the drums in washer, dryers, roomwash and washdrum, and what is built after one of those
 import { MB } from '../src/build/mb.ts'; import { buildProp, PROPS } from '../src/gen/props.ts'; import { makeSheet } from '../src/gen/make.ts'; import { ATTRACTORS } from '../src/gen/attractors.ts'; import { BIOMES } from '../src/gen/biomes.ts';
 type V3 = [number, number, number]; const bad = new Map<string, Set<string>>(), seen = new Map<string, number>(); let now = '', par = '';
 const P = MB.prototype as any, surf = P.surf; P.surf = function (nu: number, nv: number, f: (u: number, v: number) => V3, o: any = {}) {
