@@ -115,10 +115,14 @@ export class Ride {
   /** is any of somebody who stands there to be seen? */
   private sees(x: number, y: number, z: number): boolean { const G = this.G, P = G.P, s = G.cur.s!, dx = x - P.x, dz = z - P.z, X = Math.floor(x / CELL), Z = Math.floor(z / CELL); void y; if (dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw) < Math.hypot(dx, dz) * 0.42) return Math.hypot(dx, dz) < 0.7; return isOpen(s, X, Z) && G.vis.has(Z * s.w + X); }
 
+  /** and nothing of the building in between: one may look up at them from a court that lies lower */
+  private bare(x: number, y: number, z: number): boolean {
+    const P = this.G.P, s = this.G.cur.s!, n = Math.ceil(Math.hypot(x - P.x, z - P.z) / 0.3); for (let i = 1; i < n; i++) { const k = i / n, X = Math.floor((P.x + (x - P.x) * k) / CELL), Z = Math.floor((P.z + (z - P.z) * k) / CELL), h = (P.eye + (y + 1.4 - P.eye) * k) * 100, c = Z * s.w + X; if (!isOpen(s, X, Z) || h < s.floorH[c] || h > s.ceilH[c]) return false; } return true;
+  }
   private move(dt: number): void {
     const G = this.G, P = G.P, o = this.who; if (this.lost && G.time - this.lost.t > 5) this.lost = null; if (this.lost && this.sees(this.lost.x, 0, this.lost.z)) { this.met.back++; this.lost = null; } if (!o) return; const l = o.l, v = l.lanes[o.lane]; o.t += dt; o.veil = Math.min(1, o.veil + dt / 4);
     if (o.k !== 'up' || o.S < l.top + COMB) o.S += this.speed * v.way * dt; else if (o.on < 0.95) { o.on = Math.min(0.95, o.on + dt * 0.8); const f = Math.floor(o.phase / Math.PI); o.phase += dt * 0.8 * 4.15; o.step = damp(o.step, 0.3, 6, dt); if (Math.floor(o.phase / Math.PI) !== f) { const [x, y, z] = this.spot(l, v.u, o.S, o.on); this.heard.push({ k: 'step', x, y, z, v: 0.7 }); } } else o.step = damp(o.step, 0, 5, dt);
-    const [x, y, z] = this.spot(l, v.u, o.S, o.on), d = Math.hypot(x - P.x, z - P.z), see = this.sees(x, y, z), was = o.near; o.near = Math.min(o.near, d); if (see) { o.seen += dt; o.out = 0; if (o.k === 'thing' ? d < 7 : o.k === 'man' ? d < 6 : o.seen > 1.5) this.met[o.k === 'thing' ? 'thing' : o.k === 'man' ? 'who' : 'up'] += dt; } else o.out += dt;
+    const [x, y, z] = this.spot(l, v.u, o.S, o.on), d = Math.hypot(x - P.x, z - P.z), see = this.sees(x, y, z), was = o.near; o.near = Math.min(o.near, d); if (see) o.out = 0; else o.out += dt; if (see && (o.k !== 'up' || this.bare(x, y, z))) { o.seen += dt; if (o.k === 'thing' ? d < 7 : o.k === 'man' ? d < 6 : o.seen > 1.5) this.met[o.k === 'thing' ? 'thing' : o.k === 'man' ? 'who' : 'up'] += dt; }
     if (o.k === 'man') { const yaw = this.facing(o), h = wrapPi(Math.atan2(P.x - x, -(P.z - z)) - yaw); o.turn = damp(o.turn, d < 3.6 && see ? clamp(h, -1.25, 1.25) : 0, d < 3.6 ? 3.5 : 1.2, dt); }
     const past = d > was + 0.6; if (o.k === 'up' ? (o.seen > 1.5 && o.out > 1.3) || d < 3 || o.t > 90 : (past && o.out > 0.12) || d > FAR + 8 || o.S < -COMB - PITCH || o.S > l.top + COMB + PITCH) { if (o.k === 'man' && past && o.seen > 2 && d < 12) this.lost = { x, z, t: G.time }; this.who = null; }
   }
