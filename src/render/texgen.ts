@@ -242,6 +242,9 @@ const LAYER_SRC: string[] = [
   /* 43 */ `// snow that has been lying for a while: soft, a little sunken, and made of grains when one comes close
     float a = fbm(uv,vec2(5.),3,3.), b = fbm(uv,vec2(21.),3,7.), d = fbm(uv,vec2(90.),2,11.), g = h1(floor(uv*1024.),3.), e = h1(floor(uv*512.),9.);
     c = vec3(.5)*(1.+a*.030+b*.028+d*.03+(g-.5)*.05+(e-.5)*.05); c *= mix(vec3(1.),vec3(.965,.985,1.02),smoothstep(-.1,.5,-b)); h = a*3.4+b*1.5+d*.34+(e-.5)*.22; r = .95;`,
+  /* 44 */ `// sheet metal in folds: flat at the back, flat in front, ten centimetres from one to the next. Standing up it is a wall, lying on its side it is a door
+    float f = fract(uv.x*12.), n = fbm(uv,vec2(5.),3,4.), o = fbm(uv,vec2(3.,70.),3,9.), up = smoothstep(.10,.27,f)*(1.-smoothstep(.73,.90,f));
+    c = vec3(.5)*(1.02+.045*n+.02*o)*mix(.88,1.,up); h = 13.*up+.35*n; r = .5+.12*n;`,
 ];
 /** colour and height, or roughness, of one material */
 export const layerSource = (i: number) => `precision highp float; precision highp int; in vec2 vUv; uniform float uWhich; out vec4 o0;

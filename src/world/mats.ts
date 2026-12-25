@@ -7,9 +7,9 @@ export const L = {
   veneer: 8, hotelcarpet: 9, damask: 10, vct: 11, fabric: 12, metal: 13, turf: 14, brick: 15, siding: 16,
   stucco: 17, kids: 18, terrazzo: 19, fur: 20, stripes: 21, bigtile: 22, foliage: 23,
   mosaic: 24, glaze: 25, cloud: 26, plank: 27, shingle: 28, paving: 29, tarmac: 30, net: 31, aircarpet: 32, slat: 33,
-  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40, panel: 41, shower: 42, snow: 43,
+  subway: 34, ballast: 35, tactile: 36, cinecarpet: 37, pleat: 38, hide: 39, sand: 40, panel: 41, shower: 42, snow: 43, rib: 44,
 } as const;
-export const LAYERS = 44;
+export const LAYERS = 45;
 
 export interface Mat {
   name: string; layer: number;
@@ -130,11 +130,11 @@ export const M = {
   pFabric: def('pFabric', L.fabric, 0xbababa, { stain: 0.3, sheen: 0.5, scale: 2 }),
   pFur: def('pFur', L.fur, 0xbababa, { stain: 0.4, sheen: 0.8, scale: 2 }),
   pPlastic: def('pPlastic', L.paint, 0xbababa, { stain: 0.1, rough: 0.3, nrm: 0.15 }),
-  pWall: def('pWall', L.siding, 0xc4c6be, { stain: 0.9 }),
+  /* corridors between units: sheet metal in deep folds. The doors are made of it too, lying on its side */ ribWall: def('ribWall', L.rib, 0xdfe1df, { rough: 0.44, nrm: 0.95, stain: 0.22, skirt: 0.1, skirtCol: hex(0x83898c) }),
   turf: def('turf', L.turf, null, { free: 1, sheen: 0.4, nrm: 1.2 }),
   foliage: def('foliage', L.foliage, null, { stain: 0.2 }),
   woodPanel: def('woodPanel', L.veneer, null, { skirt: 0.14, skirtCol: DARKWOOD, stain: 0.5 }),
-  bigTile: def('bigTile', L.bigtile, 0xc4c1b4, { rough: 0.3, nrm: 0.8, stain: 0.6 }),
+  storeFloor: def('storeFloor', L.concrete, 0x9b9c99, { free: 1, rough: 0.22, nrm: 0.3, stain: 0.4 }),
   paintTeal: def('paintTeal', L.paint, 0x7fa39b, { skirt: 0.12, skirtCol: BLACKV }),
   paintPink: def('paintPink', L.paint, 0xd0a49a, { skirt: 0.12, skirtCol: WHITE }),
   carpetBlue: def('carpetBlue', L.carpet, 0x3f86a8, { free: 1, sheen: 0.6, nrm: 1.1 }),

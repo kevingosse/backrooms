@@ -35,4 +35,5 @@ import './props_left.ts';
 import './props_weather.ts';
 import './props_sun.ts';
 import './props_snow.ts';
+import './props_store.ts';
 export { PROPS, buildProp } from './registry.ts';
