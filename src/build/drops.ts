@@ -22,7 +22,7 @@ export function drops(s: Sheet, m: MeshResult): Rain | undefined {
   // whatever stands or hangs in the way, seen from above
   const wrap = (x: number, z: number): number => { if (t) { x = t.x + ((((x - t.x) % t.w) + t.w) % t.w); z = t.z + ((((z - t.z) % t.h) + t.h) % t.h); } return x < 0 || z < 0 || x >= s.w || z >= s.h ? -1 : at[z * s.w + x]; }, first = m.vb.byteLength / VSTRIDE - m.propMeshes.reduce((a, p) => a + p.vCount, 0), pv = m.pv;
   for (const q of m.propMeshes) {
-    if (s.props[q.prop].p.go /* somebody walks about with it, see game/rain.ts */ || !q.cells.some((c) => wrap(c % s.w, (c / s.w) | 0) >= 0)) continue;
+    if (s.props[q.prop].p.go /* somebody walks about with it, see game/rain.ts */ || s.props[q.prop].type === 'yardlamp' /* so small, and so high up: it has closed again below it */ || !q.cells.some((c) => wrap(c % s.w, (c / s.w) | 0) >= 0)) continue;
     for (const [from, n] of [[q.iStart, q.iCount], [q.rStart, q.rCount], [q.wStart, q.wCount]]) for (let i = from; i < from + n; i += 3) {
       const a = (m.ib[i] - first) * 3, b = (m.ib[i + 1] - first) * 3, c = (m.ib[i + 2] - first) * 3, ax = pv[a], az = pv[a + 2], bx = pv[b], bz = pv[b + 2], cx = pv[c], cz = pv[c + 2], D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(D) < 1e-7) continue;
       // an edge that lies exactly under a hole counts, whichever way the numbers are rounded: 1 mm

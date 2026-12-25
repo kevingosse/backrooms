@@ -66,6 +66,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 | `node test/left.mjs out.jpg [chair,door,…]` | comes in while something is still moving, for each of the things that can: does it come to rest exactly the way it was built, and is nobody put anywhere else while they could see it move? Also walks through a door that swings, and watches the seats of a cinema until the film is over |
 | `node test/rain.mjs out.jpg [bound,step,spot,red,baro,thunder,cloud] [seed]` | stands in the rain and walks in it: does it stop with them, go up again, fall into step, and does whoever comes to see them stay out of reach of every exchange of places? Then the barometer, the thunder, and the cloud from three sides |
 | `node test/sun.mjs out.jpg [seed]` | looks up and down in the hall with half a sun: is there somebody in the ceiling, nobody on the floor, do they only move while nobody looks, and does it end the way it should? |
+| `node test/snow.mjs out.jpg [seed 8]` | walks through the hall with the snow: is there a track, does it lead to somebody, do they go when one comes close, does what one walks into come down and stay down, and can nobody be moved while any of that is in view? |
 | `node test/early.mjs out.jpg [seed]` | goes in at once, before everything can be drawn: does what is missing stay away while it is looked at, and is it there the next time? |
 | `node test/wake.mjs out.jpg [area:seed]` | stands still in shallow water until somebody comes: are there rings where nobody is, do they only show in the water, do they stop in front of the player and go on past them, and is nobody there afterwards? |
 | `node test/glass.mjs out.jpg 0,2` | walks into the mirror and out again, frame by frame: does the one in which it happens stand out? `node test/panes.mjs 1 40` is a long walk into every mirror on the way (`MARK=1`: with the room of the mirror as the first one that keeps happening) |
@@ -82,7 +83,7 @@ They need Chrome, and some also run in Firefox. They stay out of your way: no ma
 
 ## Tools
 
-Those that end in `.ts` ask the generator and need no browser: `node tools/run.mjs tools/plan.ts …`. Those that end in `.mjs` take pictures or measure in one. The first line of each file says what it wants to know. Areas are numbers from 0 to 16, in the order of `src/gen/biomes.ts`.
+Those that end in `.ts` ask the generator and need no browser: `node tools/run.mjs tools/plan.ts …`. Those that end in `.mjs` take pictures or measure in one. The first line of each file says what it wants to know. Areas are numbers from 0 to 17, in the order of `src/gen/biomes.ts`.
 
 | | |
 |---|---|
