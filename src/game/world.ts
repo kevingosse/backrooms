@@ -76,7 +76,7 @@ export class World {
       const s = p.spec, again = this.places.has(p.id) && !s.own && !s.drift && ++p.tries < (s.lift ? 2 : 5); if (!this.places.has(p.id)) return;
       /* a room that does not fit is one thing, and something that broke another: that has to be seen, even if the next try works */ if (/(Type|Range|Reference)Error/.test(String(m.error))) console.error('sheet broke: ' + m.error);
       // nobody has seen it yet, so it may as well be another place. Unless it is a new version of one that exists: that has to be the same place or nothing
-      if (again) { this.refused.push(String(m.error)); p.spec = { ...s, seed: hashInts(s.seed, p.tries, 41), ...(s.kin && p.tries > 1 ? { kin: s.kin.slice(0, -1) } : {}) }; this.jobs.push({ p, prio: 8 }); this.pump(); return; }
+      if (again) { this.refused.push(String(m.error)); p.spec = { ...s, seed: hashInts(s.seed, p.tries, 41), ...(s.kin && p.tries > 1 ? { kin: s.kin.slice(0, -1) } : {}), /* one corridor in two hundred has so many bends that no hall without walls has room for it, wherever it is put */ ...(s.field && s.entry && /\D40x field entry/.test(String(m.error)) ? { field: undefined } : {}) }; this.jobs.push({ p, prio: 8 }); this.pump(); return; }
       p.failed = true; if (s.lift) this.refused.push(String(m.error)); else console.error('sheet failed: ' + m.error); return; // not every room can be copied, and then it is not
     }
     if (!this.places.has(p.id)) return; // evicted while building
