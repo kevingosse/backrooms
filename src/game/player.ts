@@ -32,7 +32,7 @@ export class Player {
   step = 0; pace = 0; lane: Col | null = null; laneAt = 0; /** they stand on the plate at one of its ends */ plate = false;
   /** wings of a door that they push, or that push them. See rotor.ts */ mill: ((h: number, wx: number, wz: number) => void) | null = null;
   /** they see themselves in it: then they cannot get closer than this (m), for they are in their own way. And somebody they cannot walk through, see double.ts */
-  self = 0; met: [number, number] | null = null; /** things that go about and are in the way wherever they are at the moment: x, z, and how large they are. See dance.ts */ round: [number, number, number][] = []; private gap = 0;
+  self = 0; met: [number, number] | null = null; /** things that go about and are in the way wherever they are at the moment: x, z, how large they are, and how fast they go if they are being pushed. See dance.ts and deep.ts */ round: [number, number, number, number?, number?][] = []; /** where they would like to go, and how fast (m/s) */ want: [number, number] = [0, 0]; private gap = 0;
   onStep: (strength: number) => void = () => {}; onLand: (v: number) => void = () => {};
 
   get eye(): number { return this.eyeY + Math.sin(this.bob * 2) * 0.017 * this.bobAmp * this.size + this.sway; }
@@ -47,7 +47,7 @@ export class Player {
     const depth = waterY != null ? clamp(waterY - this.y, 0, 1.4) : 0; this.wade = depth;
     const k0 = this.size, max = (i.run ? 4.3 : 2.25) * k0 ** 0.62 * (1 - 0.42 * Math.min(1, depth / 0.9 / k0)), l = Math.hypot(i.fwd, i.side) || 1, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const f = i.fwd / Math.max(1, l), sd = i.side / Math.max(1, l), hill = this.uphill(s, sy * f + cy * sd, -cy * f + sy * sd), tx = (sy * f + cy * sd) * max * hill, tz = (-cy * f + sy * sd) * max * hill, acc = !this.grounded && s.deep && (f || sd) ? 40 : f || sd ? 9 : 11; /* whoever falls past a floor has to be quick */
-    this.vx = damp(this.vx, tx, acc, dt); this.vz = damp(this.vz, tz, acc, dt);
+    this.want = [tx, tz]; this.vx = damp(this.vx, tx, acc, dt); this.vz = damp(this.vz, tz, acc, dt);
     const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, all = glasses(s); this.through = null;
     for (let k = 0; k < n; k++) { this.x += (this.vx + this.cx) * h; this.z += (this.vz + this.cz) * h; this.pane = all.length ? this.facing(all) : null; this.mill?.(h, tx, tz); this.resolve(b, s); this.vertical(b, s, h); if (this.pane) this.enter(this.pane); else this.gap = this.self; this.cx = damp(this.cx, this.goX, 7, h); this.cz = damp(this.cz, this.goZ, 7, h); }
     const sp = Math.hypot(this.vx, this.vz); this.speed = sp;
@@ -105,7 +105,7 @@ export class Player {
     if (this.bar) this.pushBox(...this.bar);
     if (s.spiral) { const p = fence(s.spiral, this.x, this.z, this.y, rad, STEP, body); if (p) { const nx = p[0] - this.x, nz = p[1] - this.z, l = Math.hypot(nx, nz); this.x = p[0]; this.z = p[1]; if (l > 1e-6) this.slide(nx / l, nz / l); } }
     if (this.met) { const dx = this.x - this.met[0], dz = this.z - this.met[1], d = Math.hypot(dx, dz), r = 0.19 + rad; if (d < r && d > 1e-5) { const k = Math.min(r - d, 0.02); this.x += (dx / d) * k; this.z += (dz / d) * k; this.slide(dx / d, dz / d); } } // it is not hard, only there
-    for (const [x, z, R] of this.round) { const dx = this.x - x, dz = this.z - z, d = Math.hypot(dx, dz), r = R + rad; if (d < r && d > 1e-5) { const k = Math.min(r - d, 0.09); this.x += (dx / d) * k; this.z += (dz / d) * k; this.slide(dx / d, dz / d); } }
+    for (const [x, z, R, gx = 0, gz = 0] of this.round) { const dx = this.x - x, dz = this.z - z, d = Math.hypot(dx, dz), r = R + rad; if (d < r && d > 1e-5) { const k = Math.min(r - d, 0.09); this.x += (dx / d) * k; this.z += (dz / d) * k; this.vx -= gx; this.vz -= gz; this.slide(dx / d, dz / d); this.vx += gx; this.vz += gz; } }
     const c = cz * s.w + cx; if (c < 0 || c >= b.colStart.length - 1) return;
     for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
       const o = b.col[b.colList[i]]; if (o.lane || o.y0 >= this.y + body || (o.y1 <= this.y + STEP && o.y1 + body <= ceilAt(s, c, this.x, this.z) / 100)) continue; /* a step that leads into the ceiling is a wall */ if (this.pane && this.beyond(o.x, o.z)) continue;

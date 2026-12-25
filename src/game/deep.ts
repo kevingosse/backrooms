@@ -150,23 +150,29 @@ export class Deep {
   private chair(o: Shaft, q: State, t: Thing, dt: number): void {
     const P = this.G.P, D = this.G.cur.s!.deep!, r = this.r, p = t.at, was = p[1];
     if (t.how === 0) {
-      const dx = p[0] - P.x, dz = p[2] - P.z, d = Math.hypot(dx, dz), w = 0.25 + WIDE + 0.035; P.round = [...P.round, [p[0], p[2], WIDE]];
-      if (d < w && d > 1e-4 && P.y > -0.2) {
-        const k = Math.min(w - d, SLIDES * dt), nx = dx / d, nz = dz / d; let x = p[0] + nx * k, z = p[2] + nz * k; for (let i = 0; i < 2; i++) for (const [a, b, e] of this.against(x, z, CHAIR, WIDE + 0.03)) { x += a * e; z += b * e; }
-        const l = Math.hypot(x - p[0], z - p[2]); if (l > 1e-5) { t.q = qturn(t.q, 0, -(P.vx * -nz + P.vz * nx) * dt * 0.9, 0); p[0] = x; p[2] = z; if ((q.scrape -= dt) <= 0) { q.scrape = 0.15; this.say('scrape', [x, 0.05, z], clamp(l / dt / SLIDES, 0.2, 1)); } }
+      const dx = p[0] - P.x, dz = p[2] - P.z, d = Math.hypot(dx, dz), sp = Math.hypot(...P.want); t.v = [0, 0, 0];
+      if (d < 0.25 + WIDE + 0.035 && d > 1e-4 && P.y > -0.2 && sp > 0.05) {
+        // whoever walks straight into it takes it along, no faster than it slides, and it comes round until it is in front of them. Otherwise they only brush against it
+        const ux = P.want[0] / sp, uz = P.want[1] / sp, c = dx * ux + dz * uz, go = Math.min(sp, SLIDES), lx = dx - c * ux, lz = dz - c * uz; let x = p[0], z = p[2];
+        if (c > 0.5 * d) { x += (ux * go - lx * 2.4) * dt; z += (uz * go - lz * 2.4) * dt; } else if (c > 0) { const k = Math.min(0.26 + WIDE - d, SLIDES * dt); if (k > 0) { x += (dx / d) * k; z += (dz / d) * k; } }
+        for (let i = 0; i < 2; i++) for (const [a, b, e] of this.against(x, z, CHAIR, WIDE + 0.03)) { x += a * e; z += b * e; }
+        const l = Math.hypot(x - p[0], z - p[2]); if (l > 1e-5) { t.q = qturn(t.q, 0, (lx * uz - lz * ux) * l * 5, 0); t.v = [(x - p[0]) / dt, 0, (z - p[2]) / dt]; p[0] = x; p[2] = z; if ((q.scrape -= dt) <= 0) { q.scrape = 0.15; this.say('scrape', [x, 0.05, z], clamp(l / dt / SLIDES, 0.2, 1)); } }
         const e = this.over(o, x, z); if (e > -0.1) { const [a, b, c, f] = o.box, m = [x - a, c - x, z - b, f - z], i = m.indexOf(Math.min(...m)), ux = [1, -1, 0, 0][i], uz = [0, 0, 1, -1][i], back = -Math.min(...m); t.how = 1; t.tip = { x: x + ux * back, z: z + uz * back, ux, uz, a: 0, va: 0.9, back, q: t.q }; this.met.chair++; this.say('tips', p); }
       }
-      return;
+      P.round = [...P.round, [p[0], p[2], WIDE, t.v[0], t.v[2]]]; return;
     }
     t.lit = Math.min(1, t.lit + dt * 3);
     if (t.how === 1) {
-      const e = t.tip!; e.va += (13 * Math.sin(e.a - e.back / CHAIR) + 1.8) * dt; e.a += e.va * dt; const S = Math.sin(e.a), C = Math.cos(e.a), a = -e.back * C + CHAIR * S, b = e.back * S + CHAIR * C; t.at = [e.x + e.ux * a, b, e.z + e.uz * a]; t.q = qturn(e.q, e.uz * e.a, 0, -e.ux * e.a);
+      const e = t.tip!; if (e.a < 0.7) P.round = [...P.round, [e.x - e.ux * e.back, e.z - e.uz * e.back, WIDE * (1 - e.a)]]; e.va += (13 * Math.sin(e.a - e.back / CHAIR) + 1.8) * dt; e.a += e.va * dt; const S = Math.sin(e.a), C = Math.cos(e.a), a = -e.back * C + CHAIR * S, b = e.back * S + CHAIR * C; t.at = [e.x + e.ux * a, b, e.z + e.uz * a]; t.q = qturn(e.q, e.uz * e.a, 0, -e.ux * e.a);
       if (e.a > 1.1) { t.how = 2; t.w = [e.uz * e.va, r.range(-0.4, 0.4), -e.ux * e.va]; const v = b * e.va + 0.55; t.v = [e.ux * v, -a * e.va, e.uz * v]; t.tip = undefined; } return;
     }
     const n = Math.max(1, Math.ceil(dt / 0.01)), h = dt / n, [a, b, c, d] = o.box, mx = (a + c) / 2, mz = (b + d) / 2, lx = (c - a) / 2 - 0.56, lz = (d - b) / 2 - 0.56;
     for (let i = 0; i < n; i++) {
       const p = t.at, v = t.v; v[1] = Math.max(v[1] - G0 * h, -FASTEST); const ex = p[0] - mx, ez = p[2] - mz, k = Math.exp(-0.7 * h); v[0] = (v[0] - Math.sign(ex) * Math.max(0, Math.abs(ex) - lx) * 22 * h) * k; v[2] = (v[2] - Math.sign(ez) * Math.max(0, Math.abs(ez) - lz) * 22 * h) * k;
-      if (!P.grounded && P.y < 0.9 && this.run + 1 > 0) { const dx = p[0] - P.x, dz = p[2] - P.z, d = Math.hypot(dx, dz) || 1e-3; let y = p[1] - P.y; y -= D.high * Math.round((y - 0.9) / D.high); if (d < 0.72 && y > -0.5 && y < 2.2) { v[0] += (dx / d) * (0.72 - d) * 40 * h; v[2] += (dz / d) * (0.72 - d) * 40 * h; } }
+      if (!P.grounded && this.over(o, P.x, P.z) > -0.2) { // it makes room for them. They are on the other side of the opening one storey further down, and as long as they do not fall as fast as it does they are on either side by turns: so it goes where it is in the way on neither
+        const px = P.x - mx, pz = P.z - mz, m = Math.hypot(px, pz), e = Math.hypot(ex, ez) || 1; let qx = m > 0.15 ? -pz / m : ex / e, qz = m > 0.15 ? px / m : ez / e; if (qx * ex + qz * ez < 0) { qx = -qx; qz = -qz; } const f = Math.min(lx / Math.max(0.01, Math.abs(qx)), lz / Math.max(0.01, Math.abs(qz)));
+        v[0] += ((qx * f - ex) * 40 - v[0] * 8) * h; v[2] += ((qz * f - ez) * 40 - v[2] * 8) * h;
+      }
       for (let j = 0; j < 3; j++) p[j] += v[j] * h; const w = Math.hypot(...t.w); if (w > 1.3) for (let j = 0; j < 3; j++) t.w[j] *= 1 - 0.8 * h * (1 - 1.3 / w); t.q = qturn(t.q, t.w[0] * h, t.w[1] * h, t.w[2] * h); if (p[1] < -D.thick / 2) this.again(t, D);
     }
     this.past(t, was);
