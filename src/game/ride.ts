@@ -80,7 +80,7 @@ export class Ride {
   private deep(dt: number, l: Line, a: number): void {
     const G = this.G, P = G.P, S = upTo(a, l.L), f = Math.sin(P.yaw) * l.ux - Math.cos(P.yaw) * l.uz, to = Math.sign(f) || 1; void dt;
     if (!this.who && !this.seq && this.on > this.due && Math.abs(this.speed) > 0.6 && Math.abs(f) > 0.75 && !G.others.list.some((q) => q.veil > 0) && !G.showsElsewhere()) {
-      const from = S + to * FAR, i = l.lanes.findIndex((q) => q.way && q.way * this.dir === -to), own = P.lane?.lane?.way ?? 0; if (i >= 0 && l.lanes[i].way !== own && from > 1 && from < l.top - 1) { const k = this.last < 0 ? this.r.chance(0.35) : this.last === 0; this.last = k ? 1 : 0; this.who = { l, lane: i, S: this.edge(l, from, l.lanes[i].way), k: k ? 'thing' : 'man', t: 0, veil: 0, turn: 0, on: 0, phase: 0, step: 0, seen: 0, out: 0, near: 99 }; this.due = this.on + this.r.range(24, 50) * lerp(1.5, 0.7, this.dial); G.wait(30); }
+      const from = S + to * FAR, i = l.lanes.findIndex((q) => q.way && q.way * this.dir === -to), own = P.lane?.lane?.way ?? 0; if (i >= 0 && l.lanes[i].way !== own && from > 1 && from < l.top - 1) { const k = this.last < 0 ? this.r.chance(0.35) : this.last === 0; this.last = k ? 1 : 0; this.who = { l, lane: i, S: this.edge(l, from, l.lanes[i].way), k: k ? 'thing' : 'man', t: 0, veil: 0, turn: 0, on: 0, phase: 0, step: 0, seen: 0, out: 0, near: 99 }; this.due = this.on + this.r.range(70, 120) * lerp(1.4, 0.7, this.dial); G.wait(30); }
     }
     if (!this.seq && !this.who && !this.tried.has(G.cur.id) && P.lane?.lane?.way && this.on > 17 && S > 12 && S < l.top - 12) { this.tried.add(G.cur.id); if (this.r.chance((this.met.turned ? 0.25 : 0.55) * lerp(0.6, 1.3, this.dial))) { const t = this.r.range(2.6, 4.2); this.seq = { t: 0, at: [t, t + this.r.range(7, 12), 0], k: 0 }; this.seq.at[2] = this.seq.at[1] + this.r.range(1.6, 3); this.met.turned++; } }
   }
@@ -112,9 +112,10 @@ export class Ride {
     const p = s.props[g.b.propMeshes[i].prop], [x, y, z] = this.spot(o.l, o.l.lanes[o.lane].u, o.S); return m.set(i, { pin: [p.x, p.y, p.z], axis: [0, 1, 0], hop: [x - p.x, y - p.y, z - p.z], a: [(p.yaw * Math.PI) / 180 - this.facing(o)], all: true });
   }
   /** nobody is there in any other place */
-  inTheWay(b: Place): boolean { const o = this.who; return !!o && b !== this.G.cur && this.sees(...this.spot(o.l, o.l.lanes[o.lane].u, o.S, o.on)); }
-  /** they are to be put back once more, or whoever is coming would never get here */
-  get busy(): boolean { return !!this.who && this.who.near > 4; }
+  inTheWay(b: Place): boolean { const G = this.G, o = this.who; if (b === G.cur) return false; if (G.R.backlit > 0 && G.cur.s!.tags.run && this.hung(G.cur.s!).some((c) => G.vis.has(c))) return true; return !!o && this.sees(...this.spot(o.l, o.l.lanes[o.lane].u, o.S, o.on)); }
+  /** the cells with a picture on the wall. What is on it is on none anywhere else */
+  private walls = new WeakMap<Sheet, number[]>();
+  private hung(s: Sheet): number[] { let l = this.walls.get(s); if (!l) this.walls.set(s, (l = s.props.filter((p) => p.type === 'filmframe').map((p) => Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL + 0.2 * Math.sin((p.yaw * Math.PI) / 180))))); return l; }
   moved(T: Iso, a: Place, b: Place): void {
     if (a !== b || a.s!.tile) { this.who = null; this.lost = null; return; } const o = this.who, l = o?.l ?? this.lines(a.s!)[0]; if (!l) return; const d = (T.tx * CELL * l.ux + T.tz * CELL * l.uz) / COS; if (o) o.S += d; if (this.lost) { this.lost.x += T.tx * CELL; this.lost.z += T.tz * CELL; }
   }

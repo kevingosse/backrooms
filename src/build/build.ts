@@ -25,6 +25,9 @@ function onFloor(s: Sheet, m: MeshResult, d: Float32Array, rough: Float32Array, 
   return o;
 }
 
+/** how light it is in a room, on the average */
+function mean(s: Sheet, light: Float32Array, id: number): number { let v = 0, n = 0; for (let c = 0; c < s.w * s.h; c++) if (s.open[c] && s.room[c] === id) { v += light[c]; n++; } return n ? v / n : 0; }
+
 export function finishSheet(s: Sheet, genMs = 0): Built {
   const t0 = Date.now();
   const m = buildMesh(s);
@@ -35,8 +38,8 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   const way = flood({ sheet: s, col, colStart, colList }, s.hinges.flatMap((h) => h.cells.map((c): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL])), true);
   if (s.tile) { const t = s.tile; [col, colStart, colList] = shapes(m, (c) => { const x = c % s.w, z = (c / s.w) | 0; return x > t.x - 4 && z > t.z - 4 && x < t.x + t.w + 3 && z < t.z + t.h + 3; }, n); } // nobody gets any further than that
   const b = bake(s, m), rain = drops(s, m); if (rain) wetted(s, m, rain);
-  if (s.tile) { // what is too far away to be seen has the colour of a wall in this light
-    const R = s.rooms.find((r) => r.hall), mood = moodOf(R), w = MATS[R?.wm ?? 1].avg, f = mood?.fog ?? BIOMES[R?.biome ?? 0].fog, lum = (v: ArrayLike<number>): number => v[0] * 0.25 + v[1] * 0.65 + v[2] * 0.1, h = [0, 1, 2].map((k) => (b.avg[k] + (R?.hall?.sense ? 0.05 : 0)) * w[k] * 0.75), l = lum(h), o = h.map((v, k) => Math.sqrt((v / l) * (f[k] / lum(f)))), n = l / lum(o);
+  const far = s.tags.run === 1; if (s.tile || far) { // what is too far away to be seen has the colour of a wall in this light
+    const R = s.rooms.find((r) => (far ? r.id === s.tags.loopRoom : r.hall)), mood = moodOf(R), w = MATS[R?.wm ?? 1].avg, f = mood?.fog ?? BIOMES[R?.biome ?? 0].fog, lum = (v: ArrayLike<number>): number => v[0] * 0.25 + v[1] * 0.65 + v[2] * 0.1, own = far ? mean(s, b.cellLight, R!.id) / lum(b.avg) : 1, h = [0, 1, 2].map((k) => (b.avg[k] * own + (R?.hall?.sense ? 0.05 : 0)) * w[k] * 0.75), l = lum(h), o = h.map((v, k) => Math.sqrt((v / l) * (f[k] / lum(f)))), n = l / lum(o);
     const end = mood?.end ?? 1; s.tags.haze0 = o[0] * n * end; s.tags.haze1 = o[1] * n * end; s.tags.haze2 = o[2] * n * end;
   }
   if (s.rotor) { // its wings are everywhere in it, sooner or later: they are lit as they would be on the average

@@ -142,7 +142,7 @@ export class Others {
 
   /** the further one goes, the nearer they are. One in front and one behind */
   private ahead(dt: number): One[] {
-    const G = this.G, P = G.P, s = G.cur.s!, o: One[] = [], on = P.z - this.z; this.z = P.z; if (this.laps < 2) { this.gap = 0; return o; }
+    const G = this.G, P = G.P, s = G.cur.s!, o: One[] = [], on = P.z - this.z; this.z = P.z; if (this.laps < 2 || s.tags.run) { this.gap = 0; return o; }
     if (!this.gap) this.gap = 64; else this.gap = Math.max(6.6, this.gap - 0.42 * Math.max(0, on)); const z0 = (s.tags.loopZ0 as number) * CELL + 0.3, z1 = (s.tags.loopZ1 as number) * CELL - 0.3;
     for (const k of [1, -1]) {
       const z = P.z + k * this.gap, was = this.find('ahead', String(k)), over = k > 0 ? z - z1 : z0 - z; let x = P.x, y = z, turn = 0;

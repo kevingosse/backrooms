@@ -460,7 +460,7 @@ export class Director {
   /** the corridor that is longer than it is */
   private loop(): boolean {
     const G = this.G, s = G.cur.s!, k = s.tags.loop as number | undefined; if (!k) { this.laps = 0; return false; }
-    const z = G.P.z / CELL - (s.tags.loopZ0 as number); if (z < k + 1.2 || z > k * 3.2 || this.laps >= 9) return false; const up = (s.tags.loopUp as number) || 0, what = up ? 'stairway' : 'corridor'; if (this.laps === 1 && !this.met.some((m) => m.what === what)) this.fresh(what); const T: Iso = up ? { k: 0, tx: 0, tz: -k, ty: -up } : { k: 0, tx: 0, tz: -k }; if (!G.same(G.cur, T)) return false; G.swap(G.cur, T, 'loop', 'lap ' + ++this.laps); return true;
+    const run = !!s.tags.run, z = G.P.z / CELL - (s.tags.loopZ0 as number); if (z < k + (run ? 2.2 : 1.2) || z > k * (run ? 2.8 : 3.2) || this.laps >= (run ? 4 : 9)) return false; const up = (s.tags.loopUp as number) || 0, what = run ? 'escalator' : up ? 'stairway' : 'corridor'; if (this.laps === 1 && !this.met.some((m) => m.what === what)) this.fresh(what); const T: Iso = up ? { k: 0, tx: 0, tz: -k, ty: -up } : { k: 0, tx: 0, tz: -k }; if (!G.same(G.cur, T)) return false; G.swap(G.cur, T, 'loop', 'lap ' + ++this.laps); return true;
   }
 
   /** a returning player should find that somebody has been working on it, or that it is somewhere else now */
