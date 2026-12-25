@@ -38,4 +38,5 @@ import './props_snow.ts';
 import './props_store.ts';
 import './props_horse.ts';
 import './props_third.ts';
+import './props_ride.ts';
 export { PROPS, buildProp } from './registry.ts';

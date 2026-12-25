@@ -211,6 +211,7 @@ export function buildMesh(s: Sheet): MeshResult {
       const lx = mb.ln[i * 3], lz = mb.ln[i * 3 + 2]; mb.ln[i * 3] = lx * cy - lz * sy; mb.ln[i * 3 + 2] = lx * sy + lz * cy;
     }
     for (const q of mb.spins) { const px = Math.round(X(q.x, q.z) * 20) * 8 + 4, pz = Math.round(Z(q.x, q.z) * 20) * 8 + 4, k = (v: number): number => Math.max(-3.9, Math.min(3.9, v)); for (let i = q.from; i < q.to; i++) { mb.uv[i * 2] = px + k(mb.uv[i * 2]); mb.uv[i * 2 + 1] = pz + k(mb.uv[i * 2 + 1]); } } // where the line is that they go round has to go along with them, see VS_MAIN
+    if (mb.belts.length) { const k = ((Math.round(p.yaw / 90) % 4) + 4) % 4; for (const q of mb.belts) for (let i = q.from; i < q.to; i++) mb.uv[i * 2] += 64 * k; } // which way is up
     // small inset so that something flush with a cell border does not claim the cell next door,
     // and nothing that ends inside the thickness of a wall claims the cell behind it
     for (let i = 0; i < mb.idx.length; i += 3) {

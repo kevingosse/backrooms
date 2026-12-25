@@ -3,6 +3,8 @@ import { BODY, RAD, STEP, passable } from '../world/flood.ts';
 import { Glass, beside, faces, front, glasses, seenIn } from '../world/glass.ts';
 import { fence, inShaft, overHole, tread, uphill as roundUp } from '../world/spiral.ts';
 import { clamp, damp, wrapPi } from '../core/math.ts';
+import { COS, ARC, SLOPE, tread as stepAt, upTo } from '../world/ride.ts';
+import type { Col } from '../build/mb.ts';
 import { Built } from '../build/built.ts';
 import { CELL, EYE, HALF, Sheet, ceilAt, floorAt, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 
@@ -14,7 +16,7 @@ export class Player {
   x = 0; y = 0; z = 0; // feet
   vx = 0; vz = 0; vy = 0;
   /** the floor itself is going somewhere: how fast it takes them along, and how fast it would like to */
-  cx = 0; cz = 0; private goX = 0; private goZ = 0;
+  cx = 0; cz = 0; /** how fast the floor they stand on goes (m/s) */ goX = 0; goZ = 0;
   yaw = 0; pitch = 0; roll = 0;
   /** smoothed eye height above y, absorbs steps */
   eyeY = EYE; private bob = 0; private bobAmp = 0; dist = 0; grounded = true;
@@ -25,6 +27,8 @@ export class Player {
   pane: Glass | null = null; through: Glass | null = null;
   /** something that is shut, or not open far enough: from x, z to x, z. See lift.ts. And how much higher their head is, when the floor has begun to move */
   bar: [number, number, number, number] | null = null; sway = 0;
+  /** stairs that go by themselves, see ride.ts: how far their steps have got, how fast they are (m/s). And the ones they stand on, and how far along the way that is */
+  step = 0; pace = 0; lane: Col | null = null; laneAt = 0;
   /** wings of a door that they push, or that push them. See rotor.ts */ mill: ((h: number, wx: number, wz: number) => void) | null = null;
   /** they see themselves in it: then they cannot get closer than this (m), for they are in their own way. And somebody they cannot walk through, see double.ts */
   self = 0; met: [number, number] | null = null; private gap = 0;
@@ -70,6 +74,7 @@ export class Player {
   stair = false; winding = false;
   /** how fast one gets on, compared to a level floor, going towards x,z. Up a flight of stairs is slowest */
   private uphill(s: Sheet, x: number, z: number): number {
+    if (this.lane) { this.stair = true; const a = (this.lane.yaw * Math.PI) / 180, L = this.lane.lane!.L, g = this.laneAt > 0 && this.laneAt < 2 * ARC + L ? SLOPE * (z * Math.cos(a) - x * Math.sin(a)) : 0; return 1 - Math.abs(g) * (g > 0 ? 0.62 : 0.4); }
     const X = Math.floor(this.x / CELL), Z = Math.floor(this.z / CELL), t = isOpen(s, X, Z) ? s.tilt[Z * s.w + X] : 0; this.stair = t !== 0 && slopeSteps(t) > 0; if (this.winding && s.spiral) { this.stair = true; const w = roundUp(s.spiral, this.x, this.z), g = x * w[0] + z * w[1]; return 1 - (g > 0 ? 0.34 : 0.22) * Math.abs(g); } if (!t) return 1;
     const g = (slopeRise(t) / 100 / CELL) * (x * DX[slopeDir(t)] + z * DZ[slopeDir(t)]); return 1 - Math.min(0.45, Math.abs(g) * (this.stair ? (g > 0 ? 0.76 : 0.56) : 0.6));
   }
@@ -101,7 +106,7 @@ export class Player {
     if (this.met) { const dx = this.x - this.met[0], dz = this.z - this.met[1], d = Math.hypot(dx, dz), r = 0.19 + rad; if (d < r && d > 1e-5) { const k = Math.min(r - d, 0.02); this.x += (dx / d) * k; this.z += (dz / d) * k; this.slide(dx / d, dz / d); } } // it is not hard, only there
     const c = cz * s.w + cx; if (c < 0 || c >= b.colStart.length - 1) return;
     for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
-      const o = b.col[b.colList[i]]; if (o.y0 >= this.y + body || (o.y1 <= this.y + STEP && o.y1 + body <= ceilAt(s, c, this.x, this.z) / 100)) continue; /* a step that leads into the ceiling is a wall */ if (this.pane && this.beyond(o.x, o.z)) continue;
+      const o = b.col[b.colList[i]]; if (o.lane || o.y0 >= this.y + body || (o.y1 <= this.y + STEP && o.y1 + body <= ceilAt(s, c, this.x, this.z) / 100)) continue; /* a step that leads into the ceiling is a wall */ if (this.pane && this.beyond(o.x, o.z)) continue;
       if (o.t === 1) { const dx = this.x - o.x, dz = this.z - o.z, d = Math.hypot(dx, dz), r = o.hx + rad; if (d < r && d > 1e-5) { this.x = o.x + (dx / d) * r; this.z = o.z + (dz / d) * r; this.slide(dx / d, dz / d); } continue; }
       const a = (o.yaw * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), rx = this.x - o.x, rz = this.z - o.z, lx = rx * cs + rz * sn, lz = -rx * sn + rz * cs;
       const qx = clamp(lx, -o.hx, o.hx), qz = clamp(lz, -o.hz, o.hz); let dx = lx - qx, dz = lz - qz; const d = Math.hypot(dx, dz); if (d >= rad) continue;
@@ -111,14 +116,20 @@ export class Player {
     }
   }
 
+  /** do they stand on these? Then this is how high the step is that they stand on, and they go where it goes */
+  private rides(o: Col, s: Sheet, c: number, g: number): number {
+    const l = o.lane!, a = (o.yaw * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a), rx = this.x - o.x, rz = this.z - o.z, lz = -rx * sn + rz * cs; if (Math.abs(rx * cs + rz * sn) > o.hx + 0.1 || Math.abs(lz) > o.hz) return -1e9;
+    const x = lz - l.z, y = o.y1 + stepAt(x, l.L, l.off, l.way > 0 ? this.step : l.way < 0 ? (1 - this.step) % 1 : 0); if (y > this.y + STEP + 0.001 || y < g || y + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) return -1e9;
+    this.lane = o; const at = (this.laneAt = upTo(x, l.L)), v = this.pace * l.way * (at > 0 && at < 2 * ARC + l.L ? COS : 1); this.goX = -sn * v; this.goZ = cs * v; return y;
+  }
   private vertical(b: Built, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;
     for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z) || ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz)))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
-    this.goX = this.goZ = 0; this.winding = false; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
+    this.goX = this.goZ = 0; this.winding = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
     if (c >= 0 && c < b.colStart.length - 1) for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
-      const o = b.col[b.colList[i]]; if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;
+      const o = b.col[b.colList[i]]; if (o.lane) { const g1 = this.rides(o, b.sheet, c, g); if (g1 > g) g = g1; continue; } if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;
       const a = (o.yaw * Math.PI) / 180, rx = this.x - o.x, rz = this.z - o.z, lx = rx * Math.cos(a) + rz * Math.sin(a), lz = -rx * Math.sin(a) + rz * Math.cos(a);
-      if (o.t === 1 ? Math.hypot(rx, rz) < o.hx + 0.1 : Math.abs(lx) < o.hx + 0.1 && Math.abs(lz) < o.hz + 0.1) { g = o.y1; this.goX = o.run ? Math.sin(a) * o.run : 0; this.goZ = o.run ? -Math.cos(a) * o.run : 0; }
+      if (o.t === 1 ? Math.hypot(rx, rz) < o.hx + 0.1 : Math.abs(lx) < o.hx + 0.1 && Math.abs(lz) < o.hz + 0.1) { g = o.y1; this.lane = null; this.goX = o.run ? Math.sin(a) * o.run : 0; this.goZ = o.run ? -Math.cos(a) * o.run : 0; }
     }
     if (g < -1e8) { this.vy = 0; return; }
     if (this.y > g + 0.002) { // falling, or stepping down a small riser without leaving the ground

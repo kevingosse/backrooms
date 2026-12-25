@@ -76,7 +76,7 @@ export class Watch {
     let far = 0, shut = 0; for (let i = -4; i <= 4; i++) { const a = yaw + Math.atan((i / 4.4) * tan * (4 / 3)); let d = 0.2; for (; d < 9; d += 0.2) { const X = Math.floor((x + Math.sin(a) * d) / CELL), Z = Math.floor((z - Math.cos(a) * d) / CELL); if (X < 0 || Z < 0 || X >= s.w || Z >= s.h || !V.has(Z * s.w + X)) break; } far += d / 81; if (d < 1.9) shut++; } return far - Math.max(0, shut - 1) * 0.16;
   }
   /** somewhere high up on a wall, from where one sees somebody who stands at x, z, and as much as possible of the rest of their way */
-  private aim(p: Place, x: number, z: number, way: Way, tan = TAN): Cam | null {
+  aim(p: Place, x: number, z: number, way: Way, tan = TAN): Cam | null {
     const s = p.s!, V = this.V, y0 = floorAt(s, Math.floor(z / CELL) * s.w + Math.floor(x / CELL), x, z) / 100, l: { q: number; x: number; y: number; z: number }[] = []; V.compute360(s, x, z, 9.6, 300);
     for (let i = 0; i < V.n; i++) {
       const c = V.list[i], X = c % s.w, Z = (c / s.w) | 0, h = (s.ceilH[c] - s.floorH[c]) / 100, cx = (X + 0.5) * CELL, cz = (Z + 0.5) * CELL, d = Math.hypot(cx - x, cz - z); if (d < 2.3 || d > 8.4 || h < 2.15 || s.wet[c] || Math.abs(s.floorH[c] / 100 - y0) > 1.6) continue;

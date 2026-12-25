@@ -25,6 +25,8 @@ import { WellStyle, layWell } from './well.ts';
 import { layHead } from './wind.ts';
 import { EYE as SENSOR, doze } from './doze.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
+import { shaft } from './shaft.ts';
+import { RISE } from '../world/ride.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
 import { barred, between, solid, solidOutside } from './solid.ts';
 import { SUN } from './props_sun.ts';
@@ -76,7 +78,7 @@ export interface SheetSpec {
   /** the staircase that goes round comes out of the floor here, see wind.ts */
   head?: boolean;
   /** the same corridor, but it goes up (sign 1) or down all the way: so many cm per cell, in so many steps (0: a ramp) */
-  climb?: { steps: number; rise: number; sign: number };
+  climb?: { steps: number; rise: number; sign: number; /** and it goes by itself, see world/ride.ts */ run?: number };
   /** so many more holes in the walls that only something low fits through */
   low?: number;
   /** a hall without an edge */
@@ -472,9 +474,12 @@ export function layEntry(g: Gen, e: EntrySpec, win: [number, number, number, num
 }
 
 /** corridors without an end, per area: how often one is level, how often it is a staircase, how often a ramp */
-export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8], [WEATHER]: [2.4, 1, 1.2], [STORAGE]: [3, 0.6, 1] };
+export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 1.2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8], [WEATHER]: [2.4, 1, 1.2], [STORAGE]: [3, 0.6, 1] };
+/** and how often it is stairs that go by themselves */
+export const RUNNING: Record<number, number> = { [METRO]: 3.4, [MALL]: 1.1, [AIRPORT]: 1.6, [CINEMA]: 0.6, [STREET]: 0.6, [NIGHT]: 0.6, [OFFICE]: 0.5, [MUSEUM]: 0.5 };
 /** what the next one is like: nothing for a level one */
 export function straight(biome: number, r: RNG): SheetSpec['climb'] {
+  { const [a, b, c] = STRAIGHT[biome], n = RUNNING[biome] ?? 0; if (n && r.chance(n / (a + b + c + n))) return { steps: 0, rise: RISE, sign: r.chance(0.62) ? -1 : 1, run: 1 }; } // mostly down
   const [flat, stairs, ramp] = STRAIGHT[biome], kind = r.weighted([[0, flat], [1, stairs], [2, ramp]] as const); if (!kind) return undefined; const sign = r.chance(0.65) ? 1 : -1; return kind === 1 ? { ...r.pick([{ steps: 4, rise: 60 }, { steps: 4, rise: 68 }, { steps: 3, rise: 45 }]), sign } : { steps: 0, rise: r.pick([16, 20, 24]), sign };
 }
 /**
@@ -484,32 +489,35 @@ export function straight(biome: number, r: RNG): SheetSpec['climb'] {
  * Where it climbs, every stretch is a storey: a landing and a flight of stairs, and they are put back by a storey as well.
  */
 function loopSheet(spec: SheetSpec, seed: number, tryNo: number): Sheet {
-  const up = spec.climb, flight = up ? (up.steps ? 8 : 10) : 0, PERIOD = up?.steps ? 10 : up ? 10 : 8, lead = PERIOD - flight, HEAD = 30, REP = up ? 11 : 13, N = PERIOD * REP, TAIL = 26, W = 34, H = HEAD + N + TAIL, g = new Gen(W, H, seed), s = g.s, r = g.r, must: number[] = [], B = BIOMES[spec.biome]; void tryNo;
-  s.tags.biome = spec.biome; s.tags.seed = spec.seed; const cx = 16;
+  const up = spec.climb, run = !!up?.run, deep = run && spec.biome === METRO, wide = deep ? 5 : run ? 3 : 2, LAND = run ? 4 : 0, flight = up ? (up.steps ? 8 : 10) : 0, PERIOD = up?.steps ? 10 : up ? 10 : 8, lead = PERIOD - flight, HEAD = 30, REP = run ? 9 : up ? 11 : 13, N = PERIOD * REP + (run ? 2 * LAND + 1 : 0), TAIL = 26, W = 34, H = HEAD + N + TAIL, g = new Gen(W, H, seed), s = g.s, r = g.r, must: number[] = [], B = BIOMES[spec.biome]; void tryNo;
+  s.tags.biome = spec.biome; s.tags.seed = spec.seed; const cx = deep ? 14 : run ? 15 : 16, mid = cx + (wide >> 1) - (wide & 1 ? 0 : 1);
   // the straight goes in first, everything else has to find its way to it
   const R = g.room('corridor', spec.biome, { quiet: true }), open = isSky(R.cm), day = isDay(R.cm); if (open) R.ceil = 330; else if (R.ceil > 285) R.ceil = spec.biome === AIRPORT ? 285 : 255; const train = spec.biome === METRO && !up; if (train) { R.wm = M.carWall; R.fm = M.carFloor; R.cm = M.carCeil; R.ceil = 230; }
-  for (let z = HEAD; z < HEAD + N; z++) for (let i = 0; i < 2; i++) g.open(R, cx + i, z);
+  if (deep) { R.wm = M.metroW; R.ceil = 450; } else if (run) R.ceil = 330;
+  for (let z = HEAD; z < HEAD + N; z++) for (let i = 0; i < wide; i++) g.open(R, cx + i, z);
   /** how high it is after so many cells */
-  const storey = up ? up.sign * up.rise * flight : 0, high = (o: number): number => (up ? Math.floor(o / PERIOD) * storey + up.sign * up.rise * Math.max(0, (o % PERIOD) - lead) : 0);
-  if (up) for (const c of R.cells) { const o = g.Z(c) - HEAD, q = o % PERIOD, a = high(o), b = high(o) + (q < lead ? 0 : up.sign * up.rise); s.floorH[c] = Math.min(a, b); s.ceilH[c] = s.floorH[c] + R.ceil; if (q >= lead) s.tilt[c] = slope(up.sign > 0 ? 2 : 0, up.rise, up.steps, up.rise, up.steps > 0 && q === (up.sign > 0 ? PERIOD - 1 : lead)); }
+  const storey = up ? up.sign * up.rise * flight : 0, high = (o: number): number => (run ? up!.sign * up!.rise * Math.max(0, Math.min(PERIOD * REP + 1, o - LAND)) : up ? Math.floor(o / PERIOD) * storey + up.sign * up.rise * Math.max(0, (o % PERIOD) - lead) : 0);
+  if (run) for (const c of R.cells) { const o = g.Z(c) - HEAD, a = high(o), b = high(o + 1); s.floorH[c] = Math.min(a, b); s.ceilH[c] = s.floorH[c] + R.ceil; if (a !== b) s.tilt[c] = slope(up!.sign > 0 ? 2 : 0, up!.rise, 0, up!.rise); }
+  else if (up) for (const c of R.cells) { const o = g.Z(c) - HEAD, q = o % PERIOD, a = high(o), b = high(o) + (q < lead ? 0 : up.sign * up.rise); s.floorH[c] = Math.min(a, b); s.ceilH[c] = s.floorH[c] + R.ceil; if (q >= lead) s.tilt[c] = slope(up.sign > 0 ? 2 : 0, up.rise, up.steps, up.rise, up.steps > 0 && q === (up.sign > 0 ? PERIOD - 1 : lead)); }
   for (const c of R.cells) { for (let d = 0; d < 4; d++) { const x = g.X(c) + DX[d], z = g.Z(c) + DZ[d]; if (!isOpen(s, x, z)) setEdge(s, g.X(c), g.Z(c), d, E_WALL); } s.frozen[c] = 1; }
   if (spec.entry) must.push(layEntry(g, spec.entry, [3, 3, W - 4, HEAD - 4], (x, z, d) => z + DZ[d] * 3 < HEAD - 3 && z < HEAD - 3 && Math.abs(x - cx) < 14));
   const saveH = g.H; g.H = HEAD - 1; for (let i = 0; i < 2; i++) { const h = g.makeHinge(spec.biome); if (h) must.push(s.room[h.cells[0]]); } g.H = saveH;
   // the far end: one more way out, for the stubborn
-  let far: HingeInfo | null = null; for (let i = 0; i < 40 && !far; i++) { const n0 = g.ports.length, h = g.makeHinge(spec.biome, 6, storey * REP); if (!h) continue; if (h.cells.every((c) => g.Z(c) > HEAD + N + 1)) far = h; else { g.erase(h.cells); s.hinges.pop(); g.ports.length = n0; g.rooms[g.rooms.length - 1].cells = []; const inside = new Set(h.cells); s.props = s.props.filter((p) => !inside.has(Math.floor(p.z / CELL) * W + Math.floor(p.x / CELL))); } }
+  let far: HingeInfo | null = null; for (let i = 0; i < 40 && !far; i++) { const n0 = g.ports.length, h = g.makeHinge(spec.biome, 6, high(N)); if (!h) continue; if (h.cells.every((c) => g.Z(c) > HEAD + N + 1)) far = h; else { g.erase(h.cells); s.hinges.pop(); g.ports.length = n0; g.rooms[g.rooms.length - 1].cells = []; const inside = new Set(h.cells); s.props = s.props.filter((p) => !inside.has(Math.floor(p.z / CELL) * W + Math.floor(p.x / CELL))); } }
   for (const c of R.cells) for (let d = 0; d < 4; d++) { const x = g.X(c) + DX[d], z = g.Z(c) + DZ[d]; if (!isOpen(s, x, z)) setEdge(s, g.X(c), g.Z(c), d, E_WALL); }
   if (s.hinges.length < (spec.entry ? 2 : 1)) throw new Retry('loop exits');
   // an ordinary bit of corridor joins the ways in to the head of the straight
-  const A = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: R.ceil }); g.open(A, cx, HEAD - 1); g.open(A, cx + 1, HEAD - 1); for (let i = 0; i < 2; i++) setEdge(s, cx + i, HEAD, 0, E_WIDE); g.join(A.id, R.id);
+  const low = run ? 270 : R.ceil, gate = deep ? [mid - 1, mid, mid + 1] : run ? [mid, mid + 1] : [cx, cx + 1], A = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: low }); for (const x of gate) { g.open(A, x, HEAD - 1); setEdge(s, x, HEAD, 0, E_WIDE); } g.join(A.id, R.id);
   const outside = (p: Port) => g.c(p.x + DX[p.d], p.z + DZ[p.d]), group = (f: (p: Port) => boolean) => { const m = new Map<number, number[]>(); for (const p of g.ports) if (f(p)) { const k = p.room * 8 + p.d, l = m.get(k); if (l) l.push(outside(p)); else m.set(k, [outside(p)]); } return [...m.values()]; };
   for (const t of group((p) => p.z < HEAD)) route(g, A, t, 2); must.push(A.id, R.id);
-  if (far) { const Z = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: R.ceil, floor: storey * REP }); const e = HEAD + N; g.open(Z, cx, e); g.open(Z, cx + 1, e); for (let i = 0; i < 2; i++) setEdge(s, cx + i, HEAD + N - 1, 2, E_DOOR); g.join(Z.id, R.id); for (const t of group((p) => p.z > HEAD + N)) route(g, Z, t, 2); must.push(Z.id); g.lights(Z); }
+  if (far) { const Z = g.room('corridor', spec.biome, { wm: R.wm, fm: R.fm, cm: R.cm, ceil: low, floor: high(N) }); const e = HEAD + N; for (const x of gate) { g.open(Z, x, e); setEdge(s, x, HEAD + N - 1, 2, run ? E_WIDE : E_DOOR); } g.join(Z.id, R.id); for (const t of group((p) => p.z > HEAD + N)) route(g, Z, t, 2); must.push(Z.id); g.lights(Z); }
   // furnish one stretch, repeat it
   const lamp = r.weighted(B.light.type), I = r.range(B.light.int[0], B.light.int[1]), num = 7, dc = r.pick([0xc9a67c, 0xb7a88c, 0xa98a62]), hotel = spec.biome === 3; R.light = { px: PERIOD / 2, pz: PERIOD / 2, ox: cx, oz: HEAD + 1, type: day ? 'skyglow' : open ? DIM.type : lamp, rot: 90, int: day ? SKY : open ? DIM.int : I, col: day ? 8 : open ? DIM.col : B.light.col };
   const hang = (z: number): void => { if (open && !day) g.fixture(R, DIM.type, cx + 1, z, 90, DIM.int, 1, { c: DIM.col }); else if (open) g.fixture(R, 'skyglow', cx + 1, z, 90, SKY, 1, { w: (PERIOD / 2) * CELL, l: 2 * CELL, c: 8 }); else g.fixture(R, lamp === 'slot' ? 'square' : lamp, cx + 1, z, 90, I); };
   const on = (x: number, z: number, d: number, type: string, p: Record<string, number | string>, y: number) => { const c = g.c(x, z), t = s.tilt[c], X = (x + 0.5) * CELL, Z = (z + 0.5) * CELL, yaw = (d * 90 + 180) % 360; return addProp(s, type, X + DX[d] * (CELL / 2 - HALF), Math.floor(floorAt(s, c, X, Z) + 1e-6) / 100 + y, Z, yaw, t ? { ...p, ...lean(t, slopeRise(t), yaw) } : p, { seed: 7 }); }; // on a slope the doors lean along
+  if (run) shaft(g, R, { x: cx, wide, z: HEAD, land: LAND, rep: REP, period: PERIOD, sign: up!.sign, deep, lamp, I, on, high });
   const film = { i: hashInts(seed, 77) % BILLS }, shut = { c: 0x6d1a20, k: 1, fc: 0x2a2a30 }, air = spec.biome === AIRPORT && !up, dark = hashInts(seed, 77) % 5 < 2 ? 1 : 0, q0 = hashInts(seed, 77) % 6, q1 = [0x8a4a2c, 0x3f5f7a, 0x6d3430, 0x4d6b46][hashInts(seed, 79) % 4];
-  for (let q = 0; q < REP; q++) { const z = HEAD + q * PERIOD;
+  for (let q = 0; q < (run ? 0 : REP); q++) { const z = HEAD + q * PERIOD;
     if (up?.steps && spec.biome === METRO) { // it stood still long ago, and then they took out what moved. The pictures along it are all the same one
       hang(z + 1); hang(z + 6); for (const o of [2, 4, 6, 8]) for (const d of [3, 1]) on(d === 3 ? cx : cx + 1, z + o, d, 'adframe', { i: q0, w: 0.96 }, 1.5); on(cx, z, 3, 'nameplate', { w: 1.1, i: 1 }, 1.72); on(cx + 1, z + 1, 1, 'note', { i: 41, k: 0, tilt: 0 }, 1.5); continue;
     }
@@ -533,9 +541,9 @@ function loopSheet(spec: SheetSpec, seed: number, tryNo: number): Sheet {
   if (up?.steps) g.rails(R, R.cells, 2);
   for (const p of s.props) p.fixed = true;
   if ((globalThis as unknown as { DBG?: (g: Gen) => void }).DBG) (globalThis as unknown as { DBG: (g: Gen) => void }).DBG(g);
-  prune(g, must); g.lights(A); if (train) s.tags.train = 1; Object.assign(s.tags, { loop: PERIOD, loopUp: storey, loopZ0: HEAD, loopZ1: HEAD + N, loopX: cx, loopRoom: R.id, fog: day ? 0.018 : air ? 0.014 : train ? 0.012 : 0.036 });
+  prune(g, must); g.lights(A); if (train) s.tags.train = 1; if (run) { s.tags.run = deep ? 2 : 1; s.tags.gate = HEAD; } Object.assign(s.tags, { loop: PERIOD, loopUp: storey, loopZ0: HEAD + LAND, loopZ1: HEAD + N, loopX: run ? mid : cx, loopRoom: R.id, fog: run ? 0.019 : day ? 0.018 : air ? 0.014 : train ? 0.012 : 0.036 });
   for (const Q of g.rooms) if (Q.cells.length) s.rooms.push(info(g, Q));
-  s.spawn = { x: (cx + 1) * CELL, z: (HEAD + 1.5) * CELL, yaw: Math.PI }; return s;
+  s.spawn = { x: run ? (mid + 0.5) * CELL : (cx + 1) * CELL, z: (HEAD + 1.5) * CELL, yaw: Math.PI }; return s;
 }
 
 /** parts of fragments that lie lower or higher than the rest and cannot be reached from anywhere */

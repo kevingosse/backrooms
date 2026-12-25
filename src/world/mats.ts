@@ -271,6 +271,8 @@ export const X_RIPPLE = 239;   // water in something that is not a room: what is
 export const X_VIEW = 235;     // a window that one can look out of, see render/yard.ts. uv: metres, to the right of the middle for those who look out, and up from the floor. 1: the room that is there on every floor
 export const X_RUSH = 212;     // what goes by outside the window of a train. How strongly it glows says which way: 1 or 2
 export const X_OUT = 211;      // an apron as large as the horizon, a floor below. Black: at night
+export const X_FRAME = 241;    // a picture with a lamp behind it, one of ten, see gen/shaft.ts. uv: where on the sheet of them
+export const X_STEP = 240;     // the steps of stairs that go by themselves, see world/ride.ts and gen/props_ride.ts
 export const X_BELT = 210;     // ribbed rubber that moves along v: alpha*16 is how fast, in m/s
 
 /** what the edges of steps are made of when the rest of them is `floor`. -1: there is nothing to see */
@@ -286,7 +288,7 @@ export const isRare = (m: number): boolean => m >= X_EMIT && !isSight(m) && !PLA
 const LIT = new Set([X_EMIT, X_PANEL, X_ATLASE, X_SCREEN, X_SKY, X_TV, X_OUT, X_FILM, X_BULB, X_LIVE, X_TEXT, X_CUE, X_FLAME, X_GROUND, X_TAPE, X_LIFT, X_VIEW, X_GLINT]);
 export const shines = (m: number): boolean => LIT.has(m);
 /** it has a program of its own, see render/yard.ts and render/pane.ts */
-export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE || m === X_FOIL;
+export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE || m === X_FOIL || m === X_FRAME;
 export const apart = (m: number): boolean => m === M.attic || m === M.nothing;
 /** a carpet that glows in black light is not a sky, wherever it has been put */
 export const isSky = (m: number): boolean => MATS[m].glow > 0 && MATS[m].layer === L.cloud, isDay = (m: number): boolean => isSky(m) && MATS[m].glow > 0.2;

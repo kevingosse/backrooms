@@ -3,6 +3,7 @@ import { SLANT } from './soles.ts';
 import { uvOf } from '../world/atlas.ts';
 import { GLOW } from './foil.ts';
 import { COATS, M } from '../world/mats.ts';
+import { CORNERS, PITCH, RIDE_GLSL } from '../world/ride.ts';
 
 export const VS_MAIN = `precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aUV; layout(location=3) in vec2 aLM; layout(location=4) in vec4 aC; layout(location=5) in vec4 aM;
@@ -22,6 +23,8 @@ uniform vec4 uSun; /* see render/foil.ts */
 /* the last channel is light that is not steady: a bad tube, or a film. The place one has just left may have had the other kind */
 vec3 lit(vec4 l, vec3 k){ return max(l.rgb,0.)+max(l.a,0.)*k; }
 ${SENSE_GLSL}
+${RIDE_GLSL}
+uniform float uStep; /* how far all those steps have got, on their way to where the next one was */
 out vec3 vP; out vec3 vN; out vec2 vUV; centroid out vec2 vLM; centroid out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
 void main(){
   vP = aP+vec3(uShift.x,0.,uShift.y); vN = aN.xyz; vUV = aUV; vC = aC; vM = aM; vL = vec4(0.);
@@ -51,7 +54,10 @@ void main(){
   if(aM.w>20.5&&aM.w<21.5){ /* something that floats. Which way it leans must not depend on which way the place has been turned */ vec2 g = floor(aUV/8.), d = aP.xz-g*.05; float b = floor(aM.y/32.), h = (aM.y-b*32.)*.61, a = (b<.5?1.:b<1.5?.7:.05)*(.30*sin(uTime*.16+h)+.10*sin(uTime*.41+h*2.3)), c = cos(a), s = sin(a);
     vec2 e = vec2(c*d.x-s*d.y,s*d.x+c*d.y), q = vec2(uFree.x*e.x-uFree.y*e.y,uFree.y*e.x+uFree.x*e.y), k = (b<.5?.010:b<1.5?.055:.016)*vec2(sin(uTime*(b<1.5?.93:.44)+h*1.7),sin(uTime*(b<1.5?1.11:.53)+h*2.9));
     vP.xz += e-d; vP.y += dot(q,k)+(b<.5?.0015:b<1.5?.005:.022)*sin(uTime*(b<1.5?1.3:.61)+h); vN.xz = vec2(c*vN.x-s*vN.z,s*vN.x+c*vN.z)-vec2(uFree.x*k.x+uFree.y*k.y,-uFree.y*k.x+uFree.x*k.y)*vN.y; vUV = aUV-g*8.-4.; vM.yw = vec2(0.); }
-  if(aM.w>24.5){ /* snow with nothing under it. Pin: where somebody has touched it, and how high the floor is. The first angle: how long ago (s). Each piece has its middle in the uv and how far it has to fall in aM.y, and the nearest ones come down first */ vec2 g = floor(aUV/8.)*.05;
+  if(aM.w>25.5){ /* a step of stairs that go by themselves. How far along the way it is and which way is up, how long that way is, and whether it goes up (0), down (1) or stands still (2) */ float k = floor(aUV.x/64.), s = aUV.x-k*64.-8., d = floor(aUV.y/64.), L = aUV.y-d*64., q = d<.5?uStep:d<1.5?fract(1.-uStep):0.;
+    vec2 e = rideAt(s+q*${PITCH.toFixed(6)},L)-rideAt(s,L), u = k<.5?vec2(0.,1.):k<1.5?vec2(-1.,0.):k<2.5?vec2(0.,-1.):vec2(1.,0.); vP.xz += u*e.x; vP.y += e.y; vUV = vec2(dot(aP.xz,vec2(u.y,-u.x)),s); vM.w = 0.;
+    if(q>0.){ /* and it comes into the light the next one stood in */ ivec2 b = ivec2(t)+ivec2(${CORNERS},0); if(b.x>=int(uLMSize.x+.5)) b += ivec2(-int(uLMSize.x+.5),1); float S = reach(vP.xz); vec3 n = lit(texelFetch(uLM,b,0),uLamp*S); if(uOldMix>0.){ vec4 o = texelFetch(uOld,b,0); if(o.r>=0.) n = mix(n,lit(o,uLampOld*(uIsle[0].w>.5?S:1.)),uOldMix); } vL.rgb = mix(vL.rgb,n,q); } }
+  else if(aM.w>24.5){ /* snow with nothing under it. Pin: where somebody has touched it, and how high the floor is. The first angle: how long ago (s). Each piece has its middle in the uv and how far it has to fall in aM.y, and the nearest ones come down first */ vec2 g = floor(aUV/8.)*.05;
     if(uPin.w>.5){ float h = aM.y*.01, t = uSwing[0].x-.05-length(g-uPin.xz)*.30-.09*fract(g.x*7.31+g.y*3.77), T = sqrt(h/4.905); if(t>0.){ float q = smoothstep(T,T+.13,t); vP.y -= min(4.905*t*t,h); vP.y = uPin.y+(vP.y-uPin.y)*mix(1.,.55,q); vP.xz += (aP.xz-g)*.10*q; /* it falls to pieces */ vec3 w = sin(aP.yzx*vec3(83.,67.,71.)+aP.zxy*vec3(37.,49.,41.))*q; vP += vec3(w.x*.016,(w.y-q)*.012*step(uPin.y+.004,vP.y),w.z*.016); vN = normalize(vN+w*.5); } } vM.yw = vec2(0.); }
   else if(aM.w>22.5||uPin.w>1.5){ if(uPin.w>.5){ int i = uPin.w>1.5?0:int(aM.y+.5); float a = uSwing[i>>2][i&3], c = cos(a), s = sin(a); vec3 d = aP-uPin.xyz, k = uAxis; vP += (d*c+cross(k,d)*s+k*(dot(k,d)*(1.-c)))-d+(aM.w>23.5?uHop*vec3(1.,0.,1.):uHop); vN = vN*c+cross(k,vN)*s+k*(dot(k,vN)*(1.-c)); } if(aM.w>22.5) vM.yw = vec2(0.); }
   else if(aM.w>21.5&&dot(uTurn.zw,uTurn.zw)>.5){ vec2 d = aP.xz-uTurn.xy; vP.xz += vec2(uTurn.w*d.x-uTurn.z*d.y,uTurn.z*d.x+uTurn.w*d.y)-d; vN.xz = vec2(uTurn.w*vN.x-uTurn.z*vN.z,uTurn.z*vN.x+uTurn.w*vN.z); vM.w = 0.; }
@@ -264,6 +270,9 @@ const RARE = `
       float sp = I*.15, run = smoothstep(.02,.3,sp), a = 0., b0 = 0.; vec2 g = vec2(0.); for(int i=0;i<3;i++){ float f = 2.6*pow(2.05,float(i)); vec4 z = texture(uNoise,vec3((vUV-vec2(0.,sp*uTime*(1.-.13*float(i))))*vec2(1.,mix(1.,.55,run))*f*.23+vec2(.37,.11)*float(i),uTime*(.045+.03*float(i)+.05*run)+float(i)*.29)); g += (z.xy-.5)/pow(f,.42); a += z.z/3.; b0 += z.w/3.; }
       vec3 T = normalize(cross(N0,vec3(.013,.021,1.))), B = cross(N0,T), n = normalize(N0+(T*g.x+B*g.y)*mix(.55,1.5,run)), R = reflect(-V,n); float fr = .025+.975*pow(1.-clamp(dot(V,n),0.,1.),5.), up = smoothstep(.955,.998,R.y)*smoothstep(.02,.16,length(g)), web = pow(1.-min(1.,abs(a-.5)*13.),3.), foam = run*smoothstep(.56,.70,a+.35*(b0-.5));
       ink = clamp(.17+.8*fr+.13*web+.28*up+.6*foam,0.,.94); vec3 deep = irr*vec3(.10,.24,.235), sky = irr*mix(.42,1.5,up); col = mix(deep,sky,clamp(fr*1.1+up*.7,0.,1.)); col = mix(col,irr*vec3(.80,.90,.88),clamp(web*.55+foam*.85,0.,.9)); if(ink<.004) discard; }
+    else if(id==240){ // a step that goes: ribs of metal or slats of wood, and what has got between them in all those years
+      bool slat = vM.y>.5; float f = vUV.x*(slat?70.:110.), w = fwidth(f), g = abs(fract(f)-.5)*2., gr = mix(smoothstep(.56-w,.56+w,g),.44,smoothstep(.35,1.,w)), wear = texture(uNoise,vec3(vUV.x*.9,vUV.y*.41,.63)).r; vec3 al = tint*mix(1.,slat?.16:.13,gr)*(.84+.32*wear);
+      vec3 h = normalize(V+vec3(0.,1.,0.)); col = irr*al*(.16+.84*vC.a)+irr*(slat?.02:.10)*(1.-gr)*pow(max(dot(N0,h),0.),24.)*vC.a; }
     else if(id==225){ vec3 pic; ink = art(pic); if(ink<.004) discard; col = brush(pic,irr,fp,dist); o1.a = step(.5,ink); }`;
 const surfaces = (all: boolean, sea = false, wet = false, sun = false, snow = false, sense = false): string => `precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
 in vec3 vP; in vec3 vN; in vec2 vUV; centroid in vec2 vLM; centroid in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;

@@ -16,10 +16,11 @@ export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;
 export const F_ART = 8; // a picture may be painted over it, see props_art.ts
 /** the part of something that goes round. Below that they are parts of a body */
-export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25;
+export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25, /** a step of stairs that go by themselves. See goes() */ RUNS = 26;
 
 export interface Occ { /** box, cylinder, ellipsoid, box with a round hole through it along its z */ t: 0 | 1 | 2 | 3; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** the hole: its middle, seen from the middle of the box, and its radius */ ox?: number; oy?: number; r?: number }
-export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number }
+export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number; /** it is the steps of stairs that go by themselves, see world/ride.ts: how long the straight part is, where the edges of the steps are, where it begins (along z, seen from the middle of this), and whether it goes up towards +z (1), down (-1) or stands still. y0 and y1 are how high it is where it begins */ lane?: Lane }
+export interface Lane { L: number; off: number; z: number; way: number }
 export interface LightDef {
   kind: 0 | 1; // rect, sphere
   x: number; y: number; z: number;
@@ -71,6 +72,7 @@ export class MB {
   /** where there is snow with nothing under it, seen from above, and how far it would have to fall (m). See gen/drape.ts */ falls: [number, number, number][] = [];
   /** light in the air: where there is any, seen from above. A cell it goes through looks different from one that is dark. See haze() */ airs: [number, number][] = [];
   /** only what one bumps into is wanted */ dry = false; /** everything from here on can be painted over */ fresco = false;
+  /** steps that go. The way up is along z for those who build it, and somewhere else in the place, see mesher.ts */ belts: { from: number; to: number }[] = [];
   tess = 0.22;
   /** plain: no chamfers, fewer segments. For things that stand around by the hundred */
   lo = 0;
@@ -410,6 +412,12 @@ export class MB {
   haze(x: number, z: number): this { const p = this.lp(x, 0, z); this.airs.push([p[0], p[2]]); return this; }
   /** everything built since `from` is a part that can move by itself: a seat, a leaf of a door. It stands still until somebody sets it moving, see Turn in render/renderer.ts. i: which one of them it is, if there are several */
   loose(from: number, i = 0): this { for (let k = from; k < this.verts; k++) { this.m[k * 4 + 1] = i; this.m[k * 4 + 3] = LOOSE; } return this; }
+  /** everything built since `from` is one step of stairs that go by themselves (world/ride.ts). s: how far along the way its edge is, L: how long the straight part of it is, dir: 0 it goes up, 1 down, 2 it stands still. slats: it is made of wood */
+  goes(from: number, s: number, L: number, dir: number, slats = 0): this { for (let k = from; k < this.verts; k++) { this.uv[k * 2] = s + 8; this.uv[k * 2 + 1] = L + 64 * dir; this.m[k * 4 + 1] = slats; this.m[k * 4 + 3] = RUNS; } this.belts.push({ from, to: this.verts }); return this; }
+  /** where one stands on them, and is taken along: w wide, from z0 to z1. y: how high they are where the way begins, which is at z = z */
+  occLane(cx: number, y: number, z: number, z0: number, z1: number, w: number, o: { L: number; off: number; way: number }): this {
+    const m = (z0 + z1) / 2, p = this.lp(cx, y, m); this.col.push({ t: 0, x: p[0], z: p[2], hx: w / 2, hz: (z1 - z0) / 2, yaw: this.lyaw(0), y0: p[1], y1: p[1], lane: { ...o, z: z - m } }); return this;
+  }
   /** and this stays below it, on the floor: its shadow */
   lies(from: number): this { for (let k = from; k < this.verts; k++) { this.m[k * 4 + 1] = 15; this.m[k * 4 + 3] = LIES; } return this; }
   /** the same for what lies on the water: it bobs and swings about that line, a little. n: which one of 32, so that they do not all do the same; big: 0 paper, 1 something with a bit of weight, 2 as large as furniture */
