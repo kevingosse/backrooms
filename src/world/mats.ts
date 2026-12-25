@@ -280,6 +280,9 @@ export const noseOf = (floor: number): number => NOSE.get(floor) ?? M.edgeBlack;
 /** what the shader for nearly everything knows by itself. All the rest is left to one that knows everything, takes ten times as long to get ready, and is drawn with last: see Renderer.scene */
 const PLAIN = new Set([X_EMIT, X_PANEL, X_ATLAS, X_ATLASE, X_WATER, X_MIRROR, X_VOID, X_SKY, X_SHADE, X_WORD]);
 export const isRare = (m: number): boolean => m >= X_EMIT && !isSight(m) && !PLAIN.has(m);
+/** it can be seen in the dark */
+const LIT = new Set([X_EMIT, X_PANEL, X_ATLASE, X_SCREEN, X_SKY, X_TV, X_OUT, X_FILM, X_BULB, X_LIVE, X_TEXT, X_CUE, X_FLAME, X_GROUND, X_TAPE, X_LIFT, X_VIEW]);
+export const shines = (m: number): boolean => LIT.has(m);
 /** it has a program of its own, see render/yard.ts and render/pane.ts */
 export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE || m === X_FOIL;
 export const apart = (m: number): boolean => m === M.attic || m === M.nothing;

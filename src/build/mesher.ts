@@ -45,7 +45,7 @@ export interface Face {
   px: number; py: number;
 }
 
-export interface PropMesh { prop: number; cell: number; vStart: number; vCount: number; iStart: number; iCount: number; /** the same for what only the larger shader knows */ rStart: number; rCount: number; /** the same for what one can look out of */ wStart: number; wCount: number; /** the same for what is printed on it, which is drawn after everything else: of the one kind, and of the other */ pStart: number; pCount: number; qStart: number; qCount: number; /** so thin that it has no depth of its own */ faint?: boolean; lmStart: number; cells: number[] }
+export interface PropMesh { /** it shines by itself, and is larger than the light on a smoke detector. Only known in places where the lamps go out, see game/sensor.ts */ shines?: boolean; prop: number; cell: number; vStart: number; vCount: number; iStart: number; iCount: number; /** the same for what only the larger shader knows */ rStart: number; rCount: number; /** the same for what one can look out of */ wStart: number; wCount: number; /** the same for what is printed on it, which is drawn after everything else: of the one kind, and of the other */ pStart: number; pCount: number; qStart: number; qCount: number; /** so thin that it has no depth of its own */ faint?: boolean; lmStart: number; cells: number[] }
 
 export interface MeshResult {
   vb: ArrayBuffer; ib: Uint32Array;

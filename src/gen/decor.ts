@@ -205,6 +205,14 @@ function aim(g: Gen): void {
   for (const o of q) if (!o.fixed && !o.ident && num(o.p, 'i', 260) === 30 && num(o.p, 'on', 1) && !num(o.p, 'bd', 0)) { o.p = { ...o.p, on: 0 }; o.id = propHash(o.type, o.seed, o.p); }
 }
 
+/** Where the lamps only shine for whoever moves (doze.ts): sometimes there is one sign that always shines, and next to a way in there is what somebody has written about the lamps. Whoever stands there and reads it will see what is meant */
+function asleep(D: Deco, R: Room, h: Hall): void {
+  const g = D.g, s = g.s, r = new RNG(hashInts(h.seed, 93)), l: [number, number][] = [], ways: number[] = []; for (const c of R.cells) { if (s.frozen[c]) continue; if (D.doorway(c)) ways.push(c); for (let d = 0; d < 4; d++) if (D.isWall(c, d) && !D.wall[c * 4 + d]) l.push([c, d]); }
+  const text = r.chance(0.6), near = l.filter(([c, d]) => { if (D.doorway(c) || D.taken[c] > 1 || s.wet[c] || s.tilt[c] || s.floorH[c] !== R.floor || D.isWall(c, (d + 1) & 3) || D.isWall(c, (d + 3) & 3)) return false; let n = 99; for (const w of ways) n = Math.min(n, Math.abs(g.X(w) - g.X(c)) + Math.abs(g.Z(w) - g.Z(c))); return n < 5; });
+  if (text && near.length) { const [c, d] = r.pick(near), q = D.at([c], d); D.on(q, 'slip', { t: 'LAMP|IT CAN SEE WHETHER|SOMEBODY IS THERE.|IT DOES NOT SAY WHO.', tilt: r.irange(-4, 4) }, 1.5); D.use(q); }
+  if (r.chance(0.45)) { const m = l.filter(([c, d]) => !D.wall[c * 4 + d]); if (m.length) { const [c, d] = r.pick(m); D.on(D.at([c], d), 'exitsign', { i: r.int(EXITS) }, R.floor / 100 + Math.min(2.4, R.ceil / 100 - 0.35) - D.fy(c)); D.wall[c * 4 + d] = 1; } }
+}
+
 function vast(D: Deco, R: Room, h: Hall): void {
   const r = D.r, g = D.g, s = g.s, inv = isoInv(h.L), own = new Set(R.cells), soaked = isSoaked(h); let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of R.cells) { const u = isoCX(inv, g.X(c), g.Z(c)), v = isoCZ(inv, g.X(c), g.Z(c)); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   const wrap = (v: number, n: number): number => (g.torus ? ((v % n) + n) % n : v), at = (u: number, v: number): number => { const x = Math.floor(wrap(isoPX(h.L, u, v), g.W)), z = Math.floor(wrap(isoPZ(h.L, u, v), g.H)); return x >= 0 && z >= 0 && x < g.W && z < g.H ? g.c(x, z) : -1; };
@@ -224,6 +232,7 @@ function vast(D: Deco, R: Room, h: Hall): void {
   const high = (type: string, p: PropParams, y: number): void => { const l = R.cells.flatMap((c) => (s.frozen[c] ? [] : [0, 1, 2, 3].filter((d) => D.isWall(c, d) && !D.wall[c * 4 + d]).map((d): [number, number] => [c, d]))); if (!l.length) return; const [c, d] = r.pick(l), q = D.at([c], d); D.on(q, type, p, R.floor / 100 + y - D.fy(c)); D.wall[c * 4 + d] = 1; };
   if (r.chance(0.6)) high('clock', { i: r.int(CLOCKS), a: r.int(360), a2: r.int(360), d: r.pick([0.4, 0.6, 0.9]), hands: r.chance(D.weird * 0.4) ? r.pick([0, 1, 3]) : 2 }, Math.min(R.ceil / 100 - 0.6, 2.6));
   if (h.water && r.chance(0.5)) high('exitsign', { i: r.int(EXITS) }, 2.4);
+  if (h.sense) asleep(D, R, h);
   if (h.kind === 'gallery') unfinished(D, R);
   if (R.kind !== 'hall') return;
   // as near to the middle as it gets, with nothing around it

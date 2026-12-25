@@ -13,7 +13,7 @@ import type { Game } from './game.ts';
 import type { Place } from './world.ts';
 
 /** how far it is from SAME to CHANGE (rad), and what they have not noticed */
-const OVER = 2.24, UNSEEN = new Set(['kin', 'natural', 'empty', 'push', 'new', 'drift', 'loop']);
+const OVER = 2.24, UNSEEN = new Set(['kin', 'natural', 'empty', 'push', 'new', 'drift', 'loop', 'dark']);
 /** for how long (s) a sheet is shaken, and how long it takes until it hangs still */
 const SHAKEN = 1.9, STILL = 12;
 interface Thing { i: number; x: number; y: number; z: number; yaw: number }

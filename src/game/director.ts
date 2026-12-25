@@ -18,7 +18,7 @@ import { RotorStyle, rotorStyle } from '../gen/rotor.ts';
 import { WellStyle, between, nextFloor, wellStyle } from '../gen/well.ts';
 import { COATS } from '../world/mats.ts';
 import { findAll } from '../world/match.ts';
-import { CELL, CLOSE, HingeInfo, KinLink, Sheet, Stamp, extractStamp } from '../world/sheet.ts';
+import { CELL, CLOSE, EYE, HingeInfo, KinLink, Sheet, Stamp, extractStamp } from '../world/sheet.ts';
 import { glasses } from '../world/glass.ts';
 import { blind, turns, wind } from '../world/spiral.ts';
 import { reached } from '../world/flood.ts';
@@ -268,7 +268,7 @@ export class Director {
       // having stood in its room is enough to come back to it, whether they turned round or not
       if (on || (s.room[c] === s.tags.attractorRoom && this.roomT > 1.5)) { const L = this.marks.get(at.id) ?? this.add(at.id, p); if (L.first < 0) { L.first = t; L.visits = 1; L.place = p; p.keep = true; if (L.id === 'mirror') L.odd = !!at.turned !== G.flip; this.fresh(L.id); this.glaze(p); this.rethink(p); } else if (L.place !== p && L.next !== p) { L.place.keep = false; L.place = p; p.keep = true; } L.seen = t; if (on) L.sight = t; }
     }
-    this.stare(dt); if (this.loop() || this.stairs() || this.turn() || this.lifted() || this.revolve()) return;
+    this.stare(dt); if (this.loop() || this.stairs() || this.turn() || this.lifted() || this.revolve() || this.dark()) return;
     if (this.lead() || this.pull() || this.push()) return;
     this.put(); this.drift(P.speed);
   }
@@ -367,6 +367,31 @@ export class Director {
     if (L.wanted && this.halls.length < 3 && W.pending < 3) {
       const last = this.halls[this.halls.length - 1] ?? p, old = [...W.places.values()].filter((q) => q.visited && q.g && opens(q) && !this.halls.includes(q)), q = L.rides > 2 && old.length && this.r.chance(0.25 * (1 - this.stale())) ? this.r.pick(old) : W.request(this.plan(last, undefined, undefined, false, undefined, c.style), 2); q.keep = true; this.halls.push(q);
     } L.decks = this.halls; return L.busy;
+  }
+  /**
+   * In the dark one room is like any other. Where the lamps only shine for whoever moves (game/sensor.ts), and nothing else in view does, it is black once they have stood still for long enough. The first time the light goes on again
+   * when they move, for that is what it does. After that it may be the light of somewhere else. And now and then the lamps lose them while they walk.
+   * dim: what is there then, and where they will stand
+   */
+  private dim: { l: Landmark | null; p: Place; to?: { x: number; z: number; yaw: number } | null } | null = null; private nextDark = 0; private night = false; nights = 0;
+  private dark(): boolean {
+    const G = this.G, W = G.W, p = G.cur, S = G.sensor, t = this.t, c = this.cursor, o = this.dim, off = (): void => { this.dim = null; if (!o || o.l) return; o.p.keep = false; if (o.p !== p && !o.p.visited && W.get(o.p.id) === o.p) W.drop(o.p); };
+    if (!S.inside) { if (o) off(); this.night = false; return false; } if (o && (o.p === p || o.p.failed || W.get(o.p.id) !== o.p || (o.l && this.home(o.l) !== o.p) || o.to === null)) { off(); return false; }
+    if (!o) {
+      if (!this.enabled.lure || S.stay < 2 || W.pending > 2) return false; const l = [...this.marks.values()].filter((q) => q.first >= 0 && t - q.seen > Math.max(40, this.away(q) * 0.6) && !!this.home(q).g && this.home(q) !== p);
+      if (l.length && this.r.chance(0.85 * (1 - this.stale(20)))) { const m = this.r.weighted(l.map((q) => [q, 1 / Math.pow(1 + q.pulls, 1.3)] as const)); this.dim = { l: m, p: this.home(m) }; } else { const q = W.request(this.plan(p), 2); q.keep = true; this.dim = { l: null, p: q }; } return false;
+    }
+    if (!o.p.g) return false; if (o.to === undefined) o.to = this.land(o.p); const to = o.to; if (!to) return false; const moves = G.P.speed > 0.35; let now = false;
+    if (S.lost) now = S.black > 1.2; else if (moves) { now = this.night && S.black > 1 && this.nights++ > 0 && t > this.nextDark; this.night = false; } else if (S.black > 1) this.night = true;
+    if (!now) { if (moves && !S.lost && !S.busy && t > this.nextDark && S.stay > lerp(80, 28, c) && S.way > 25 && (c >= 0.8 || this.susp < lerp(1.1, 3.5, c)) && G.P.size === 1 && S.bare()) S.lose(4.5); return false; }
+    if (G.P.size !== 1) return false; const { l, p: b } = o; this.dim = null; if (!l) b.keep = false; this.nextDark = t + lerp(420, 150, c) * this.r.range(0.7, 1.4); this.nextPull = Math.max(this.nextPull, t + 25); this.nextLead = Math.max(this.nextLead, t + 25); this.nextDrift = Math.max(this.nextDrift, t + 20); G.appear(b, to, l ? l.id : BIOMES[b.spec.biome].name);
+    if (l) { if (b === l.next) this.arrive(l); l.pulls++; l.visits++; l.seen = t; this.pulls++; this.owed = 0; this.armed = false; } else this.ledOn++; this.say(`the light was off for a moment: ${l ? l.id : BIOMES[b.spec.biome].name}`); return true;
+  }
+  /** where whoever wakes up there would best be: in front of the thing, if there is one */
+  private land(b: Place): { x: number; z: number; yaw: number } | null {
+    const s = b.s!, G = this.G, a = b.spec.attractor, cells = a && a.rev < 1000 ? this.thing(s) : [], first = { x: s.spawn.x, z: s.spawn.z, yaw: s.spawn.yaw }; if (!cells.length) return first; let mx = 0, mz = 0; for (const c of cells) { mx += ((c % s.w) + 0.5) * CELL / cells.length; mz += (((c / s.w) | 0) + 0.5) * CELL / cells.length; } const l: [number, number, number, number, number][] = [];
+    for (const c of this.goodCells(s)) { const x = ((c % s.w) + 0.5) * CELL, z = (((c / s.w) | 0) + 0.5) * CELL, d = Math.hypot(mx - x, mz - z); if (s.tilt[c] || s.wet[c] || d < 2.3 || d > 8 || !reached(b.g!.b.way, s.w, x, z)) continue; l.push([Math.abs(d - 4.3) + 1.2 * this.r.next(), x, z, Math.atan2(mx - x, -(mz - z)), s.floorH[c] / 100]); }
+    l.sort((p, q) => p[0] - q[0]); for (const [, x, z, yaw, y] of l.slice(0, 10)) { this.V.compute(s, x, z, y + EYE, yaw, 0, G.tanV, G.aspect, 24); let n = 0; for (const c of cells) if (this.V.has(c)) n++; if (n >= Math.min(3, cells.length * 0.4)) return { x, z, yaw: yaw + this.r.range(-0.22, 0.22) }; } return first;
   }
   /** The stairwell. One floor of it is like any other, so what is behind the door upstairs can be any place that has one. Or this one, again */
   private floor: Place | null = null; private climbed = 0; /** floors in a row that were nothing new */ private same = 0; private went = 0;

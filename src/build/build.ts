@@ -4,12 +4,12 @@ import { flood } from '../world/flood.ts';
 import { CELL, computeDescriptors, Sheet } from '../world/sheet.ts';
 import { BIOMES } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
-import { MATS } from '../world/mats.ts';
+import { MATS, shines } from '../world/mats.ts';
 import { bake } from './bake.ts';
 import { Built } from './built.ts';
 import { drops, wetted } from './drops.ts';
 import { fields } from '../world/cloud.ts';
-import { LOOSE, type Col } from './mb.ts';
+import { LOOSE, SENSE, type Col } from './mb.ts';
 import { ATLAS_W, K_FLOOR, MeshResult, VSTRIDE, buildMesh } from './mesher.ts';
 
 /** what one can bump into, by cell */
@@ -43,7 +43,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     const w = m.propMeshes.filter((q) => s.props[q.prop].type === 'rotorwing'), at = (q: number, j: number): number => (m.vertRow * ATLAS_W + w[q].lmStart + j) * 4;
     if (w.length) for (let j = 0; j < w[0].vCount; j++) for (let k = 0; k < 4; k++) { let v = 0; for (let q = 0; q < w.length; q++) v += b.data[at(q, j) + k] / w.length; for (let q = 0; q < w.length; q++) b.data[at(q, j) + k] = v; }
   }
-  lower(s, m, b.data);
+  lower(s, m, b.data); if (s.tags.film === SENSE) shine(m);
   const lm = new Uint16Array(b.data.length), nimbus = s.props.find((p) => p.type === 'cloud');
   for (let i = 0; i < lm.length; i++) { const v = b.data[i]; lm[i] = v === 0 ? 0 : toHalf(v); }
   return {
@@ -51,6 +51,15 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
     col, colStart, colList, way, rain, falls: m.falls.length ? new Float32Array(m.falls) : undefined, cloud: nimbus && fields(Number(nimbus.p.v ?? 0)), ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
   };
+}
+/** what does not go out when the lamps do: things that have a light of their own. What is as small as the one on a smoke detector does not count, and nor do the tubes of such lamps */
+function shine(m: MeshResult): void {
+  const u8 = new Uint8Array(m.vb), first = m.vb.byteLength / VSTRIDE - m.propMeshes.reduce((a, p) => a + p.vCount, 0), v = m.pv;
+  for (const q of m.propMeshes) {
+    let area = 0; for (const [a, n] of [[q.iStart, q.iCount], [q.rStart, q.rCount], [q.wStart, q.wCount], [q.pStart, q.pCount], [q.qStart, q.qCount]]) for (let i = a; i < a + n; i += 3) {
+      const o = m.ib[i] * VSTRIDE; if (!shines(u8[o + 32]) || u8[o + 31] < 3 || u8[o + 33] === SENSE) continue; const [A, B, C] = [0, 1, 2].map((k) => (m.ib[i + k] - first) * 3), x = v[B] - v[A], y = v[B + 1] - v[A + 1], z = v[B + 2] - v[A + 2], p = v[C] - v[A], r = v[C + 1] - v[A + 1], t = v[C + 2] - v[A + 2]; area += Math.hypot(y * t - z * r, z * p - x * t, x * r - y * p) / 2;
+    } if (area > 0.0015) q.shines = true;
+  }
 }
 /** Somebody may sit down on a seat that is up (game/seats.ts), and then what is turned to the backrest now is turned to the ceiling. It gets as much light there as whatever else is on top in this row */
 function lower(s: Sheet, m: MeshResult, data: Float32Array): void {

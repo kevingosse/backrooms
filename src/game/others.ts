@@ -11,6 +11,7 @@
 import { DX, DZ, Iso, isoPX, isoPZ } from '../core/iso.ts';
 import { damp, lerp, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
+import { SENSE } from '../build/mb.ts';
 import type { Body, Pose } from '../render/renderer.ts';
 import { reached } from '../world/flood.ts';
 import { M } from '../world/mats.ts';
@@ -135,7 +136,7 @@ export class Others {
 
   /** nobody at first. Then, wherever they were not looking, everybody */
   private same(dt: number): One[] {
-    const G = this.G, P = G.P, t = G.cur.s!.tile!, o: One[] = []; if (this.stay < lerp(75, 22, this.dial) * (this.met.same > 2 ? 0.4 : 1)) return o;
+    const G = this.G, P = G.P, t = G.cur.s!.tile!, o: One[] = []; if (G.cur.s!.tags.film === SENSE || this.stay < lerp(75, 22, this.dial) * (this.met.same > 2 ? 0.4 : 1)) return o;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const q = this.like('same', i + ',' + j, P.x + i * t.w * CELL, P.y, P.z + j * t.h * CELL); q.veil = this.shows(q) ? Math.min(1, q.veil + dt / 11) : 1; o.push(q); } return o;
   }
 

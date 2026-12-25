@@ -1,5 +1,5 @@
 /** Ties the player, the pile of sheets and the renderer together. The swap lives here. */
-import { IDENT, Iso, isoInv, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
+import { IDENT, Iso, isoFromCells, isoInv, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
 import { clamp, damp, smooth, wrapPi } from '../core/math.ts';
 import { BIOMES, CLEAR, STUDIO, THIN } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
@@ -27,7 +27,7 @@ import { Left } from './left.ts';
 import { Swing } from './swing.ts';
 import { Rain } from './rain.ts';
 import { Above } from './above.ts';
-import { SENSED, Sensor } from './sensor.ts';
+import { SENSED, Sensor, strike } from './sensor.ts';
 import { Snow } from './snow.ts';
 import { Cloud } from './cloud.ts';
 import { Pressure } from './pressure.ts';
@@ -135,8 +135,8 @@ export class Game {
   swap(b: Place, T: Iso, kind: string, note = ''): void {
     const a = this.cur, P = this.P, before = this.pose(), up = (T.ty ?? 0) / 100, com = { flick: this.flick, lamp: this.lamp, time: this.time, fog: this.fog, soak: this.soak, waterY: this.visWater(), reflY: this.reflY(), reflK: this.reflK, foil: this.foil(before), rain: this.rain.now(), cloud: this.cloud.data(), above: this.above.shown() }; let A: Float32Array | null = null;
     const snap = (g: GpuSheet, pose: Pose, free: Iso, art: FrameOpts['art'] = null): Float32Array => { const q = { g, pose, free, oldMix: this.oldMix, vis: this.vis, art, move: this.shifts(g), beam: this.shade.beam() }; return kind === 'paint' ? third(this.R.snap(q, this.tanV, this.aspect, com, 1440), 1440) : this.R.snap(q, this.tanV, this.aspect, com); };
-    if (this.proof) { this.R.rings = this.wake.data(); this.R.sense = this.sensor.data(this.before === 5); A = snap(a.g!, before, a.free, kind === 'paint' ? this.easel() : null); }
-    const seam = kind === 'seam'; if (!seam) { const on = +(a.s!.tags.film ?? 0), next = +(b.s!.tags.film ?? 0), k = (f: number): number[] => (f === 5 ? [0, 0, 0] : this.lamps(f, f)); this.R.captureLight(a.g!, b.g!, T, this.vis, this.oldMix, kind === 'round' ? 'drum' : kind === 'turn' ? 'shaft' : '', [this.before !== on ? k(this.before) : null, next !== on ? k(next) : null]); this.oldMix = 1; this.fadeT = 0; this.before = on; com.lamp = this.lamp = this.lamps(next, on); } // the copies share their light
+    const seam = kind === 'seam', dark = kind === 'dark'; if (this.proof && !dark) { this.R.rings = this.wake.data(); this.R.sense = this.sensor.data(this.before === 5); A = snap(a.g!, before, a.free, kind === 'paint' ? this.easel() : null); }
+    if (dark) { this.oldMix = 0; this.before = +(b.s!.tags.film ?? 0); this.lamp = this.lamps(this.before, this.before); } else if (!seam) { const on = +(a.s!.tags.film ?? 0), next = +(b.s!.tags.film ?? 0), k = (f: number): number[] => (f === 5 ? [0, 0, 0] : this.lamps(f, f)); this.R.captureLight(a.g!, b.g!, T, this.vis, this.oldMix, kind === 'round' ? 'drum' : kind === 'turn' ? 'shaft' : '', [this.before !== on ? k(this.before) : null, next !== on ? k(next) : null]); this.oldMix = 1; this.fadeT = 0; this.before = on; com.lamp = this.lamp = this.lamps(next, on); } // the copies share their light
     b.free = isoMul(a.free, isoInv(T));
     const x = isoPX(T, P.x / CELL, P.z / CELL) * CELL, z = isoPZ(T, P.x / CELL, P.z / CELL) * CELL, vx = rotVX(T.k, P.vx, P.vz), vz = rotVZ(T.k, P.vx, P.vz), cx = rotVX(T.k, P.cx, P.cz), cz = rotVZ(T.k, P.cx, P.cz);
     P.x = x; P.z = z; P.y += up; P.eyeY += up; P.vx = vx; P.vz = vz; P.cx = cx; P.cz = cz; P.yaw = wrapPi(P.yaw + (T.k * Math.PI) / 2); if (com.waterY != null) com.waterY += up; if (com.reflY != null) com.reflY += up; if (com.foil != null) com.foil += up;
@@ -146,7 +146,15 @@ export class Game {
     if (A) { const Z = snap(b.g!, this.pose(), b.free); const e = meter(A, this.bright * this.set.bright), a8 = develop(A, e), z8 = develop(Z, e); rec.diff = compare(a8, z8, 480); this.latest = { A: a8, Z: z8, rec }; const w = this.evidence?.rec.diff, worse = !w || rec.diff.blob > w.blob || (rec.diff.blob === w.blob && rec.diff.bad > w.bad); if ((rec.diff.blob || rec.diff.bad > this.evidenceAt || rec.diff.mean > 0.25) && worse) this.evidence = { A: a8, Z: z8, rec }; }
     if (seam) { this.onSwap(rec, a, b); return; }
     this.swaps.push(rec); if (this.swaps.length > 400) this.swaps.shift(); if (kind !== 'drift' && kind !== 'stop') this.moves++; this.scribe.swapped(rec); this.watch.swapped(rec, a, b);
-    if (kind !== 'round') this.W.expand(b); /* otherwise when they come out of it */ if (kind === 'hinge' || ((kind === 'well' || kind === 'turn' || kind === 'lift') && a !== b)) this.W.forget(b, a); this.W.evict(b, 22); this.onSwap(rec, a, b);
+    if (kind !== 'round') this.W.expand(b); /* otherwise when they come out of it */ if (kind === 'hinge' || dark || ((kind === 'well' || kind === 'turn' || kind === 'lift') && a !== b)) this.W.forget(b, a); this.W.evict(b, 22); this.onSwap(rec, a, b);
+  }
+
+  /** when the light has last gone on, all of it at once */
+  private lit = -9;
+  /** It was black, and when the light goes on again they are somewhere else. This is the one move for which nothing has to look the same: there was nothing to be seen. to: where they stand then (m), and which way they look */
+  appear(b: Place, to: { x: number; z: number; yaw: number }, note: string): void {
+    const P = this.P, s = b.s!, w = this.cur.s!.w, here = this.cell, c = Math.floor(to.z / CELL) * s.w + Math.floor(to.x / CELL); this.swap(b, { ...isoFromCells(Math.round(wrapPi(to.yaw - P.yaw) / (Math.PI / 2)) & 3, here % w, (here / w) | 0, c % s.w, (c / s.w) | 0), ty: Math.round(floorAt(s, c, to.x, to.z) - P.y * 100) }, 'dark', note);
+    const a = wrapPi(to.yaw - P.yaw), cs = Math.cos(a), sn = Math.sin(a), vx = P.vx; P.x = to.x; P.z = to.z; P.yaw = wrapPi(to.yaw); P.vx = vx * cs - P.vz * sn; P.vz = vx * sn + P.vz * cs; this.air(); this.R.firstExpo = true; this.lit = this.time; this.sensor.heard.push({ k: 'on', x: P.x, y: P.y + 2.5, z: P.z, v: 1.4 }); this.see();
   }
 
   /** a place without an edge: whoever walks out of the block in the middle is put back into it, on the other side. That is not a trick to be noticed, it is how such a place is made */
@@ -275,7 +283,7 @@ export class Game {
   }
   private plain(dt: number): FrameOpts {
     const w = this.visWater(), p = this.from ? null : this.P.pane, k = clamp((this.time - this.turnedAt) / 1.8, 0, 1);
-    return { lazy: this.demo || this.early, flip: this.flip, near: p ? clamp(front(p, this.P.camX, this.P.camZ) * 0.45, 0.005, NEAR) : NEAR, fresh: k * k * (3 - 2 * k), mirror: this.from && !this.lens ? null : this.mirror(), screen: this.from ? null : this.screen(), wall: this.from || this.demo ? null : this.watch.frame(), nest: this.nest(), drum: this.from || this.demo ? null : this.laundry.view(), yard: this.demo ? null : this.yard.view(), tub: this.demo ? null : this.laundry.outlook(), art: this.easel(), move: this.shifts(this.cur.g!), lift: this.lift.lamps(), pane: this.from || this.demo ? null : this.across.pane(), feet: this.across.feet(), beam: this.lens ? null : this.shade.beam(), g: this.cur.g!, pose: this.from ?? this.peep.pose(this.pose()), tanV: this.tanV, vis: this.vis, free: this.cur.free, oldMix: this.oldMix, flick: this.cur.s!.tags.film === 3 ? this.across.lit : this.flick, lamp: this.lamp, time: this.time, dt, fog: this.fog, soak: this.soak, reflY: this.reflY(), reflK: this.reflK, foil: this.foil(this.from ?? this.peep.pose(this.pose())), waterY: w, grain: this.set.grain, cam: this.set.cam, bright: this.bright * this.set.bright, fade: this.fade, soles: this.demo ? null : this.soles.data(), rain: this.rain.now(), cloud: this.cloud.data(), above: this.demo || this.from ? [] : this.above.shown(), folk: this.demo ? [] : [...this.others.list, ...this.double.out(), ...this.lift.folk(), ...this.coat.shown(), ...this.wake.shown(), ...this.hut.shown(), ...(this.from ? [this.others.you()] : [])], clock: this.clock() };
+    return { lazy: this.demo || this.early, flip: this.flip, near: p ? clamp(front(p, this.P.camX, this.P.camZ) * 0.45, 0.005, NEAR) : NEAR, fresh: k * k * (3 - 2 * k), mirror: this.from && !this.lens ? null : this.mirror(), screen: this.from ? null : this.screen(), wall: this.from || this.demo ? null : this.watch.frame(), nest: this.nest(), drum: this.from || this.demo ? null : this.laundry.view(), yard: this.demo ? null : this.yard.view(), tub: this.demo ? null : this.laundry.outlook(), art: this.easel(), move: this.shifts(this.cur.g!), lift: this.lift.lamps(), pane: this.from || this.demo ? null : this.across.pane(), feet: this.across.feet(), beam: this.lens ? null : this.shade.beam(), g: this.cur.g!, pose: this.from ?? this.peep.pose(this.pose()), tanV: this.tanV, vis: this.vis, free: this.cur.free, oldMix: this.oldMix, flick: this.cur.s!.tags.film === 3 ? this.across.lit : this.flick, lamp: this.lamp, time: this.time, dt, fog: this.fog, soak: this.soak, reflY: this.reflY(), reflK: this.reflK, foil: this.foil(this.from ?? this.peep.pose(this.pose())), waterY: w, grain: this.set.grain, cam: this.set.cam, bright: this.bright * this.set.bright, fade: this.fade * (this.time - this.lit < 1.2 ? strike((this.time - this.lit) * 0.7) : 1), soles: this.demo ? null : this.soles.data(), rain: this.rain.now(), cloud: this.cloud.data(), above: this.demo || this.from ? [] : this.above.shown(), folk: this.demo ? [] : [...this.others.list, ...this.double.out(), ...this.lift.folk(), ...this.coat.shown(), ...this.wake.shown(), ...this.hut.shown(), ...(this.from ? [this.others.you()] : [])], clock: this.clock() };
   }
   /** the hands of every clock that is right. The one for the seconds is a little too fast, and waits at the top */
   private clock(): number[] { const t = this.late() / 1000, m = Math.floor(t / 60); return [(m / 720) % 1, (m / 60) % 1, Math.min(1, (t % 60) / 58.4)]; }
