@@ -80,7 +80,7 @@ async function boot(): Promise<void> {
       G.fade = Math.min(1, G.fade + dt * 0.8); if (G.fade >= 1) { mode = 'play'; if (!ctl.touch && !ctl.dragging) ui.hint('WASD to walk, the mouse to look around.', 9); }
     }
     if (mode === 'pause') { G.W.tick(); if (++slow % 6 === 0) G.render(0); return; }
-    const i = ctl.read(dt); if (G.flip) { i.side = -i.side; i.dyaw = -i.dyaw; } moved += Math.hypot(i.fwd, i.side) * dt; if (moved > 1.5) { ui.unhint(); moved = -1e9; } G.step(dt, i); finds.update(dt); snd?.update(dt, D); board.update(dt, D); G.render(dt); prints.update(dt);
+    const i = ctl.read(dt); if (G.flip) { i.side = -i.side; i.dyaw = -i.dyaw; } moved += Math.hypot(i.fwd, i.side) * dt; if (moved > 1.5) { ui.unhint(); moved = -1e9; } G.step(dt, i); finds.update(dt); try { snd?.update(dt, D); } catch (e) { console.error(e); /* if it cannot be heard it still has to be there */ } board.update(dt, D); G.render(dt); prints.update(dt);
     if ((snap -= dt) < 0) { snap = 0.2; album(); if (++slow % 100 === 0) note(); }
     // give up resolution when the machine cannot keep up; a sheet arriving on the GPU does not count
     if (raw < 0.08 && !G.early) dip = raw > 0.0205 ? dip + 1 : Math.max(0, dip - 2); if (dip > 80 && budget > 5e5) { budget *= 0.72; dip = 0; size(); }

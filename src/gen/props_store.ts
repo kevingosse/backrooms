@@ -97,7 +97,8 @@ defProp('trolley', (b, p, r) => {
 /** which row it is, at the end of it. t: that, h: how high it is written */
 defProp('rowsign', (b, p) => { stencil(b, String(p.t ?? 'A'), 0, 1.42, -0.004, num(p, 'h', 1.15), num(p, 'c', 0xd8601c), 0.17); });
 /** something else (of), by times as large, for where the thing itself would not fit in */
-defProp('mini', (b, p, r) => { const { of, by, ...q } = p; b.push(0, 0, 0, 0, 0, 0, num(p, 'by', 0.2)); PROPS[String(of)](b, q, r); b.pop(); });
+/** rad, high: it is not solid by itself, and here it has to be */
+defProp('mini', (b, p, r) => { const { of, by, rad, high, ...q } = p; b.push(0, 0, 0, 0, 0, 0, num(p, 'by', 0.2)); PROPS[String(of)](b, q, r); b.pop(); if (rad) b.occCyl(0, 0, 0, num(p, 'high', 1), num(p, 'rad', 0.3), { light: false }); });
 /** a chair with a dust sheet over it. who 1: it is not only the chair */
 defProp('veiled', (b, p, r) => { const s = r.int(1 << 20); PROPS.chair(b, { c: 0x55606a }, r); if (num(p, 'who', 0)) { b.push(0, 0, -0.06); PROPS.somebody(b, { sit: 1 }, r); b.pop(); } cover(b, s, num(p, 'c', LINEN), num(p, 'who', 0) ? 0.085 : 0.1, num(p, 'who', 0) ? num(p, 'hv', 9) : 1.6); });
 /** and there it lies */

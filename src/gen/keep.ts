@@ -56,6 +56,12 @@ export const KEEP: Record<string, Kept> = {
   laundry: { w: 1.0, l: 1.15, say: 'ONE SOCK INSIDE', t: [['washer', { n: 4, on: 0, a: 22 }, 0, 0.43]] },
   yard: { w: 1.45, l: 0.6, say: 'SOMEBODY IS AT HOME', t: [['window', { w: 1.05, h: 1.1, st: 1 }, 0, 0.04, 0.07]] },
   cloud: { w: 1.15, l: 0.9, say: 'DO NOT STACK', t: [['woolcloud', { l: 1.05 }, 0, 0, 3.0]] },
+  board: { w: 1.0, l: 1.0, say: 'HAS NOT VOTED', t: [['member', { k: 3 }]] },
+  rest: { w: 1.05, l: 1.8, say: 'STILL ASLEEP', t: [['mini', { of: 'resting', by: 0.8, k: 0 }, 0, 0.8]] },
+  dance: { w: 1.25, l: 1.25, say: 'ONE OF A PAIR', t: [['mini', { of: 'dancer', by: 0.6, g: 1, rad: 0.42, high: 0.9 }]] },
+  living: { w: 1.15, l: 1.05, say: 'STILL BREATHING', t: [['dozer', { n: 1 }, 0, 0.43]] },
+  mush: { w: 0.95, l: 0.95, say: 'NOBODY HAS TRIED IT', t: [['mini', { of: 'mushling', by: 2.2, h: 0.4, k: 1, rad: 0.3, high: 0.9 }]] },
+  tea: { w: 0.85, l: 0.85, say: 'ONE LUMP', t: [['sugar', {}]] },
 };
 /** what is not on the list either */
 export const other = (): Kept => boxed(0.6, 0.6, 0.6, 'NOT IDENTIFIED');

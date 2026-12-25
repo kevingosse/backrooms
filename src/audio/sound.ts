@@ -459,13 +459,13 @@ export class Sound {
       const d = m.inside ? Math.hypot(m.x - G.P.x, m.z - G.P.z) / CELL : p!.d, los = m.inside || p!.los, soon = this.hush === 'dance' ? clamp((this.heard - 2) / 9, 0, 1) : 1; this.to(o.in.gain, (m.thin ? 0.2 : 1) * soon * (1.25 / (1 + Math.pow(d / 9, 1.3))) * (los ? 1 : 0.55), 0.3); this.to(o.lp.frequency, m.thin ? 1300 : los ? 5200 : lerp(1700, 420, clamp(d / 24, 0, 1)), 0.3); this.to(o.send.gain, clamp(0.3 + d * 0.03, 0, 0.9), 0.4);
       if (!m.on) cut(); else {
         if (!this.strings) { const g = (this.strings = this.ctx.createGain()); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.04); g.connect(o.in); this.noted = m.t; } const v = Math.max(0.15, m.tempo), end = m.t + 0.14 * v; if (Math.abs(this.noted - m.t) > 0.6) this.noted = m.t;
-        if (end > this.noted) { for (const e of notes(this.noted, end)) S.strum(this.strings, t + Math.max(0.004, (e.t - m.t) / v), e, 0.17, m.tempo); this.noted = end; }
+        if (end > this.noted) { for (const e of notes(this.noted, end)) S.strum(this.strings, t + Math.max(0.004, (e.t - m.t) / v), e, 0.105, m.tempo); this.noted = end; }
       }
     }
     // what rolls past
     const near = G.dance.rolling().map((e) => ({ ...e, d: Math.hypot(e.x - G.P.x, e.z - G.P.z) })).filter((e) => e.d < 9 && e.v > 0.1).sort((a, b) => a.d - b.d).slice(0, 3); for (const [n, e] of this.rolled) if (!near.some((q) => q.n === n)) { this.to(e.o.in.gain, 0, 0.05); e.o.until = G.time + 0.8; this.rolled.delete(n); }
     for (const e of near) {
-      let q = this.rolled.get(e.n); if (!q || !this.spots.has(q.o)) { q = { o: this.spot(e.x, e.z, 0.1), next: t }; q.o.in.gain.value = 0; q.o.send.gain.value = 0.25; q.o.lp.frequency.value = 1500; this.rolled.set(e.n, q); } q.o.x = e.x; q.o.z = e.z; q.o.until = G.time + 1; this.to(q.o.in.gain, clamp(1.5 / (1 + e.d * 0.5), 0, 0.9) * Math.min(1, e.v), 0.12);
+      let q = this.rolled.get(e.n); if (!q || !this.spots.has(q.o)) { q = { o: this.spot(e.x, e.z, 0.1), next: t }; q.o.in.gain.value = 0; q.o.send.gain.value = 0.25; q.o.lp.frequency.value = 1500; this.rolled.set(e.n, q); } q.o.x = e.x; q.o.z = e.z; q.o.until = G.time + 1; this.to(q.o.in.gain, clamp(1.5 / (1 + e.d * 0.5), 0, 0.9) * 0.55 * Math.min(1, e.v), 0.12);
       if (q.next < t + 0.12) { const a = Math.max(q.next, t + 0.01); q.next = a + 0.3; S.air(q.o.in, a, { type: 'lowpass', f: 150, q: 1.1, g: 0.3 }, 0.3); S.air(q.o.in, a, { f: 520, q: 0.8, g: 0.035 }, 0.3); if (r.chance(0.5)) S.noise(q.o.in, a + r.next() * 0.25, { type: 'lowpass', f: 260, q: 1.5, g: 0.16, a: 0.002, d: 0.05 }); if (r.chance(0.09)) S.creak(q.o.in, a + 0.05, 0.035, r.range(330, 520)); }
     }
   }
@@ -590,6 +590,13 @@ function outside(S: Synth, o: AudioNode, t: number, k: number, life: number): nu
 export const VOICES: Record<string, (S: Synth, o: AudioNode, t: number, v: { k: number }, n: Near) => number> = {
   board: (S, o, t, v, n) => { // they talk, all of them at once and none of them loudly, until somebody comes in. What is dissolved has nothing to say
     v.k++; if (n.rev > 3) return 9; if (n.los) { if (v.k % 5 === 0) S.creak(o, t, 0.03, S.r.range(240, 380)); return S.r.range(1.4, 3); } let q = 0; for (let i = 0; i < 3; i++) q = Math.max(q, S.r.range(0, 0.9) + S.speak(o, t + S.r.range(0, 0.9), S.r.pick(['o.a.e.o. a.u', 'u.a.o. e.o', 'a.o.u.a. o.e.a', 'o.o. a.e.u', 'e.a.o.a.o']), S.r.pick([92, 104, 117, 128]), 0.15, { rate: 0.14, fall: 0.1 })); if (v.k % 4 === 0) { S.knock(o, t + q + 0.3, 0.2); S.knock(o, t + q + 0.62, 0.2); q += 0.9; } return q + 0.2; },
+  tea: (S, o, t, v, n) => { // one can hear from the corridor that it is open. From the door on it is only what is on the tables, see served(). When it is empty the last of it drips
+    const r = S.r; v.k++; if (n.rev > 3) { S.drip(o, t, 0.12); return r.range(2.6, 7); } if (n.los) return 2; for (let i = 0; i < 4; i++) { const q = t + r.next() * 2, f = r.range(2400, 3500); S.tone(o, q, { f, g: 0.045, a: 0.001, d: 0.15 }); S.tone(o, q, { f: f * 1.62, g: 0.022, a: 0.001, d: 0.08 }); }
+    if (n.rev || v.k % 3 === 0) S.speak(o, t + r.range(0, 0.6), r.pick(['a.mo e.a', 'i o a.u', 'e.a mo.a e', 'u a.e i']), r.pick([112, 138, 176, 204]), 0.2, { rate: 0.12, breath: 0.08 }); return 2.2;
+  },
+  mush: (S, o, t, v, n) => { // somebody lives there, and they are about as large as a thumb
+    const r = S.r; v.k++; if (n.los) return 2; if (n.rev === 0) { S.drip(o, t, 0.1); return r.range(2, 5); } for (let i = r.irange(1, 3); i > 0; i--) S.speak(o, t + r.range(0, 1.6), r.pick(['e.i a', 'o i.e.i', 'i.i a.e', 'a e']), r.range(470, 720), 0.13, { rate: 0.07, breath: 0.03, fall: 0.1 }); if (v.k % 6 === 4) S.creak(o, t + 1, 0.03, 900); return r.range(1.6, 3.4);
+  },
   rest: (S, o, t, v, n) => { // everybody is asleep. They sound like what they are
     const r = S.r; v.k++; S.noise(o, t, { f: 480, f2: 700, q: 0.9, g: 0.04, a: 1.5, d: 0.5 }); S.noise(o, t + 2.3, { f: 620, f2: 330, q: 0.8, g: 0.05, a: 0.5, d: 1.9 }); if (r.chance(0.45)) S.creak(o, t + r.range(0.4, 3), 0.05, r.range(170, 330)); if (v.k % 5 === 2 && n.rev < 4) S.tone(o, t + 2.4, { type: 'triangle', f: 1240, f2: 1180, g: 0.012, a: 0.002, d: 0.5 }); if (v.k % 7 === 3) for (const e of [0, 0.5, 1]) S.noise(o, t + 3.2 + e, { f: 2300, q: 6, g: 0.1, a: 0.001, d: 0.012 }); return 5.2; },
   dog: (S, o, t, v) => { v.k++; const p = 1 + (v.k % 3) * 0.05; S.noise(o, t, { f: 900 * p, f2: 1300 * p, q: 0.8, g: 0.06, a: 0.9, d: 0.7 }); S.noise(o, t + 2.1, { f: 1000 * p, f2: 480 * p, q: 0.7, g: 0.08, a: 0.5, d: 1.5 }); return 5.4; }, // it is made of carpet and it is breathing
