@@ -39,8 +39,8 @@ const WHERE: Record<number, readonly (readonly [string, number])[]> = {
 const SKIN = [0xc79f78, 0xd8b592, 0x8a5e40, 0xb98a63] as const, PAINT = [0x7d2320, 0x2c4a5e, 0x2f4a36, 0x1f1f22, 0xb8862c, 0x8a8f94] as const, WOOD = [0x2c1a12, 0x120e0c, 0x5a3420] as const;
 
 const tall = (D: Deco, c: number): number => D.cy(c) - D.fy(c);
-/** nobody finds anything in the dark. How far from a lamp there still is light on the floor (m), if it hangs where lamps usually hang. A spotlight lights a picture and nothing else */
-const SHINE: Record<string, number> = { downlight: 2.3, dome: 3.5, floorlamp: 2.6, lamp: 1.9, pendant: 2.6, lamppost: 6, moonlamp: 6, spotlight: 0 };
+/** nobody finds anything in the dark. How far from a lamp there still is light on the floor (m), if it hangs where lamps usually hang. A spotlight lights a picture and nothing else, and what hangs up there in the studio, next to nothing: there it is only light near what is being filmed */
+const SHINE: Record<string, number> = { downlight: 2.3, dome: 3.5, floorlamp: 2.6, lamp: 1.9, pendant: 2.6, lamppost: 6, moonlamp: 6, spotlight: 0, skyglow: 0, filmcamera: 0, lightbar: 0, filmlamp: 2.7 };
 export const bright = (D: Deco, R: Room): ((c: number) => boolean) => {
   const g = D.g, s = g.s; if (R.cells.some((c) => isSky(s.cMat[c]))) return () => true; const l = s.props.filter((p) => p.p.on === 1 && !p.p.qu && SHINE[p.type] !== 0 && s.room[Math.floor(p.z / CELL) * g.W + Math.floor(p.x / CELL)] === R.id);
   return (c) => { const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL; return l.some((p) => Math.hypot(p.x - x, p.z - z) < (SHINE[p.type] ?? 3) + Math.max(0, p.y - D.fy(c) - 2.6) * 0.5 + (typeof p.p.l === 'number' ? Math.min(1, p.p.l * 0.3) : 0)); };
