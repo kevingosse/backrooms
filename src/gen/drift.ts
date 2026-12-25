@@ -34,11 +34,13 @@ const LAMPS = new Set(['troffer', 'batten', 'downlight', 'spotlight', 'dome', 's
 const HANGS = new Set([...LAMPS, 'fan', 'bladefan', 'umbrella', 'pendant', 'armlamp']);
 const touch = (p: PropInst) => { p.id = propHash(p.type, p.seed, p.p); };
 
-/** what becomes of the third lot (see props_third.ts) while nobody is looking, and what that is called */
+/** what becomes of the third lot (see props_third.ts) and the fourth while nobody is looking, and what that is called */
 const LATER: Record<string, [string, (p: PropParams) => PropParams | null]> = {
   nightmare: ['mare', (p) => (p.v ? null : { v: 1 })], icecone: ['melt', (p) => (p.v ? null : { v: 1 })], egghouse: ['hatch', (p) => (p.v ? null : { v: 1 })], pooltable: ['black', (p) => (p.v ? null : { v: 1 })], bulbbed: ['spring', (p) => (p.v ? null : { v: 1 })], timefly: ['time', (p) => (p.v ? null : { v: 1 })],
   armlamp: ['tired', (p) => (p.v || !p.top ? null : { v: 1 })], clotheshorse: ['horse', (p) => ({ turn: -Number(p.turn ?? -24) })],
   shadowhook: ['shade', (p) => { const n = Number(p.n ?? 4), on = Number(p.on ?? 11); for (let i = 0; i < n; i++) if (!((on >> i) & 1)) return { on: on | (1 << i) }; return null; }],
+  hotdog: ['roll', (p) => (p.v ? null : { v: 1 })], waxes: ['shorter', (p) => (p.v ? null : { v: 1 })], steelspring: ['summer', (p) => (p.v ? null : { v: 1 })], trunktree: ['autumn', (p) => (p.v ? null : { v: 1 })], familytree: ['fewer', (p) => (p.v ? null : { v: 1 })], bunkbed: ['below', (p) => (p.v ? null : { v: 1 })], sleepers: ['sleepless', (p) => (p.v ? null : { v: 1 })],
+  sleepbats: ['night', (p) => (p.v ? null : { v: 1 })], tongueshoes: ['step', (p) => (p.v ? null : { v: 1 })], deskmouse: ['mouse', (p) => (p.mz ? null : { mx: -0.05, mz: -0.2, turn: 7 })], pigeonholes: ['post', (p) => (Number(p.n ?? 10) < 2 ? null : { n: 1 })], vacuum: ['nose', (p) => ({ turn: -Number(p.turn ?? 24) })],
 };
 
 /** the kind of chair that would be there */
