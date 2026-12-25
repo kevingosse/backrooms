@@ -11,10 +11,10 @@ import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE
 import type { Director } from '../game/director.ts';
 import { PULLS, type Game, type SwapRecord } from '../game/game.ts';
 import { WAVE, reach } from '../world/surf.ts';
-import { CELL, E_OPEN, E_TALL, E_WALL, PropInst, getEdge, isOpen } from '../world/sheet.ts';
+import { CELL, E_OPEN, E_TALL, E_WALL, PropInst, Sheet, getEdge, isOpen } from '../world/sheet.ts';
 import { reel } from '../world/film.ts';
 import { notes } from '../world/waltz.ts';
-import { FASTEST } from '../world/deep.ts';
+import { FASTEST, hollow } from '../world/deep.ts';
 import { L, M, MATS, isDay, isSky } from '../world/mats.ts';
 import { faces, seenIn } from '../world/glass.ts';
 import { clear } from '../game/walk.ts';
@@ -162,7 +162,9 @@ export class Sound {
 
   /** on the other side of a mirror left is right for the ears as well: what they hear is a room the other way round, and so is the head in it */
   private get side1(): number { return this.G.flip ? -1 : 1; }
-  floor(): string { const G = this.G, s = G.cur.s!; if (G.P.winding) return 'tile'; if (G.P.lane || G.P.plate) return 'metal'; if (s.fMat[G.cell] === M.nothing || s.fMat[G.cell] === M.homeCeil) return 'wood'; /* there is nothing under a ceiling, or not much */ if (G.cur.g!.b.rain && G.rain.on(G.P.x, G.P.z)) return 'wet'; if (s.fMat[G.cell] === M.snow && !G.soles.lies(G.P.x, G.P.z)) return 'grit'; return KIND[MATS[s.fMat[G.cell]].layer] ?? 'grit'; }
+  floor(): string { const G = this.G, s = G.cur.s!; if (G.P.winding) return 'tile'; if (G.P.lane || G.P.plate) return 'metal'; const c = this.ground(s); if (s.fMat[c] === M.nothing || s.fMat[c] === M.homeCeil) return 'wood'; /* there is nothing under a ceiling, or not much */ if (G.cur.g!.b.rain && G.rain.on(G.P.x, G.P.z)) return 'wet'; if (s.fMat[c] === M.snow && !G.soles.lies(G.P.x, G.P.z)) return 'grit'; return KIND[MATS[s.fMat[c]].layer] ?? 'grit'; }
+  /** what they stand on. With one foot over the edge of an opening that is what is next to it */
+  private ground(s: Sheet): number { const { P, cell } = this.G; if (s.deep && hollow(s, cell)) for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { const X = Math.floor((P.x + x) / CELL), Z = Math.floor((P.z + z) / CELL); if (isOpen(s, X, Z) && !hollow(s, Z * s.w + X)) return Z * s.w + X; } return cell; }
   step(v: number): void {
     const G = this.G, t = this.ctx.currentTime, kind = G.P.wade > 0.06 ? 'water' : this.floor(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); this.side = -this.side; p.pan.value = this.side * 0.13; g.gain.value = 0.62; g.connect(p).connect(this.near); this.S.step(g, t, kind, v); setTimeout(() => { g.disconnect(); p.disconnect(); }, 900); this.lastStep = G.time; this.walked++; if (G.across.call && !G.across.call.k && this.said.length < 40) this.said.push({ t: G.time + 4.2, kind, v });
     // a mirror is the same room again, with you in it. A film of it has got sound, which comes a little late. In a corridor that goes on for too long, somebody keeps the same pace
