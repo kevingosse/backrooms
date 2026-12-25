@@ -291,6 +291,7 @@ export const MOODS: Record<string, Mood> = {
   takes: { fog: [0.014, 0.0143, 0.017, 0.011], bright: 1.2, water: CLEAR },
   gallery: { fog: [0.4, 0.4, 0.385, 0.004], bright: 1.25, water: CLEAR },
   collection: { fog: [0.03, 0.034, 0.04, 0.009], bright: 1.3, water: CLEAR },
+  /* the rooms in named.ts */ board: { fog: [0.05, 0.041, 0.031, 0.006], bright: 1.3, water: CLEAR }, rest: { fog: [0.014, 0.017, 0.021, 0.006], bright: 1.25, water: CLEAR },
   /* not a hall: the room with the stair that goes round */ spiral: { fog: [0.21, 0.25, 0.21, 0.007], bright: 1.1, water: [1.15, 0.13, 0.2, 0.9, 0.008, 0.13, 0.112] },
 };
 /** where the lamps are off there is nothing for the haze to be seen in */
