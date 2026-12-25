@@ -459,7 +459,7 @@ export class Sound {
       const d = m.inside ? Math.hypot(m.x - G.P.x, m.z - G.P.z) / CELL : p!.d, los = m.inside || p!.los, soon = this.hush === 'dance' ? clamp((this.heard - 2) / 9, 0, 1) : 1; this.to(o.in.gain, (m.thin ? 0.2 : 1) * soon * (1.25 / (1 + Math.pow(d / 9, 1.3))) * (los ? 1 : 0.55), 0.3); this.to(o.lp.frequency, m.thin ? 1300 : los ? 5200 : lerp(1700, 420, clamp(d / 24, 0, 1)), 0.3); this.to(o.send.gain, clamp(0.3 + d * 0.03, 0, 0.9), 0.4);
       if (!m.on) cut(); else {
         if (!this.strings) { const g = (this.strings = this.ctx.createGain()); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.04); g.connect(o.in); this.noted = m.t; } const v = Math.max(0.15, m.tempo), end = m.t + 0.14 * v; if (Math.abs(this.noted - m.t) > 0.6) this.noted = m.t;
-        if (end > this.noted) { for (const e of notes(this.noted, end)) S.strum(this.strings, t + Math.max(0.004, (e.t - m.t) / v), e, 0.105, m.tempo); this.noted = end; }
+        if (end > this.noted) { for (const e of notes(this.noted, end)) S.strum(this.strings, t + Math.max(0.004, (e.t - m.t) / v), e, 0.075, m.tempo); this.noted = end; }
       }
     }
     // what rolls past

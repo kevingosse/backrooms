@@ -20,7 +20,7 @@ A hall without an end is one block of about 43 by 43 metres that repeats in all 
 
 ## Places you recognise
 
-Thirty-seven kinds of rooms have an identity: something in them, or their shape, that you will know when you see it again. When the generator builds an ordinary area, it copies *corners* of the rooms you already know into it. You walk through a new area, look into one of those corners, and you are standing in the corner of the old room.
+Forty-three kinds of rooms have an identity: something in them, or their shape, that you will know when you see it again. When the generator builds an ordinary area, it copies *corners* of the rooms you already know into it. You walk through a new area, look into one of those corners, and you are standing in the corner of the old room.
 
 Each row here is one moment from a walk in an early version. The two pictures in the middle were taken right before and right after the move:
 
