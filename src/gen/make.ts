@@ -11,6 +11,7 @@ import { ATTRACTORS } from './attractors.ts';
 import { computeAnchors, wallAnchors } from './anchors.ts';
 import { beams, shade } from '../world/sun.ts';
 import { VisibleSet } from '../world/visible.ts';
+import { fits } from '../world/through.ts';
 import { BILLS } from '../world/atlas.ts';
 import { AIRPORT, BIOMES, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER, STORAGE } from './biomes.ts';
 import { Stage } from './studio.ts';
@@ -374,7 +375,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
   even(g); decorate(g, spec); makeWay(g, start);
   if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; }
-  for (const f of g.after) f(); if (g.rooms.some((R) => R.hall?.kind === 'sun') && !s.props.some((p) => p.type === 'bigsun')) throw new Retry('no sun'); steep(s); doze(g); glow(s);
+  for (const f of g.after) f(); if (g.rooms.some((R) => R.hall?.kind === 'sun') && !s.props.some((p) => p.type === 'bigsun')) throw new Retry('no sun'); steep(s); doze(g); glow(s); if (s.deep && !fits(s)) throw new Retry('another height in sight of an opening');
   // 12. bookkeeping
   for (const R of g.rooms) if (R.cells.length) s.rooms.push(info(g, R));
   shade(s); pickSpawn(g); level(s);

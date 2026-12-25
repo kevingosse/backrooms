@@ -212,7 +212,7 @@ export class Watch {
   /** for the renderer: the large ones take turns, and in between it is the turn of one of the small ones */
   frame(): FrameOpts['wall'] {
     const G = this.G, s = this.show; if (!s || !this.on) return null; const all = [...s.big, ...s.small], pick: number[] = []; if (s.fresh) { s.fresh = false; all.forEach((_, i) => pick.push(i)); } else if (this.n++ & 1) pick.push((this.n >> 1) & 1); else { const N = s.small.length; for (let k = 1; k <= N; k++) { const i = (this.turn + k) % N; if (s.small[i].cam) { this.turn = i; pick.push(2 + i); break; } } }
-    const set = pick.flatMap((i) => { const v = all[i], q = v.cam; if (!q?.p.g || !q.p.s) return []; if (s.k === 20 && i !== 1) q.vis.compute(q.p.s, q.pose.x, q.pose.z, q.pose.y, q.pose.yaw, q.pose.pitch, q.tan, 4 / 3); return [{ i, g: q.p.g, pose: q.pose, free: q.p === G.cur ? G.cur.free : IDENT, vis: q.vis, lamp: G.lamps(+(q.p.s.tags.film ?? 0), 0), fog: q.fog, soak: q.soak, gain: q.gain, tan: q.tan, folk: v.folk }]; });
+    const set = pick.flatMap((i) => { const v = all[i], q = v.cam; if (!q?.p.g || !q.p.s) return []; if (s.k === 20 && i !== 1) q.vis.compute(q.p.s, q.pose.x, q.pose.z, q.pose.y, q.pose.yaw, q.pose.pitch, q.tan, 4 / 3); const free = q.p === G.cur ? G.cur.free : IDENT; return [{ i, g: q.p.g, pose: q.pose, free, vis: q.vis, lamp: G.lamps(+(q.p.s.tags.film ?? 0), 0), fog: q.fog, soak: q.soak, gain: q.gain, tan: q.tan, folk: v.folk, deep: G.deep.taken(q.p.g, free, q.pose, q.vis, q.tan, 4 / 3) }]; });
     return { set, mons: all.map((v) => [v.c, v.mode, v.cam?.no ?? 0, v.k]), led: [G.late() / 1000, G.moves, this.noticed] };
   }
   private turn = 0;

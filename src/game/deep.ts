@@ -13,7 +13,8 @@ import type { Body, GpuSheet, Level, Moves, Pose, Turn } from '../render/rendere
 import { Deep as Down, FASTEST, hollow, storeys } from '../world/deep.ts';
 import { CELL, EDGE_HI, EDGE_LO, E_DOOR, HALF, isOpen, ledge, sideKind } from '../world/sheet.ts';
 import type { PropInst } from '../world/sheet.ts';
-import { VisibleSet } from '../world/visible.ts';
+import { Through, through } from '../world/through.ts';
+import type { VisibleSet } from '../world/visible.ts';
 import type { Game } from './game.ts';
 import { sees } from './look.ts';
 import type { Place } from './world.ts';
@@ -23,7 +24,7 @@ const MOST = 22, PEOPLE = 9;
 /** how far something may stick out of the ceiling before there is anything else to be seen up there (m) */
 const OUT = 0.6;
 const G0 = 9.8, /** the middle of a chair above its feet, how large it is for whoever walks into it, and how fast it can be pushed */ CHAIR = 0.45, WIDE = 0.21, SLIDES = 0.95;
-interface Shaft { /** the cells of the opening, its corners, and where it begins and ends (m) */ cells: number[]; rim: [number, number][]; box: [number, number, number, number]; /** what can be seen of the next storey through it at all, and of those after that */ wide: VisibleSet; near: VisibleSet; /** what is loose in here */ ball: Loose | null; chair: Loose | null; rev: number }
+interface Shaft extends Through { /** what is loose in here */ ball: Loose | null; chair: Loose | null; rev: number }
 interface Loose { /** which of the meshes, and which of them is its shadow */ i: number; shade: number; p: PropInst; R: number }
 /** where it is, how fast it goes, which way round it is compared to how it has been built, and how it turns (rad/s). how: 0 it lies or stands there, 1 it is going over the edge, 2 it falls. deep: how many storeys it has fallen. lit: how much of the light it is in is that of where it is now */
 interface Thing { at: V3; v: V3; q: Quat; w: V3; how: 0 | 1 | 2; deep: number; lit: number; /** while it goes over: about which point of the edge, which way, how far already and how fast, and where it was */ tip?: { x: number; z: number; ux: number; uz: number; a: number; va: number; back: number; q: Quat } }
@@ -38,12 +39,10 @@ export class Deep {
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
   private shaft(g: GpuSheet): Shaft | null {
-    let o = this.shafts.get(g); if (o !== undefined) return o; const s = g.b.sheet, D = s.deep; o = null;
-    if (D) {
-      const cells: number[] = [], rim: [number, number][] = []; let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1; for (let c = 0; c < s.open.length; c++) if (s.open[c] && hollow(s, c)) { cells.push(c); const x = c % s.w, z = (c / s.w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1); }
-      for (const x of [x0, x1]) for (const z of [z0, z1]) rim.push([x * CELL, z * CELL]); const V = new VisibleSet(); cells.forEach((c, i) => V.compute360(s, ((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL, 15, 240, i > 0)); const all = [...V.list.subarray(0, V.n)], by = (c: number): number => { const x = (c % s.w) + 0.5, z = ((c / s.w) | 0) + 0.5; return Math.max(x0 - x, x - x1, z0 - z, z - z1); };
+    let o = this.shafts.get(g); if (o !== undefined) return o; const s = g.b.sheet, w = through(s); o = null;
+    if (w) {
       const find = (type: string, k: number, R: number): Loose | null => { const at = (f: (p: PropInst) => boolean): number => g.b.propMeshes.findIndex((m) => f(s.props[m.prop])), i = at((p) => p.type === type && !p.p.rad); return i < 0 ? null : { i, shade: at((p) => p.type === 'floorshade' && p.p.for === k), p: s.props[g.b.propMeshes[i].prop], R }; };
-      if (cells.length) o = { cells, rim, box: [x0 * CELL, z0 * CELL, x1 * CELL, z1 * CELL], wide: V, near: new VisibleSet().only(s, all.filter((c) => by(c) < 4)), ball: find('kickball', 2, 0.14), chair: find('adrop', 1, WIDE), rev: Number(s.tags.rev ?? 0) % 1000 };
+      o = { ...w, ball: find('kickball', 2, 0.14), chair: find('adrop', 1, WIDE), rev: Number(s.tags.rev ?? 0) % 1000 };
     }
     this.shafts.set(g, o); return o;
   }
@@ -66,14 +65,20 @@ export class Deep {
 
   /** every other storey that is in the picture, the nearest ones first */
   levels(q: Pose, vis: VisibleSet | null, move?: Moves): Level[] {
-    const G = this.G, g = G.cur.g!, s = g.b.sheet, D = s.deep, o = D ? this.shaft(g) : null; if (!D || !o || (vis && !o.cells.some((c) => vis.has(c)))) return [];
-    const t = G.tanV * 1.04, S = Math.sin(q.pitch), C = Math.cos(q.pitch), far = Math.max(...o.rim.map(([x, z]) => Math.hypot(x - q.x, z - q.z))) + 0.1, l: Level[] = [];
-    /** how steep it gets at the lower (-1) or upper edge of the picture, in the middle or in the corners */ const steep = (v: number): number => Math.max(...[0, 1.05 * G.aspect].map((u) => { const y = (S + v * t * C) * v, f = C - v * t * S; return !u && f <= 0.02 ? 1e4 : y / Math.max(0.02, Math.hypot(f, u * t)); }), 0);
+    const G = this.G, g = G.cur.g!, D = g.b.sheet.deep, o = D ? this.shaft(g) : null; if (!D || !o || (vis && !o.cells.some((c) => vis.has(c)))) return [];
+    /** whoever falls with them has their feet in the next one already, or their head still in the last */ const own = o.rev === 2; return this.stack(o, D, G.cur.free, q, G.tanV, G.aspect, MOST, Math.max(OUT, own ? G.P.y + 1.85 * G.P.size - D.high + D.thick : 0), Math.max(OUT, own ? 0.1 - G.P.y - D.thick : 0), (n) => this.folk(o, n), move);
+  }
+  /** the same for a picture that a camera takes of such a place. It does not see very far, and nobody */
+  taken(g: GpuSheet, free: Iso, q: Pose, vis: VisibleSet | null | undefined, tan: number, aspect: number): Level[] | undefined {
+    const D = g.b.sheet.deep, o = D ? this.shaft(g) : null; return D && o && (!vis || o.cells.some((c) => vis.has(c))) ? this.stack(o, D, free, q, tan, aspect, 4, OUT, OUT, () => []) : undefined;
+  }
+  private stack(o: Shaft, D: Down, free: Iso, q: Pose, tan: number, aspect: number, most: number, low: number, high: number, folk: (n: number) => Body[], move?: Moves): Level[] {
+    const t = tan * 1.04, S = Math.sin(q.pitch), C = Math.cos(q.pitch), far = Math.max(...o.rim.map(([x, z]) => Math.hypot(x - q.x, z - q.z))) + 0.1, l: Level[] = [];
+    /** how steep it gets at the lower (-1) or upper edge of the picture, in the middle or in the corners */ const steep = (v: number): number => Math.max(...[0, 1.05 * aspect].map((u) => { const y = (S + v * t * C) * v, f = C - v * t * S; return !u && f <= 0.02 ? 1e4 : y / Math.max(0.02, Math.hypot(f, u * t)); }), 0);
     /** how far below this floor, and how far above this ceiling, the picture gets by the far end of the opening */
     const down = steep(-1) * far - q.y - D.thick, up = steep(1) * far - (D.high - D.thick - q.y);
-    /** and whoever falls with them has their feet in the next one already, or their head still in the last */ const own = o.rev === 2, low = Math.max(OUT, own ? G.P.y + 1.85 * G.P.size - D.high + D.thick : 0), high = Math.max(OUT, own ? 0.1 - G.P.y - D.thick : 0);
-    for (const [way, by, out] of [[1, down, low], [-1, up, high]]) for (let i = 1; i <= MOST && by > (i - 1) * D.high - out; i++) {
-      const T = storeys(D.T, way * i); l.push({ pose: { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y: q.y + (T.ty ?? 0) / 100, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll }, free: isoMul(G.cur.free, isoInv(T)), vis: i < 3 ? o.wide : o.near, folk: this.folk(o, way * i), move, cut: way > 0 ? [0, -1, 0, D.high] : [0, 1, 0, D.thick] });
+    for (const [way, by, out] of [[1, down, low], [-1, up, high]]) for (let i = 1; i <= most && by > (i - 1) * D.high - out; i++) {
+      const T = storeys(D.T, way * i); l.push({ pose: { x: isoPX(T, q.x / CELL, q.z / CELL) * CELL, y: q.y + (T.ty ?? 0) / 100, z: isoPZ(T, q.x / CELL, q.z / CELL) * CELL, yaw: wrapPi(q.yaw + (T.k * Math.PI) / 2), pitch: q.pitch, roll: q.roll }, free: isoMul(free, isoInv(T)), vis: i < 3 ? o.wide : o.near, folk: folk(way * i), move, cut: way > 0 ? [0, -1, 0, D.high] : [0, 1, 0, D.thick] });
     }
     return l;
   }
