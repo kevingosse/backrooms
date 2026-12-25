@@ -9,6 +9,7 @@ import { MB } from '../build/mb.ts';
 import { M, X_EMIT, X_FRAME, X_STEP } from '../world/mats.ts';
 import { ABOVE, ALONG, ARC, COMB, COS, LEVEL, LONG, MIDST, PITCH, PLATE, RISE, SIN, SLOPE, STEPS, UP, straightFor, upTo, way } from '../world/ride.ts';
 import { PROPS, PropParams, defProp, num } from './registry.ts';
+import { stencil } from './props_store.ts';
 
 /** how far the sides go on beyond where the steps end */
 export const NEWEL = 0.66;
@@ -125,11 +126,18 @@ defProp('filmframe', (b, p) => {
 defProp('globelamp', (b) => { b.mat(M.metroW).box(0, 0.45, 0, 0.3, 0.9, 0.3, { b: 0.012 }); globe(b, 0, 0.95, 0); b.occBox(0, 0.45, 0, 0.32, 0.9, 0.32); });
 
 /** where somebody sits who watches the steps, and gives no information. It looks at the foot of the stairs, along +z */
-defProp('lookout', (b) => {
+defProp('lookout', (b, p, r) => {
   const w = 0.78, d = 0.98, h = 2.06, sill = 0.98, e = 0.045, wood = 0x6b4630; b.mat(M.pWood, wood);
   for (const x of [-1, 1]) for (const z of [-1, 1]) b.box((x * (w - e)) / 2, h / 2, (z * (d - e)) / 2, e, h, e, { b: 0.004 }); // four posts, panels up to where one looks out, and a roof
-  b.box(0, sill / 2, (d - e) / 2, w - 2 * e, sill, 0.03, { b: 0 }); for (const x of [-1, 1]) b.box((x * (w - e)) / 2, sill / 2, 0, 0.03, sill, d - 2 * e, { b: 0 }); b.box(0, sill + 0.012, 0.02, w + 0.03, 0.024, d + 0.02, { b: 0.004, skip: '' }); b.box(0, h + 0.03, 0, w + 0.06, 0.06, d + 0.06, { b: 0.008 });
+  b.box(0, sill / 2, (d - e) / 2, w - 2 * e, sill, 0.03, { b: 0 }); for (const x of [-1, 1]) b.box((x * (w - e)) / 2, sill / 2, 0, 0.03, sill, d - 2 * e, { b: 0 }); b.box(0, sill + 0.012, d / 2 - e / 2, w + 0.03, 0.024, e + 0.05, { b: 0.004 }); for (const x of [-1, 1]) b.box((x * (w - e)) / 2, sill + 0.012, -0.02, e + 0.03, 0.024, d - e, { b: 0.004 }); b.box(0, h + 0.03, 0, w + 0.06, 0.06, d + 0.06, { b: 0.008 });
   for (const x of [-1, 1]) b.box((x * (w - e)) / 2, 1.52, 0.02, 0.022, h - sill, 0.022, { b: 0 }); b.box(0, 0.42, -0.16, 0.36, 0.045, 0.34, { b: 0.01 }); b.box(0, 0.21, -0.16, 0.05, 0.42, 0.05, { b: 0 });
+  // what whoever sits there needs: a shelf, two buttons, a microphone, a telephone, a lamp, and something to drink. It is still warm
+  const y = sill - 0.13; b.box(0, y - 0.015, 0.2, w - 0.1, 0.03, 0.44, { b: 0.004 }); b.mat(M.pPaint, 0x7f8a84); b.push(0.17, y, 0.27, 0, 18); b.box(0, 0.05, 0, 0.22, 0.1, 0.13, { b: 0.006 }); for (const [x, c, on] of [[-0.055, 0x3fd27a, 1], [0.045, 0xb02a22, 0]] as const) { if (on) b.emit(X_EMIT, c, 2.2); else b.mat(M.pPlastic, c); b.cyl([x, 0.1, 0], [x, 0.112, 0], 0.02, 0.018, 14, { cap0: false }); } b.pop();
+  b.mat(M.pPaint, 0x2a2c2e).cyl([-0.02, y, 0.3], [-0.02, y + 0.02, 0.3], 0.045, 0.045, 18, { cap0: false }).tube([[-0.02, y + 0.02, 0.3], [-0.02, y + 0.13, 0.3], [-0.02, y + 0.2, 0.26], [-0.02, y + 0.225, 0.2]], 0.0075, 8); b.mat(M.pFabric, 0x1b1c1e).sphere(-0.02, y + 0.23, 0.18, 0.021, 0.021, 0.028, 12);
+  b.push(-0.2, y, 0.16, 180, 0, 0, 0.8); PROPS.phone(b, { c: 0x2b2a2a }, r); b.pop(); b.push(0.27, y, 0.08); PROPS.mug(b, { c: 0xd9d2c0 }, r); b.pop();
+  b.mat(M.pMetal, 0x8b8f8c).tube([[-0.3, y, 0.38], [-0.3, y + 0.24, 0.38], [-0.24, y + 0.31, 0.34], [-0.17, y + 0.3, 0.29]], 0.008, 8); b.mat(M.pPaint, 0x2f6b4d).lathe(-0.15, 0.275, [[0.075, y + 0.235], [0.05, y + 0.3], [0.018, y + 0.325], [0.001, y + 0.328]], 18); b.emit(X_EMIT, 0xffe2b4, 11).sphere(-0.15, y + 0.26, 0.275, 0.026, 0.026, 0.026, 10); b.lightSphere([-0.15, y + 0.25, 0.275], 0.03, [19, 14, 7.4], 0, 4); b.mat(M.pFabric, 0x7a3b33).box(0, 0.46, -0.16, 0.34, 0.05, 0.32, { b: 0.022 });
+  // and what they do not do. One reads it from three sides, the fourth is where one gets in
+  for (const [q, l] of [[180, d], [90, w], [270, w]]) { b.push(0, 0.62, 0, q); const z = -l / 2 - 0.004; b.mat(M.pPaint, 0xe9e7df).box(0, 0, z, 0.62, 0.29, 0.008, { b: 0.002 }); for (const [i, t] of ['THE ATTENDANT', 'DOES NOT GIVE', 'INFORMATION'].entries()) stencil(b, t, 0, 0.083 - i * 0.083, z - 0.0056, 0.047, 0x1d2c4a, 0.16); b.pop(); }
   b.occBox(0, h / 2, 0, w, h, d, { light: false }); b.occBox(0, sill / 2, 0, w - 0.06, sill, d - 0.06, { solid: false }); b.occBox(0, h + 0.03, 0, w, 0.05, d, { solid: false });
 });
 

@@ -28,7 +28,7 @@ export class Player {
   /** something that is shut, or not open far enough: from x, z to x, z. See lift.ts. And how much higher their head is, when the floor has begun to move */
   bar: [number, number, number, number] | null = null; sway = 0;
   /** stairs that go by themselves, see ride.ts: how far their steps have got, how fast they are (m/s). And the ones they stand on, and how far along the way that is */
-  step = 0; pace = 0; lane: Col | null = null; laneAt = 0;
+  step = 0; pace = 0; lane: Col | null = null; laneAt = 0; /** they stand on the plate at one of its ends */ plate = false;
   /** wings of a door that they push, or that push them. See rotor.ts */ mill: ((h: number, wx: number, wz: number) => void) | null = null;
   /** they see themselves in it: then they cannot get closer than this (m), for they are in their own way. And somebody they cannot walk through, see double.ts */
   self = 0; met: [number, number] | null = null; private gap = 0;
@@ -120,13 +120,13 @@ export class Player {
   private rides(o: Col, s: Sheet, c: number, g: number): number {
     const l = o.lane!, a = (o.yaw * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a), rx = this.x - o.x, rz = this.z - o.z, lz = -rx * sn + rz * cs; if (Math.abs(rx * cs + rz * sn) > o.hx + 0.1 || Math.abs(lz) > o.hz) return -1e9;
     const x = lz - l.z, y = o.y1 + stepAt(x, l.L, l.off, l.way > 0 ? this.step : l.way < 0 ? (1 - this.step) % 1 : 0); if (y > this.y + STEP + 0.001 || y < g || y + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) return -1e9;
-    const at = upTo(x, l.L); if (at < -COMB || at > 2 * ARC + l.L + COMB) { this.lane = null; this.goX = this.goZ = 0; return y; } // that is the plate in front of it, or behind
+    const at = upTo(x, l.L); if (at < -COMB || at > 2 * ARC + l.L + COMB) { this.lane = null; this.plate = true; this.goX = this.goZ = 0; return y; } // that is the plate in front of it, or behind
     this.lane = o; this.laneAt = at; const v = this.pace * l.way * (at > 0 && at < 2 * ARC + l.L ? COS : 1); this.goX = -sn * v; this.goZ = cs * v; return y;
   }
   private vertical(b: Built, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;
     for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z) || ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz)))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
-    this.goX = this.goZ = 0; this.winding = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
+    this.goX = this.goZ = 0; this.winding = this.plate = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
     if (c >= 0 && c < b.colStart.length - 1) for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
       const o = b.col[b.colList[i]]; if (o.lane) { const g1 = this.rides(o, b.sheet, c, g); if (g1 > g) g = g1; continue; } if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;
       const a = (o.yaw * Math.PI) / 180, rx = this.x - o.x, rz = this.z - o.z, lx = rx * Math.cos(a) + rz * Math.sin(a), lz = -rx * Math.sin(a) + rz * Math.cos(a);
