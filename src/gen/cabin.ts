@@ -10,7 +10,7 @@ import type { RNG } from '../core/rng.ts';
 import { M } from '../world/mats.ts';
 import { CELL, E_DOOR, E_OPEN, E_WALL, HALF, Sheet, addProp, isOpen, propHash, setEdge } from '../world/sheet.ts';
 import { BIOMES, OFFICE } from './biomes.ts';
-import { unsteady } from './decor_beyond.ts';
+import { burns, unsteady } from './decor_beyond.ts';
 import type { Gen } from './gen.ts';
 
 export interface CabinStyle { /** the same number: the same lift */ key: number; /** on which side of the doors there is more wall, for somebody inside who looks at them: 1 right, -1 left */ side: number; fm: number }
@@ -50,7 +50,7 @@ export function layCabin(g: Gen, y: CabinStyle, biome: number): Cabin | null {
   return { style: y, room: R.id, L: T, door, d, x, z, mx, mz };
 }
 /** what falls out of it when its doors open is light that comes and goes, and there is only one kind of that in a place. So it has to be asked for when everything else is there */
-export function glow(s: Sheet): void { if (!s.cabin || s.props.some((p) => unsteady(p) || p.p.glim || p.type === 'fireplace' || p.type === 'filmscreen')) return; const p = s.props.find((q) => q.type === 'cabinsill')!; p.p = { ...p.p, l: 1 }; p.id = propHash(p.type, p.seed, p.p); }
+export function glow(s: Sheet): void { if (!s.cabin || s.props.some((p) => unsteady(p) || p.p.glim || burns(p))) return; const p = s.props.find((q) => q.type === 'cabinsill')!; p.p = { ...p.p, l: 1 }; p.id = propHash(p.type, p.seed, p.p); }
 /** the doors are shut: then there is a wall where they are, for everybody who looks, and for everybody who walks. Nothing that has been made of this place before knows about it */
 export function shut(s: Sheet, on: boolean): void { const c = s.cabin; if (c) setEdge(s, c.door % s.w, (c.door / s.w) | 0, c.d, on ? E_WALL : E_DOOR); }
 /** the two cells of the doorway: the one in the cabin, and the one in front of it */

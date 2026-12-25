@@ -6,7 +6,8 @@
 import { DX, DZ } from '../core/iso.ts';
 import { M } from '../world/mats.ts';
 import { CELL, E_DOOR, E_WIDE } from '../world/sheet.ts';
-import { CLINIC, HOME, HOTEL, OFFICE } from './biomes.ts';
+import { RNG } from '../core/rng.ts';
+import { CLINIC, HOME, HOTEL, OFFICE, UTILITY } from './biomes.ts';
 import { APART, COUPLES, couple } from '../world/waltz.ts';
 import { BOARDS, CHAIR, TOP } from './props_board.ts';
 import type { PropParams } from './registry.ts';
@@ -105,6 +106,35 @@ export const NAMED: AttractorDef[] = [
       S.wall(1, 6, 2, 'dresser', { w: 1.3, h: 0.5, n: 2, c: 0x7a5232 }, 0, 0, plain); S.wall(1, 6, 2, 'crt', { s: 0.62, k: 2, wood: 1 }, 0.505, 0, { ...plain, out: 0.05 }); S.wall(3, 6, 2, 'shelf', {}, 0, 0, plain); S.wall(7, 6, 2, 'floorlamp', { h: 1.6, on: 1, i: 40, up: 1, r: 9, lc: 3 }, 0, 0.1, { ...plain, out: 0.45 });
       S.wall(7, 4, 1, 'switch', {}, 1.12, 0.42, plain); S.wall(0, 4, 3, 'clock', { i: 0, a: 200, a2: 40, br: 3 }, 1.85, 0, plain);
       S.wall(7, 3, 1, 'slip', { t: 'LIVING ROOM|IT IS THE WARMEST.|THE FAMILY IS IN IT|EVERY EVENING.', br: 5 }, 1.5, 0); S.note(0, 6, 2, 21);
+    },
+  },
+  {
+    // two words: it is mush, and it is a room. They are small at first
+    id: 'mush', name: 'MUSHROOM', biome: UTILITY, w: 12, h: 12, note: 21, revs: 5, thing: ['mushcap', 'mushling', 'mushbasket', 'mushknife', 'slip'],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.concWall, M.concFloor, M.concCeil, 540).rect(0, 0, 12, 12), v = Math.min(4, rev), C = 6, own = new RNG(4401), rad = Math.PI / 180;
+      S.port(0, 8, 3, E_WIDE, 2).port(11, 1, 1, E_WIDE, 2).port(7, 11, 2, E_DOOR); R.mood = 'mush'; S.lights('batten', 5, 5, 0, 0, 17, 0, undefined, 1);
+      /** where one gets to from the stem: a (degrees) round from its front door, d (m) out */
+      const at = (type: string, a: number, d: number, yaw: number, p: PropParams, o: Opt = {}): void => { S.at(type, C + (Math.sin(a * rad) * d) / CELL, C + (Math.cos(a * rad) * d) / CELL, (Math.round(yaw) + 720) % 360, p, o); };
+      S.at('moss', C, C, 0, { r: 1.9, t: 0.012 }, { seed: 3 }); for (const [a, b, q, k] of [[1.1, 1.2, 0.7, 1], [10.6, 10.2, 0.9, 2], [0.9, 10.9, 0.5, 4], [11.0, 5.6, 0.45, 5]]) S.at('moss', a, b, k * 70, { r: q }, { ...plain, seed: k });
+      S.at('mushcap', C, C, 180, v >= 2 ? { home: 1 } : {}, { seed: 9 });
+      // the street round it: even numbers on one side, odd ones on the other. From which version on each of them is there
+      const street: { a: number; d: number; yaw: number; n: number; h: number; up: number; home: number }[] = []; let even = 0, odd = 1; const gap = (a: number, m: number, w: number): boolean => Math.abs(((a - m + 540) % 360) - 180) < w;
+      for (let a = 25; a < 336; a += 17.2) street.push({ a, d: 1.46 + own.range(-0.05, 0.05), yaw: 180 - a + own.range(-9, 9), n: (even += 2), h: own.range(0.34, 0.56), up: own.chance(0.42) ? 1 : 2, home: 0 });
+      for (let a = 21; a < 340; a += 11.4) { if (gap(a, 118, 15) || gap(a, 238, 15)) continue; street.push({ a, d: 2.6 + own.range(-0.07, 0.07), yaw: -a + own.range(-9, 9), n: (odd += 2), h: own.range(0.3, 0.52), up: own.chance(0.4) ? 2 : 3, home: 0 }); } street.forEach((e, i) => { e.home = i % 3 === 1 ? 2 : own.chance(0.7) ? 1 : 0; });
+      const left = [8, 21, 29]; // whoever has been round with the knife did not see these
+      street.forEach((e, i) => { const h = Math.round(e.h * 100) / 100, whole = v < 4 || left.includes(i); if (e.up > v) return; at('mushling', e.a, e.d, e.yaw, { h, n: e.n, ...(whole ? (e.home ? { home: whole && v === 4 ? 2 : e.home } : {}) : { k: 4 }) }, { seed: 40 + i, y: 0.006 }); });
+      // what comes up while nobody looks
+      const late: [number, number, number][] = [[70, 3.5, 0], [292, 3.6, 0], [200, 3.45, 0], [150, 3.7, 0], [335, 3.5, 0], [30, 3.6, 0], [250, 3.6, 0], [110, 3.4, 0]]; late.forEach(([a, d], i) => at('mushling', a, d, i & 1 ? 180 - a : -a, v ? { h: 0.3 + 0.03 * ((i * 5) % 7), n: 101 + i, home: 1, late: i + 1 } : { h: 0.22 + 0.03 * ((i * 5) % 7), k: 1, late: i + 1 }, { seed: 90 + i }));
+      // some of them do not care for the floor
+      if (v === 2 || v === 3) { const wall = (a: number, b: number, d: number, l: [number, number, number][]): void => l.forEach(([t, y, h], i) => { S.wall(a, b, d, 'mushling', { k: 2, h, n: 201 + i + a * 2, ...(i % 3 < 2 ? { home: i % 2 ? 1 : 2 } : {}) }, y, t, { seed: 60 + i + a }); }); wall(3, 0, 0, [[-0.4, 0.62, 0.26], [0.3, 0.98, 0.3], [-0.15, 1.4, 0.24], [0.42, 1.78, 0.22]]); if (v === 3) { wall(4, 0, 0, [[0.05, 1.18, 0.28], [0.34, 0.5, 0.24], [-0.2, 2.1, 0.2]]); wall(0, 5, 3, [[-0.3, 0.8, 0.3], [0.3, 1.2, 0.26], [-0.1, 1.66, 0.22]]); } }
+      // and what is always there
+      for (const [a, b, d, t, h, k] of [[0, 0, 0, -0.2, 0.3, 3], [11, 11, 2, 0.2, 0.36, 3], [11, 4, 1, 0, 0.24, 3], [0, 11, 3, 0.1, 0.26, 1]] as const) S.wall(a, b, d, 'mushling', { k, h }, 0, t, { ...plain, out: 0.24, seed: a * 3 + b });
+      if (v === 4) { // a nice afternoon for it
+        const X = C + 1.05 / CELL, Z = C + 1.75 / CELL; S.at('mushbasket', X, Z, 24, {}); for (const [i, [a, b, y, yaw, nod, roll, h]] of [[-0.13, 0.03, 0.03, 200, -12, 16, 0.27], [0.13, -0.05, 0.04, 160, 14, -12, 0.25], [0.12, 0.1, 0.15, 236, 78, 8, 0.29], [-0.03, 0.13, 0.17, 205, 66, -6, 0.26], [-0.2, 0.02, 0.18, 118, 74, 12, 0.24]].entries()) S.at('mushling', X + a / CELL, Z + b / CELL, yaw, { h, n: 12 + i * 6, nod, roll, loose: 1, ...(i !== 1 ? { home: i % 2 ? 1 : 2 } : {}) }, { y, seed: 130 + i });
+        S.at('mushknife', X + 0.42 / CELL, Z + 0.12 / CELL, 250, {}, { y: 0.004 });
+      }
+      S.wall(5, 11, 2, 'slip', { t: v === 4 ? 'MUSHROOM|ALL OF THESE|WERE GOOD.|THERE WILL BE MORE|IN THE MORNING.' : 'MUSHROOM|THEY COME UP OVERNIGHT|WHERE IT IS DAMP.|SOME ARE GOOD.|NOBODY CAN TELL.' }, 1.5, 0); S.note(9, 11, 2, 21); S.note(0, 6, 3, 15, 1);
     },
   },
 ];
