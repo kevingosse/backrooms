@@ -44,6 +44,8 @@ export class Riders {
     const mine = this.B.aboard ? (this.B.aboard === 1 ? SHAFT : -SHAFT) : 0, inside = v > FRONT ? (u > 0 ? SHAFT : -SHAFT) : mine; if (!inside) return true; if (mine && v > FRONT && Math.sign(u) !== Math.sign(mine)) return false; const f = this.B.aboard ? this.B.at(this.B.aboard, this.B.cabin) : 0; return cut(0, inside, up, up + DOOR) && (!mine || cut(FRONT, mine, f, f + DOOR));
   }
 
+  /** the same for something in the middle of one of the cabins */ sees(k: 1 | 2, y: number): boolean { return this.view(k === 1 ? SHAFT : -SHAFT, STAND, y); }
+
   private rider(q: Rider): Body {
     const G = this.G, B = G.cur.s!.belt!, y = this.B.at(q.k, q.n), [x, z] = fromBelt(B, q.k === 1 ? SHAFT : -SHAFT, STAND), l = this.B.lit(G.cur.g!, y); return { ...(q.you ? G.others.you() : { size: 1, coat: q.coat }), x, y, z, yaw: (B.d * Math.PI) / 2, phase: 0, step: 0, nod: q.nod, turn: q.turn, veil: 1, light: l, on: 1 };
   }

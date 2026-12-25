@@ -41,7 +41,7 @@ export class Belt {
   /** what is above, and what is below, as soon as there is anything to be seen of it */ above: Next | null = null; below: Next | null = null;
   /** what the Director has had built */ ready: Place[] = [];
   /** what of this place is hidden by the next one, see FrameOpts.cut */ cut: number[] | undefined;
-  /** how often they have got in, and out somewhere else. How many floors they have come past at a time at most */ met = { in: 0, out: 0, most: 0, floors: 0 }; /** and who else does */ riders: Riders;
+  /** how often they have got in, and out somewhere else. How many floors they have come past at a time at most, and altogether. For how long they have seen something in one of the cabins (s) */ met = { in: 0, out: 0, most: 0, floors: 0, load: 0 }; /** and who else does */ riders: Riders;
   private r: RNG; private known = new WeakMap<GpuSheet, Cabs | null>(); /** how far behind the wall they were just now */ private was = 0; /** where they have got in */ private from: Place | null = null; private salt: number;
   private sights = new WeakMap<GpuSheet, VisibleSet>(); private pairs = new WeakMap<GpuSheet, { o: GpuSheet; sky: Float32Array }>();
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.up = this.r.range(0, SPACE); this.down = this.r.range(0, SPACE); this.salt = this.r.int(1e6); this.riders = new Riders(G, new RNG(seed + 700), this); }
@@ -136,7 +136,7 @@ export class Belt {
   }
 
   update(dt: number): void {
-    this.riders.dial = this.dial; this.riders.update(dt); const G = this.G, P = G.P, B = G.cur.s!.belt; if (!B || !this.aboard) return; const c = this.laden(this.aboard, this.cabin); if (c && LARGE[c.type]) P.round = [...P.round, [c.x, c.z, LARGE[c.type]]];
+    this.riders.dial = this.dial; this.riders.update(dt); const G = this.G, P = G.P, B = G.cur.s!.belt; if (!B) return; for (const k of [1, 2] as const) { const [n, y] = nearest(this.phase(k), 0.3); if (this.load(k, n) >= 0 && this.riders.sees(k, y + 0.45)) this.met.load += dt; } if (!this.aboard) return; const c = this.laden(this.aboard, this.cabin); if (c && LARGE[c.type]) P.round = [...P.round, [c.x, c.z, LARGE[c.type]]];
   }
 }
 
