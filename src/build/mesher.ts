@@ -297,7 +297,7 @@ export function buildMesh(s: Sheet): MeshResult {
   const pv = new Float32Array(pvTotal * 3), pn = new Float32Array(pvTotal * 3);
   let q = 0, mi = 0; const wetAt = (x: number, z: number): number => { const a = Math.floor(x / CELL), b = Math.floor(z / CELL); return a >= 0 && b >= 0 && a < s.w && b < s.h && s.wet[b * s.w + a] ? 1 : 0; };
   /** who draws it: 0 the shader for nearly everything, 1 the one that knows everything, 2 and 3 the same for what is printed on something, 4 the one for what is outside */
-  const kind = (mb: MB, i: number): number => { const v = mb.idx[i] * 4, m = mb.m[v]; return isSight(m) ? 4 : (isInk(m) ? 2 : 0) + (isRare(m) || (mb.m[v + 2] & F_ART) !== 0 ? 1 : 0); };
+  const kind = (mb: MB, i: number): number => { if (mb.unseen) return 5; const v = mb.idx[i] * 4, m = mb.m[v]; return isSight(m) ? 4 : (isInk(m) ? 2 : 0) + (isRare(m) || (mb.m[v + 2] & F_ART) !== 0 ? 1 : 0); };
   for (const mb of mbs) {
     const nv = mb.verts; if (!nv) continue;
     const pm = propMeshes[mi++], base = nvS + pm.vStart;

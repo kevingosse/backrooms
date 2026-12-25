@@ -399,6 +399,7 @@ export class MB {
   }
 
   /** everything that has been built since `from` goes round the upright line through x, z, w radians per second. No further out than 58 cm, or it gets into the next cell */
+  /** it is only there so that the place knows about it: something else draws it */ unseen = false;
   /** where nothing has been able to lie down on it, because somebody was there (gen/drape.ts): x, z, how far around */ bare: [number, number, number][] = [];
   kept(x: number, z: number, r: number): this { const p = this.lp(x, 0, z); this.bare.push([p[0], p[2], r]); return this; }
   haze(x: number, z: number): this { const p = this.lp(x, 0, z); this.airs.push([p[0], p[2]]); return this; }

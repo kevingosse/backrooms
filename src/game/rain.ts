@@ -18,6 +18,7 @@ import { clamp, damp, lerp, smooth, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
 import type { Rainfall } from '../render/rain.ts';
 import type { GpuSheet, Moves } from '../render/renderer.ts';
+import { M } from '../world/mats.ts';
 import { CELL, floorAt } from '../world/sheet.ts';
 import type { Game } from './game.ts';
 import type { Walk, Way } from './walk.ts';
@@ -40,7 +41,7 @@ export class Rain {
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
   /** does it rain there? */
-  on(x: number, z: number, p: Place = this.G.cur): boolean { const s = p.s!, R = p.g?.b.rain; if (!R) return false; let X = Math.floor(x / CELL), Z = Math.floor(z / CELL); const t = s.tile; if (t) { X = t.x + (((X - t.x) % t.w) + t.w) % t.w; Z = t.z + (((Z - t.z) % t.h) + t.h) % t.h; } return X >= 0 && Z >= 0 && X < s.w && Z < s.h && R.at[Z * s.w + X] >= 0; }
+  on(x: number, z: number, p: Place = this.G.cur): boolean { const s = p.s!, R = p.g?.b.rain; if (!R) return false; let X = Math.floor(x / CELL), Z = Math.floor(z / CELL); const t = s.tile; if (t) { X = t.x + (((X - t.x) % t.w) + t.w) % t.w; Z = t.z + (((Z - t.z) % t.h) + t.h) % t.h; } return X >= 0 && Z >= 0 && X < s.w && Z < s.h && R.at[Z * s.w + X] >= 0 && s.fMat[Z * s.w + X] !== M.snow; }
   now(): Rainfall {
     const P = this.G.P, f = Math.floor(this.n), k = P.size, o = this.who, lead = 0.1, u = this.of === this.G.cur ? this.red : null, at = o?.red ? o.w : u; return { clock: [((f % 4096) + 4096) % 4096, this.n - f, this.period, this.jitter], rate: this.rate, dry: [P.x + P.vx * lead, P.z + P.vz * lead, 0.6 * k + 0.03 * P.speed, 0.2 * k, ...(o && !o.red && o.k > 0.01 ? [o.w.x, o.w.z, 0.46 * o.k, 0.18] : [0, 0, 0, 1]), ...(u && at ? [at.x, at.z, 0.52, -(u.y + 2.05)] : [0, 0, 0, 1])] };
   }

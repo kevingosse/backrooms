@@ -16,7 +16,7 @@ const shadow = (b: MB, x: number, z: number, w: number, l: number, k: number): v
 // ------------------------------------------------------------------ whatever lies there and is soft
 type Flat = (x: number, z: number) => number;
 /** something soft that lies on something. f: below 0 inside, metres to its edge. h: how high it is there. Every piece has one colour, so that its edges stay sharp */
-function soft(b: MB, c: number, f: Flat, h: (x: number, z: number, d: number) => number, [x0, z0, x1, z1]: readonly [number, number, number, number], res = 0.026, m = M.pFabric): void {
+export function soft(b: MB, c: number, f: Flat, h: (x: number, z: number, d: number) => number, [x0, z0, x1, z1]: readonly [number, number, number, number], res = 0.026, m = M.pFabric): void {
   if (b.dry) return; const n = Math.ceil((x1 - x0) / res), l = Math.ceil((z1 - z0) / res), W = n + 1, F = new Float32Array(W * (l + 1)), at = new Int32Array(W * (l + 1)).fill(-1), cut = new Map<number, number>(), e = 0.004; b.mat(m, c).tri();
   for (let j = 0; j <= l; j++) for (let i = 0; i <= n; i++) F[j * W + i] = f(x0 + i * res, z0 + j * res);
   const y = (x: number, z: number): number => h(x, z, Math.min(0, f(x, z))), put = (x: number, z: number): number => b.v(x, y(x, z), z, y(x - e, z) - y(x + e, z), 2 * e, y(x, z - e) - y(x, z + e), x, z);
@@ -25,7 +25,7 @@ function soft(b: MB, c: number, f: Flat, h: (x: number, z: number, d: number) =>
   for (let j = 0; j < l; j++) for (let i = 0; i < n; i++) { const k = j * W + i, q = [k + W, k + W + 1, k + 1, k], o: number[] = []; for (let c = 0; c < 4; c++) { const a = q[c], d = q[(c + 1) & 3]; if (F[a] < 0) o.push(node(a)); if (F[a] < 0 !== F[d] < 0) o.push(edge(a, d)); } for (let c = 1; c < o.length - 1; c++) b.t(o[0], o[c], o[c + 1]); }
 }
 /** how high a cushion is so far from its edge */
-const puff = (d: number, r: number): number => { const t = clamp(-d / r, 0, 1); return Math.sqrt(t * (2 - t)); };
+export const puff = (d: number, r: number): number => { const t = clamp(-d / r, 0, 1); return Math.sqrt(t * (2 - t)); };
 /** from a to b, ra and rb wide, and cut off straight at b */
 const limb = (x: number, z: number, ax: number, az: number, bx: number, bz: number, ra: number, rb: number, open = true): number => { const X = bx - ax, Z = bz - az, L = Math.hypot(X, Z), t = clamp(((x - ax) * X + (z - az) * Z) / (L * L), 0, 1), d = Math.hypot(x - ax - X * t, z - az - Z * t) - lerp(ra, rb, t); return open ? Math.max(d, ((x - bx) * X + (z - bz) * Z) / L) : d; };
 /** as wide as it says, from the top to the bottom: [z, half as wide] */
