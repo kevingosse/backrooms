@@ -35,8 +35,8 @@ defProp('beltcab', (b, p, r) => {
   const tone = (c: number, k: number): number => [16, 8, 0].reduce((o, s) => o | (Math.min(255, Math.round(((c >> s) & 255) * k)) << s), 0);
   /** a wall of boards, from a to e as seen from the inside, left to right */
   const wall = (a: [number, number], e: [number, number]): void => {
-    const dx = (e[0] - a[0]) / n, dz = (e[1] - a[1]) / n, len = Math.hypot(dx, dz), g = G / len, nx = -dz / len, nz = dx / len, o = 0.009; // which way is in
-    b.mat(M.pPlastic, tone(l.wall, 0.16)).quad([a[0] - nx * o, 0, a[1] - nz * o], [e[0] - nx * o, 0, e[1] - nz * o], [e[0] - nx * o, TOP, e[1] - nz * o], [a[0] - nx * o, TOP, a[1] - nz * o], undefined, 9);
+    const dx = (e[0] - a[0]) / n, dz = (e[1] - a[1]) / n, len = Math.hypot(dx, dz), g = G / len, nx = -dz / len, nz = dx / len, o = 0.009, ex = (dx / len) * 0.025, ez = (dz / len) * 0.025; // which way is in. What is behind the joints goes on a little at both ends, or one could look out through the corners
+    b.mat(M.pPlastic, tone(l.wall, 0.16)).quad([a[0] - nx * o - ex, 0, a[1] - nz * o - ez], [e[0] - nx * o + ex, 0, e[1] - nz * o + ez], [e[0] - nx * o + ex, TOP, e[1] - nz * o + ez], [a[0] - nx * o - ex, TOP, a[1] - nz * o - ez], undefined, 9);
     for (let i = 0; i < n; i++) { const s = r.range(0, 1.1), t = r.range(0, 1.1), k = wood ? r.range(0.86, 1.08) : 1; b.mat(l.mat, tone(l.wall, k)).surf(wood ? 1 : 3, 15, (u, v) => { const q = i + g + u * (1 - 2 * g); return [a[0] + dx * q, v * TOP, a[1] + dz * q]; }, { uv: (u, v) => [s + u * len, t + v * TOP] }); }
     b.mat(l.mat, tone(l.wall, 0.72)); const c = [(a[0] + e[0]) / 2 + nx * 0.006, (a[1] + e[1]) / 2 + nz * 0.006], L = Math.hypot(e[0] - a[0], e[1] - a[1]), yaw = (Math.atan2(nx, -nz) * 180) / Math.PI; b.push(c[0], 0, c[1], yaw); b.box(0, 0.05, 0, L, 0.1, 0.012, { b: 0.003, skip: 'Z', grain: 'x' }); b.box(0, TOP - 0.025, 0, L, 0.05, 0.012, { b: 0.003, skip: 'Z', grain: 'x' }); b.pop();
   };
