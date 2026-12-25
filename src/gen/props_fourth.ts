@@ -3,10 +3,10 @@
  * stand still in props_wax.ts, and those who do not in props_fans.ts.
  */
 import type { V3 } from '../core/math.ts';
-import { M, X_CLOCK, X_EMIT, X_EYE, X_SHADE } from '../world/mats.ts';
+import { M, X_CLOCK, X_EYE, X_SHADE } from '../world/mats.ts';
 import type { MB } from '../build/mb.ts';
 import { curve } from './props_six.ts';
-import { cap, ell, rbox, smin } from './props_odd.ts';
+import { cap, ell, smin } from './props_odd.ts';
 import { PROPS, defProp, num } from './registry.ts';
 
 const TAU = Math.PI * 2, clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t, step = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -82,4 +82,4 @@ defProp('watchdog', (b, p, r) => {
   { let S = 0, k = 0; const gap = 0.029; for (let i = 1; i < l.length; i++) { const A = l[i - 1], B = l[i], d = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]); while (S < d) { const u = S / d, x = lerp(A[0], B[0], u), y = lerp(A[1], B[1], u), z = lerp(A[2], B[2], u), w: V3 = [(B[0] - A[0]) / d, (B[1] - A[1]) / d, (B[2] - A[2]) / d], up: V3 = Math.abs(w[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], s0: V3 = [w[1] * up[2] - w[2] * up[1], w[2] * up[0] - w[0] * up[2], w[0] * up[1] - w[1] * up[0]], g = Math.hypot(...s0), s1: V3 = [s0[0] / g, s0[1] / g, s0[2] / g], s2: V3 = [s1[1] * w[2] - s1[2] * w[1], s1[2] * w[0] - s1[0] * w[2], s1[0] * w[1] - s1[1] * w[0]], s = k++ & 1 ? s1 : s2; b.mat(M.pTrim, G).tube(Array.from({ length: 11 }, (_, j): V3 => { const e = (j / 10) * TAU, P = Math.cos(e) * 0.0195, O = Math.sin(e) * 0.0105; return [x + w[0] * P + s[0] * O, y + w[1] * P + s[1] * O, z + w[2] * P + s[2] * O]; }), 0.0036, 5); S += gap; } S -= d; } }
   b.mat(M.pMetal, 0x55575a).box(0.3, 0.2, -0.526, 0.05, 0.05, 0.01, { b: 0.002 }); shade(b, X, Z - 0.05, 0.36, 0.4, 6); b.occBox(X, 0.17, Z + 0.06, 0.42, 0.34, 0.22, { solid: false }).occCyl(X, Z, 0, 0.46, 0.26, { light: false });
 });
-void X_EMIT; void rbox;
+

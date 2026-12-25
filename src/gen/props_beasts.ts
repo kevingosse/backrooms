@@ -7,7 +7,7 @@ import type { MB } from '../build/mb.ts';
 import { cap, ell, rbox, smin } from './props_odd.ts';
 import { curve } from './props_six.ts';
 import { stencil } from './props_store.ts';
-import { PROPS, defProp, num } from './registry.ts';
+import { defProp, num } from './registry.ts';
 
 const TAU = Math.PI * 2, clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t, step = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number): number => { const q = clamp(t, 0, 1), f = (s: number): number => Math.round(((a >> s) & 255) * (1 - q) + ((b >> s) & 255) * q) << s; return f(16) | f(8) | f(0); };
@@ -114,4 +114,4 @@ defProp('hotdog', (b, p) => {
   }
   b.pop(); shade(b, 0, 0.0, 0.62, 0.24, 6, y0 + 0.001); b.occBox(0, y0 / 2, 0, 1.28, y0, 0.6).occEll(0, y0 + 0.1, -0.02, 0.46, 0.09, 0.14, { solid: false });
 });
-void PROPS;
+

@@ -15,7 +15,7 @@ export function through(s: Sheet): Through | null {
 }
 
 /** what is made anew for every picture, and only for the place they are in: everything that shows something else than itself, lamps that go on for whoever is there, and light under a door */
-const alive = (p: PropInst): boolean => p.type.startsWith('mirror') || ['frosted', 'filmscreen', 'filmframe', 'monitors'].includes(p.type) || !!p.p.live || !!p.p.glim || p.p.fl === 5 || (p.type === 'crt' && p.p.k === 1) || (p.type === 'window' && Number(p.p.st) > 3) || (p.type === 'cineseats' && !p.p.still);
+const alive = (p: PropInst): boolean => p.type.startsWith('mirror') || ['frosted', 'filmscreen', 'filmframe', 'monitors', 'fanstand'].includes(p.type) || !!p.p.live || !!p.p.glim || p.p.fl === 5 || (p.type === 'crt' && p.p.k === 1) || (p.type === 'window' && Number(p.p.st) > 3) || (p.type === 'cineseats' && !p.p.still);
 /**
  * What is wrong with the places around an opening, if anything. All that can be seen from in there has to be between this floor and the next one: what is higher or lower would stick out into another storey, and there it would be in
  * the picture as well. And whoever looks in from another place has to see what they will see when they are in there

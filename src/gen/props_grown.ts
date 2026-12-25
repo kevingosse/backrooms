@@ -5,7 +5,7 @@ import type { V3 } from '../core/math.ts';
 import type { RNG } from '../core/rng.ts';
 import { M, X_EMIT, X_SHADE } from '../world/mats.ts';
 import type { MB } from '../build/mb.ts';
-import { ell, rbox, smin } from './props_odd.ts';
+import { ell, smin } from './props_odd.ts';
 import { curve } from './props_six.ts';
 import { skin } from './props_third.ts';
 import { moulding } from './props_told.ts';
@@ -113,5 +113,5 @@ defProp('steelspring', (b, p, r) => {
     for (const e of out) { if (!over && r.chance(0.58)) { const k = r.range(0, TAU); bloom(add(e.p, [Math.cos(k), 0.4, Math.sin(k)], 0.011), [Math.cos(k), 0.7, Math.sin(k)], r.range(0.019, 0.026)); } for (let j = over ? 2 : r.chance(0.3) ? 1 : 0; j > 0; j--) { const k = r.range(0, TAU); b.mat(M.pPlastic, r.pick([0x7fa650, 0x93b35a, 0x6a9445])).surf(1, 2, (u, v) => { const s = (u - 0.5) * 2, W = (over ? 0.0125 : 0.0075) * Math.sin(Math.PI * Math.min(1, 0.1 + v * 0.9)), L = (over ? 0.05 : 0.034) * v; return [e.p[0] + Math.cos(k) * L - Math.sin(k) * s * W, e.p[1] + 0.02 * v - 0.006 * Math.abs(s), e.p[2] + Math.sin(k) * L + Math.cos(k) * s * W]; }, { uv: [0.02, 0.03], two: true }); } }
   }
   for (let i = 0; i < (over ? 260 : 95); i++) { const a = r.range(0, TAU), k = 0.12 + 0.72 * Math.sqrt(r.next()), x = Math.cos(a) * k, z = Math.sin(a) * k, e = r.range(0, TAU), s = r.range(0.012, 0.019); b.mat(M.pTrim, over ? mix(r.pick(pink), 0xb08a6a, r.range(0.1, 0.6)) : r.pick(pink)).surf(1, 2, (u, v) => { const X = (u - 0.5) * s * 0.9 * (v < 0.4 ? 0.5 : 1), Z = (0.5 - v) * s; return [x + Math.cos(e) * X - Math.sin(e) * Z, 0.002 + 5 * (X * X + Z * Z) * 3, z + Math.sin(e) * X + Math.cos(e) * Z]; }, { uv: [0.02, 0.02] }); }
-  shade(b, 0, 0, 0.44, 0.44, 6); b.occCyl(0, 0, 0, H, R + 0.03, { light: false }); void rbox;
+  shade(b, 0, 0, 0.44, 0.44, 6); b.occCyl(0, 0, 0, H, R + 0.03, { light: false });
 });
