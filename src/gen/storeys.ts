@@ -16,12 +16,15 @@ export function opening(S: Site, x: number, z: number, w: number, h: number, thi
 
 export const STOREYS: AttractorDef[] = [
   {
-    id: 'hole', name: 'HOLE', biome: LOBBY, w: 10, h: 10, note: 21, revs: 1, thing: ['chair', 'slip'],
+    id: 'hole', name: 'HOLE', biome: LOBBY, w: 10, h: 10, note: 21, revs: 4, thing: ['cutfloor'],
     build(g, R, x, z, rev, r) {
-      const S = new Site(g, R, x, z, r).skin(M.wpYellow, M.carpetY, M.ceilY, 270).rect(0, 0, 10, 10); void rev; void r;
-      S.port(0, 2, 3, E_DOOR).port(9, 6, 1, E_WIDE, 2).port(2, 9, 2, E_DOOR); S.lights('troffer', 3, 3, 0, 0, 8.5); opening(S, 4, 4, 2, 2, 40, M.ply); S.mark(3, 3, 4, 4);
-      S.at('chair', 6.6, 4.5, 270, { wood: 1, c: 0xa9825a });
-      S.wall(5, 0, 0, 'slip', { t: 'HOLE|IT IS WHERE SOMETHING|IS MISSING.|IT HAS NO BOTTOM.|KEEP AWAY FROM|THE EDGE.' }, 1.5, 0); S.wall(8, 0, 0, 'plant', { h: 1.6 }, 0, 0, plain); S.note(0, 6, 3, 21);
+      const S = new Site(g, R, x, z, r).skin(M.wpYellow, M.carpetY, M.ceilY, 270).rect(0, 0, 10, 10), v = rev % 1000, C = 0xa9825a;
+      S.port(0, 2, 3, E_DOOR).port(9, 6, 1, E_WIDE, 2).port(2, 9, 2, E_DOOR); S.lights('troffer', 3, 3, 0, 0, 8.5); opening(S, 4, 4, 2, 2, 40, M.nothing); S.mark(3, 3, 4, 4); S.at('cutfloor', 5, 5, 0, { w: 2.4, l: 2.4, h: 0.4, fm: M.carpetY, cm: M.ceilY });
+      // somebody sat there and looked into it. Later the chair has gone in, and after that it was only a matter of time
+      const chair = (X: number, Z: number, yaw: number): void => { S.at('adrop', X, Z, yaw, { of: 'chair', wood: 1, c: C, cy: 0.45 }, { y: 0.45 }); S.at('floorshade', X, Z, yaw, { r: 0.3, k: 5, for: 1 }); };
+      if (v === 3) S.at('chairjam', 5, 5, 0, { w: 2.4, high: 3.1, c: C }); else if (v === 1) S.at('adrop', 5.2, 4.9, 30, { of: 'chair', wood: 1, c: C, cy: 0.45, pit: 40, rol: 25 }, { y: 0.4 + 1.5 }); else if (v) chair(4.6, 3.55, 190); else chair(6.45, 4.8, 276);
+      if (v !== 3) { S.at('kickball', 3.45, 5.7, 0, { r: 0.14 }, { y: 0.14 }); S.at('floorshade', 3.45, 5.7, 0, { r: 0.17, k: 6, for: 2 }); }
+      S.wall(5, 0, 0, 'slip', { t: v === 3 ? 'HOLE|IT HAS BEEN FILLED.|EVERYBODY|BROUGHT SOMETHING.' : 'HOLE|IT IS WHERE SOMETHING|IS MISSING.|IT HAS NO BOTTOM.|KEEP AWAY FROM|THE EDGE.' }, 1.5, 0); S.wall(8, 0, 0, 'plant', { h: 1.6 }, 0, 0, plain); S.note(0, 6, 3, 21);
     },
   },
 ];

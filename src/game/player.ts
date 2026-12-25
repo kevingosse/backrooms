@@ -46,7 +46,7 @@ export class Player {
     this.yaw += i.dyaw; this.pitch = clamp(this.pitch + i.dpitch, -1.45, 1.45); this.yawRate = damp(this.yawRate, i.dyaw / Math.max(dt, 1e-3), 12, dt);
     const depth = waterY != null ? clamp(waterY - this.y, 0, 1.4) : 0; this.wade = depth;
     const k0 = this.size, max = (i.run ? 4.3 : 2.25) * k0 ** 0.62 * (1 - 0.42 * Math.min(1, depth / 0.9 / k0)), l = Math.hypot(i.fwd, i.side) || 1, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-    const f = i.fwd / Math.max(1, l), sd = i.side / Math.max(1, l), hill = this.uphill(s, sy * f + cy * sd, -cy * f + sy * sd), tx = (sy * f + cy * sd) * max * hill, tz = (-cy * f + sy * sd) * max * hill, acc = f || sd ? 9 : 11;
+    const f = i.fwd / Math.max(1, l), sd = i.side / Math.max(1, l), hill = this.uphill(s, sy * f + cy * sd, -cy * f + sy * sd), tx = (sy * f + cy * sd) * max * hill, tz = (-cy * f + sy * sd) * max * hill, acc = !this.grounded && s.deep && (f || sd) ? 40 : f || sd ? 9 : 11; /* whoever falls past a floor has to be quick */
     this.vx = damp(this.vx, tx, acc, dt); this.vz = damp(this.vz, tz, acc, dt);
     const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, all = glasses(s); this.through = null;
     for (let k = 0; k < n; k++) { this.x += (this.vx + this.cx) * h; this.z += (this.vz + this.cz) * h; this.pane = all.length ? this.facing(all) : null; this.mill?.(h, tx, tz); this.resolve(b, s); this.vertical(b, s, h); if (this.pane) this.enter(this.pane); else this.gap = this.self; this.cx = damp(this.cx, this.goX, 7, h); this.cz = damp(this.cz, this.goZ, 7, h); }

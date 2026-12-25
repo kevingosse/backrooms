@@ -588,9 +588,12 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     probes.set(key, p); return p;
   };
   const nvp = m.pv.length / 3, share = new Map<number, number>(), sh2 = new Float32Array(4); let kept = 0;
+  // what hangs in an opening may reach into the storey above and into the one below: there it is as bright as it is there. And what is inside the floor is as bright as at the edge of it
+  const shaft = new Uint8Array(hol ? nvp : 0), rim = [1e9, 1e9, -1e9, -1e9]; if (hol) { for (const q of m.propMeshes) if (hol[q.cell]) shaft.fill(1, q.lmStart, q.lmStart + q.vCount); for (let c = 0; c < hol.length; c++) if (hol[c]) { const a = (c % W) * CELL, b = ((c / W) | 0) * CELL; rim[0] = Math.min(rim[0], a); rim[1] = Math.min(rim[1], b); rim[2] = Math.max(rim[2], a + CELL); rim[3] = Math.max(rim[3], b + CELL); } }
   for (let i = 0; i < nvp; i++) {
-    const nx = m.pn[i * 3], ny = m.pn[i * 3 + 1], nz = m.pn[i * 3 + 2];
-    const x = m.pv[i * 3] + nx * 0.02, y = m.pv[i * 3 + 1] + ny * 0.02, z = m.pv[i * 3 + 2] + nz * 0.02;
+    let nx = m.pn[i * 3], nz = m.pn[i * 3 + 2]; const ny = m.pn[i * 3 + 1];
+    let x = m.pv[i * 3] + nx * 0.02, y = m.pv[i * 3 + 1] + ny * 0.02, z = m.pv[i * 3 + 2] + nz * 0.02;
+    if (shaft[i]) { const D = s.deep!; for (let k = 0; k < 9 && (y < -D.thick || y > D.high - D.thick); k++) { const T = y < 0 ? below! : over1!, a = isoPX(T, x / CELL, z / CELL) * CELL; z = isoPZ(T, x / CELL, z / CELL) * CELL; x = a; y += T.ty! / 100; const b = rotVX(T.k, nx, nz); nz = rotVZ(T.k, nx, nz); nx = b; } if (y < 0) { x = Math.max(rim[0] + 0.006, Math.min(rim[2] - 0.006, x)); z = Math.max(rim[1] + 0.006, Math.min(rim[3] - 0.006, z)); } }
     const c = cellAt(x, z, 0), o = (m.vertRow * ATLAS_W + i) * 4;
     if (!s.open[c] || !(y > fAt(c, x, z) - 0.02 && y < cAt(c, x, z) + 0.02)) continue;
     // bounce
