@@ -6,7 +6,7 @@
 
 ![Twelve of the places: flooded rooms with round openings, basins and lanes without an end, a mall, cubicles, an exam hall, a departure lounge, a metro station, a row of cinema screens, a foyer, and a street by day and by night](places.jpg)
 
-There are eighteen areas. Three of them only turn up further down. The other fifteen: the yellow rooms, offices, pools, a hotel, a basement, a clinic, somebody's home, a shopping mall, a car park, a school, an airport, a metro station, a cinema, and a street by day and by night. The street is indoors, and so is the runway.
+There are nineteen areas. Four of them only turn up further down. The other fifteen: the yellow rooms, offices, pools, a hotel, a basement, a clinic, somebody's home, a shopping mall, a car park, a school, an airport, a metro station, a cinema, and a street by day and by night. The street is indoors, and so is the runway.
 
 Every area has small rooms and large halls. Every area also has a hall without an end, in which you can walk in one direction for as long as you like. It still has ways out.
 

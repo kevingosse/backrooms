@@ -25,7 +25,7 @@ Whatever is pushed to `master` is built and [put online](https://kevingosse.gith
 | | |
 |---|---|
 | `src/core/`, `src/world/` | cells, fingerprints, what is visible, the search for identical views |
-| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-five rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `rotor.ts` the round door, `decor*.ts` what stands where, `props_*.ts` the objects |
+| `src/gen/` | generating places: `make.ts` puts one together, `attractors.ts` has the thirty-seven rooms with an identity, `halls.ts` the large halls, `field.ts` the endless ones, `well.ts` the stairwell, `wind.ts` the round stairs, `cabin.ts` the lift, `rotor.ts` the round door, `decor*.ts` what stands where, `props_*.ts` the objects |
 | `src/build/` | meshes and baked light, in background threads |
 | `src/render/` | WebGL2 renderer and generated textures |
 | `src/game/director.ts` | decides **when** you are moved. All the pacing is here |
