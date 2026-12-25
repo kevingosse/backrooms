@@ -273,7 +273,7 @@ export class Sound {
   /** it comes down, or somebody walks in it. There is no more to be heard of the one who does than of anybody else who walks in the snow */
   private muffled(t: number): void {
     const G = this.G, S = this.S; for (const e of G.snow.heard.splice(0)) {
-      const sp = this.spot(e.x, e.z, e.y + 0.05), d = Math.hypot(e.x - G.P.x, e.z - G.P.z), o = sp.in; sp.until = G.time + 1.5; sp.lp.frequency.value = 5200; sp.send.gain.value = 0.3; o.gain.value = clamp(1.3 / (1 + d * 0.3), 0.1, 0.85) * e.v; const q = t + 0.01;
+      const sp = this.spot(e.x, e.z, e.y + 0.05), d = Math.hypot(e.x - G.P.x, e.z - G.P.z), o = sp.in; sp.until = G.time + 1.5; sp.lp.frequency.value = 5200; sp.send.gain.value = 0.3; o.gain.value = clamp(1.3 / (1 + d * 0.3), 0.1, 0.85) * e.v * (e.k === 'snow' || e.k === 'floor' ? 0.45 : 1); const q = t + 0.01;
       if (e.k === 'fall') { S.noise(o, q, { type: 'lowpass', f: 230, q: 0.9, g: 0.22, a: 0.014, d: 0.16 }); S.noise(o, q + 0.01, { f: 950, f2: 420, q: 0.5, g: 0.1, a: 0.02, d: 0.24 }); for (let i = 0; i < 4; i++) S.noise(o, q + 0.05 + S.r.next() * 0.2, { f: S.r.range(1200, 3000), q: 2.4, g: 0.03, a: 0.002, d: 0.02 }); }
       else if (e.k === 'brush') { S.noise(o, q, { f: 2100, f2: 3000, q: 0.7, g: 0.12, a: 0.035, d: 0.13 }); S.noise(o, q + 0.02, { type: 'lowpass', f: 420, g: 0.09, a: 0.03, d: 0.09 }); }
       else S.step(o, q, e.k === 'snow' ? 'snow' : 'grit', 0.95);
