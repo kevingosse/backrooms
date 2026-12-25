@@ -16,6 +16,8 @@ Doors and corridors between places use the same trick. There is a bend in the co
 
 Stairs are no different. Nothing is on top of anything else, so the floor above is just another place, and it has as little to do with this one as the room behind the next door. Where there is a hole in the floor, what you see through it is a second picture, drawn for an eye that is one storey higher in the place below, and a third one through the hole in that. The place below can be this one. Or it can be any of a pile of places that have a hole of the same size, and which of them is below which is decided while you look down.
 
+The lift that never stops works like that, too, only that there is a wall between two floors. While you ride past it, the upper part of the picture is one place and the lower part another, and the line between them is always on that wall. Half way up, when there is nothing in front of you but wall, you are handed over.
+
 A hall without an end is one block of about 43 by 43 metres that repeats in all directions. When you walk out of it you are put back into the middle one, and since the view is the same, nothing gives it away.
 
 ## Places you recognise
