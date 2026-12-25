@@ -79,6 +79,8 @@ export class Soles {
 
   /** somebody else's foot goes down, and there is nobody. Returns what it has come down on: snow or not. k: how much of it is still on their shoes */
   press(x: number, z: number, yaw: number, side: number, k = 1): 'snow' | 'floor' | null { const on = this.ground(x, z); if (on === SNOW) { this.put(x, z, yaw, side, SNOW, { who: 6, size: 1.04 }); return 'snow'; } if (on !== WET) return null; if (k > 0.07) this.put(x, z, yaw, side, SLUSH, { who: 6, size: 1.04, deep: k }); return 'floor'; }
+  /** does it lie there? In a hall where it lies nearly everywhere */
+  lies(x: number, z: number): boolean { const c = this.cell(x, z); return c >= 0 && this.covered(c, x, z); }
   /** is it in the picture? */
   shown(x: number, z: number): boolean { return this.seen(x, z, this.G.P.y, 0.95); }
 

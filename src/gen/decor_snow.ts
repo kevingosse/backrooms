@@ -14,6 +14,8 @@ import type { SheetSpec } from './make.ts';
 
 /** how much room each of the scenes takes up around its middle (m) */
 export const ROOMY: Record<string, number> = { feast: 1.9, car: 2.6, workplace: 1.9, evening: 2.5, busline: 2.7, audience: 2.7, sleeper: 1.6, xmastree: 1.4, concert: 2 };
+/** and what they are, in the order in which the list counts them (game/finds.ts) */
+export const SCENES = Object.keys(ROOMY);
 /** how fine the squares are on which they have found their way (m) */
 const F = CELL / 3;
 type P2 = [number, number];

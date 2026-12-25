@@ -13,7 +13,7 @@ void main(){
   float P = 6.6, sp = .62+.5*h2, t = uFall.x*sp/P+h1, n = floor(t), y = P*(1.-fract(t)); if(y>a0.z-.02||y<low+.004) return; int m = int(n)&255; float k1 = hash(g+ivec2(m*37,m*61)), k2 = hash(g+ivec2(m*83+5,m*19)), s = P-y;
   vec2 o = (vec2(k1,k2)-.5)*.3+vec2(sin(s*(1.7+1.1*k2)+k1*6.28),cos(s*(1.4+1.3*k1)+k2*6.28))*(.05+.07*h3)+vec2(sin(s*.61+h1*6.28),cos(s*.47+h2*6.28))*.10; vec3 p = vec3(c.x+uFree.x*o.x+uFree.y*o.y,y,c.y+uFree.x*o.y-uFree.y*o.x);
   vec4 q = uVP*vec4(p,1.); if(q.w<.16) return; float r = .0030+.0042*fract(h1*37.7)*(.4+k2), w = r*uFall.y/q.w, R = max(w,.62), d = length(p-uEye); bool a = (e==1||e==2||e==4), b = (e==2||e==4||e==5); vec2 f = vec2(a?1.:-1.,b?1.:-1.);
-  gl_Position = vec4(q.xy+f*(R+.5)*2./uRes*q.w,q.zw); vQ = f*(R+.5)/R; vL = vec4(a1.rgb*mix(1.15,.22,smoothstep(3.45,3.85,y)),min(1.,w*w/(R*R))*smoothstep(.16,.5,q.w)*smoothstep(0.,.9,a0.z-y)*(1.-smoothstep(19.,27.,d))); vW = p;
+  gl_Position = vec4(q.xy+f*(R+.5)*2./uRes*q.w,q.zw); vQ = f*(R+.5)/R; vL = vec4(a1.rgb*mix(1.15,.22,smoothstep(3.95,4.35,y)),min(1.,w*w/(R*R))*smoothstep(.16,.5,q.w)*smoothstep(0.,.9,a0.z-y)*(1.-smoothstep(19.,27.,d))); vW = p;
 }`;
 export const FS_FLAKE = `precision highp float;
 in vec2 vQ; flat in vec4 vL; in vec3 vW; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform vec4 uFog; uniform vec3 uEye; uniform vec2 uFar;

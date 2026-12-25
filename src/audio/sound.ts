@@ -24,8 +24,8 @@ const TONE: Record<number, [number, number, number, number, number]> = { [LOBBY]
 const RUSH = 13;
 /** where there is music, and how loud */
 const MUSIC: Partial<Record<number, number>> = { [MALL]: 1, [HOTEL]: 0.16 };
-const KIND: Partial<Record<number, string>> = { [L.carpet]: 'soft', [L.carpettile]: 'soft', [L.hotelcarpet]: 'soft', [L.aircarpet]: 'soft', [L.cinecarpet]: 'soft', [L.fabric]: 'soft', [L.sand]: 'sand', [L.plank]: 'wood', [L.turf]: 'grass', [L.woodfloor]: 'wood', [L.veneer]: 'wood', [L.pooltile]: 'tile', [L.net]: 'tile', [L.vct]: 'tile', [L.terrazzo]: 'tile', [L.bigtile]: 'tile', [L.subway]: 'tile', [L.tactile]: 'tile', [L.concrete]: 'grit' };
-const HARD: Record<string, number> = { soft: 0.12, grass: 0.15, sand: 0.38, wood: 0.42, grit: 0.72, wet: 0.72, tile: 0.92 };
+const KIND: Partial<Record<number, string>> = { [L.carpet]: 'soft', [L.carpettile]: 'soft', [L.hotelcarpet]: 'soft', [L.aircarpet]: 'soft', [L.cinecarpet]: 'soft', [L.fabric]: 'soft', [L.sand]: 'sand', [L.snow]: 'snow', [L.plank]: 'wood', [L.turf]: 'grass', [L.woodfloor]: 'wood', [L.veneer]: 'wood', [L.pooltile]: 'tile', [L.net]: 'tile', [L.vct]: 'tile', [L.terrazzo]: 'tile', [L.bigtile]: 'tile', [L.subway]: 'tile', [L.tactile]: 'tile', [L.concrete]: 'grit' };
+const HARD: Record<string, number> = { snow: 0.04, soft: 0.12, grass: 0.15, sand: 0.38, wood: 0.42, grit: 0.72, wet: 0.72, tile: 0.92 };
 
 /** a place in space that makes noise */
 class Spot {
@@ -113,7 +113,7 @@ export class Sound {
 
   /** on the other side of a mirror left is right for the ears as well: what they hear is a room the other way round, and so is the head in it */
   private get side1(): number { return this.G.flip ? -1 : 1; }
-  floor(): string { const G = this.G, s = G.cur.s!; if (G.P.winding) return 'tile'; if (s.fMat[G.cell] === M.nothing || s.fMat[G.cell] === M.homeCeil) return 'wood'; /* there is nothing under a ceiling, or not much */ if (G.cur.g!.b.rain && G.rain.on(G.P.x, G.P.z)) return 'wet'; return KIND[MATS[s.fMat[G.cell]].layer] ?? 'grit'; }
+  floor(): string { const G = this.G, s = G.cur.s!; if (G.P.winding) return 'tile'; if (s.fMat[G.cell] === M.nothing || s.fMat[G.cell] === M.homeCeil) return 'wood'; /* there is nothing under a ceiling, or not much */ if (G.cur.g!.b.rain && G.rain.on(G.P.x, G.P.z)) return 'wet'; if (s.fMat[G.cell] === M.snow && !G.soles.lies(G.P.x, G.P.z)) return 'grit'; return KIND[MATS[s.fMat[G.cell]].layer] ?? 'grit'; }
   step(v: number): void {
     const G = this.G, t = this.ctx.currentTime, kind = G.P.wade > 0.06 ? 'water' : this.floor(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); this.side = -this.side; p.pan.value = this.side * 0.13; g.gain.value = 0.62; g.connect(p).connect(this.near); this.S.step(g, t, kind, v); setTimeout(() => { g.disconnect(); p.disconnect(); }, 900); this.lastStep = G.time; this.walked++; if (G.across.call && !G.across.call.k && this.said.length < 40) this.said.push({ t: G.time + 4.2, kind, v });
     // a mirror is the same room again, with you in it. A film of it has got sound, which comes a little late. In a corridor that goes on for too long, somebody keeps the same pace
@@ -180,7 +180,7 @@ export class Sound {
   update(dt: number, D: Director): void {
     if (!this.on) return; const G = this.G, s = G.cur.s!, c = this.ctx, t = c.currentTime, S = this.S; this.listen(); this.laps = D.laps;
     // --- the room itself
-    this.boxed += (Math.max(G.lift.closed, 0.85 * G.rotor.closed, 0.8 * G.cloud.inside) - this.boxed) * Math.min(1, dt * (G.rotor.inside ? 11 : 3.5)); this.held += ((G.rain.bound && G.rain.inside && G.rain.rate === 0 ? 1 : 0) - this.held) * Math.min(1, dt * (G.rain.rate ? 7 : 4)); this.to(this.calm.gain, 1 - 0.93 * this.held, 0.05); const still = 1 - 0.72 * this.boxed, goal = TONE[G.roomBiome()] ?? TONE[0], tone = this.tone; for (let i = 0; i < 5; i++) tone[i] += (goal[i] - tone[i]) * Math.min(1, dt * 0.55); const T = tone.map((v) => v * still); const light = Math.sqrt(clamp((G.cur.g!.b.cellLight[G.cell] ?? 0.2) * 1.4, 0, 1.4)), fl = G.flick < 0.5 ? 0.22 : 1; this.lit += (light - this.lit) * Math.min(1, dt * 1.2);
+    this.boxed += (Math.max(G.lift.closed, 0.85 * G.rotor.closed, 0.8 * G.cloud.inside) - this.boxed) * Math.min(1, dt * (G.rotor.inside ? 11 : 3.5)); this.held += ((G.rain.bound && G.rain.inside && G.rain.rate === 0 ? 1 : 0) - this.held) * Math.min(1, dt * (G.rain.rate ? 7 : 4)); this.quiet += ((s.fMat[G.cell] === M.snow ? 1 : 0) - this.quiet) * Math.min(1, dt * 1.4); this.to(this.calm.gain, (1 - 0.93 * this.held) * (1 - 0.72 * this.quiet), 0.05); const still = 1 - 0.72 * this.boxed, goal = TONE[G.roomBiome()] ?? TONE[0], tone = this.tone; for (let i = 0; i < 5; i++) tone[i] += (goal[i] - tone[i]) * Math.min(1, dt * 0.55); const T = tone.map((v) => v * still); const light = Math.sqrt(clamp((G.cur.g!.b.cellLight[G.cell] ?? 0.2) * 1.4, 0, 1.4)), fl = G.flick < 0.5 ? 0.22 : 1; this.lit += (light - this.lit) * Math.min(1, dt * 1.2);
     this.to(this.hum.gain, 0.1 * T[0] * (0.35 + 0.8 * this.lit) * fl, fl < 1 ? 0.006 : 0.03); this.to(this.hiss.gain, 0.014 * T[0] * (0.3 + 0.8 * this.lit) * fl, 0.02); if (fl < 1 !== this.dim) { this.dim = fl < 1; S.noise(this.near, t, { f: 3400, q: 2, g: 0.02 * T[0], d: 0.012 }); }
     const slow = Math.sin(G.time * 0.21) * 0.5 + Math.sin(G.time * 0.083 + 1) * 0.5; this.to(this.beds[0].g.gain, 0.1 * T[1] * (1 + slow * 0.2), 1.5); this.to(this.beds[1].g.gain, 0.2 * T[2] * (0.6 + 0.4 * Math.sin(G.time * 0.7) * Math.sin(G.time * 0.31)) * (s.tags.water != null ? 1 : 0.35), 0.8); this.to(this.beds[1].f.frequency, 620 + 240 * Math.sin(G.time * 0.43), 0.5); this.to(this.beds[2].g.gain, 0.3 * T[3] * (0.75 + 0.25 * Math.sin(G.time * 2.6)), 0.4); this.to(this.fridge.gain, 0.03 * T[4] * (Math.sin(G.time * 0.09) > -0.35 ? 1 : 0), 1.2);
     const day = G.W.today, eve = !!day?.[2] && day[0] > 17 && day[0] < 27, b0 = G.roomBiome(); /* a few days a year there is music in the next room, wherever that is */ this.music += ((G.lift.inside ? 0.8 : Math.max(MUSIC[b0] ?? 0, eve && ![STREET, NIGHT, UTILITY, CINEMA].includes(b0) ? 0.1 : 0)) - this.music) * Math.min(1, dt * 0.3); if (this.music > 0.01) { this.to(this.tune.gain, 0.34 * (G.lift.inside ? 0.8 : still) * this.music * (0.8 + 0.2 * Math.sin(G.time * 0.13)), 0.6); if (this.nextBar < t + 0.4) { if (this.nextBar < t - 1) this.nextBar = t + 0.2; this.nextBar += eve ? S.carol(this.tune, this.nextBar, this.bar++, 0.5, G.cur.spec.field ? 1.25 : 1.08) : S.muzak(this.tune, this.nextBar, this.bar++, 0.5, G.cur.spec.field ? 1.25 : 1.06); if (S.r.chance(0.035)) { this.nextBar += S.r.range(1.5, 5); this.bar = 0; } } }
@@ -196,8 +196,8 @@ export class Sound {
     // --- one bird. It always says the same thing, always from over there, and exactly as often
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
-    const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t);
+    const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -247,7 +247,7 @@ export class Sound {
       S.noise(o, a, { type: 'lowpass', f: 380, q: 0.6, g: 0.2 * g, a: 0.4, d: 1.3 }); S.noise(o, a + 0.25, { f: 620, f2: 1400, q: 0.5, g: 0.085 * g, a: 0.75, d: 1.5 }); S.noise(o, a + 1.3, { f: 1800, f2: 2900, q: 0.5, g: 0.036 * g, a: 0.8, d: 1.4 }); S.noise(o, a + 3.0, { f: 2900, f2: 1300, q: 0.6, g: 0.022 * g, a: 0.7, d: 1.9 });
     }
   }
-  /** the room itself goes through this. Where nothing moves there is nothing to be heard */ private calm: GainNode; private held = 0;
+  /** the room itself goes through this. Where nothing moves there is nothing to be heard */ private calm: GainNode; private held = 0; /** and where there is snow, hardly anything */ private quiet = 0;
   private wet: { all: GainNode; hush: { g: GainNode; f: BiquadFilterNode }; body: { g: GainNode; f: BiquadFilterNode }; lp: BiquadFilterNode; ears: StereoPannerNode[] } | null = null; private wetK = 0; private wetGoal = [0, 700]; private wetT = 0; private wetAt = 0; private nextDrop = 0; private cloth = 0; private high = 3.9; private red: Spot | null = null;
   /**
    * Rain, on a floor, indoors. What one hears is what is landing at this moment: when it hangs in the air there is nothing, and when all of it comes down at once it is one single sound. On its way back up it sounds the way it looks.
@@ -269,6 +269,15 @@ export class Sound {
     if (l > 0 && this.wetGoal[1] > 2500) { this.nextDrop = Math.max(this.nextDrop, t); const often = 0.034 * Math.max(0.05, Math.min(1, 1 / (l * l * 0.7 + 0.3))); while (this.nextDrop < t + 0.035) { const q = this.nextDrop, o = w.ears[r.int(4)], g = r.range(0.25, 1) ** 2; if (r.next() < this.cloth) S.noise(o, q, { type: 'lowpass', f: r.range(420, 1100), q: 2, g: 0.13 * g, a: back ? 0.05 : 0.001, d: back ? 0.004 : 0.026 }); else if (r.chance(0.16)) S.tone(o, q, { f: r.range(800, 2100), f2: r.range(1600, 3000), g: 0.02 * g, a: back ? 0.03 : 0.002, d: back ? 0.004 : 0.026 }); else S.noise(o, q, { f: r.range(1300, 5400), q: 3.6, g: 0.075 * g, a: back ? 0.06 : 0.0008, d: back ? 0.003 : r.range(0.004, 0.015) }); this.nextDrop += -Math.log(1 - r.next() * 0.999) * often; } }
     // on the one that comes by, one hears it as well
     const u = W.who?.red ? W.who.w : null; if (u) { const d = Math.hypot(u.x - P.x, u.z - P.z); if (!this.red || !this.spots.has(this.red)) { this.red = this.spot(u.x, u.z, 2.1); this.red.in.gain.value = 0; this.red.lp.frequency.value = 2600; this.red.send.gain.value = 0.2; } const o = this.red; o.x = u.x; o.z = u.z; o.until = T + 1; this.to(o.in.gain, clamp(1.6 / (1 + d * 0.35), 0, 0.8) * Math.min(1.6, l), 0.02); if (l > 0) for (let i = 0; i < 2; i++) if (r.chance(dt * 9)) S.noise(o.in, t + r.next() * 0.03, { type: 'lowpass', f: r.range(380, 900), q: 2, g: r.range(0.06, 0.2), a: 0.001, d: 0.03 }); } else this.red = null;
+  }
+  /** it comes down, or somebody walks in it. There is no more to be heard of the one who does than of anybody else who walks in the snow */
+  private muffled(t: number): void {
+    const G = this.G, S = this.S; for (const e of G.snow.heard.splice(0)) {
+      const sp = this.spot(e.x, e.z, e.y + 0.05), d = Math.hypot(e.x - G.P.x, e.z - G.P.z), o = sp.in; sp.until = G.time + 1.5; sp.lp.frequency.value = 5200; sp.send.gain.value = 0.3; o.gain.value = clamp(1.3 / (1 + d * 0.3), 0.1, 0.85) * e.v; const q = t + 0.01;
+      if (e.k === 'fall') { S.noise(o, q, { type: 'lowpass', f: 230, q: 0.9, g: 0.34, a: 0.012, d: 0.16 }); S.noise(o, q + 0.01, { f: 950, f2: 420, q: 0.5, g: 0.1, a: 0.02, d: 0.24 }); for (let i = 0; i < 4; i++) S.noise(o, q + 0.05 + S.r.next() * 0.2, { f: S.r.range(1200, 3000), q: 2.4, g: 0.03, a: 0.002, d: 0.02 }); }
+      else if (e.k === 'brush') { S.noise(o, q, { f: 2100, f2: 3000, q: 0.7, g: 0.12, a: 0.035, d: 0.13 }); S.noise(o, q + 0.02, { type: 'lowpass', f: 420, g: 0.09, a: 0.03, d: 0.09 }); }
+      else S.step(o, q, e.k === 'snow' ? 'snow' : 'grit', 0.95);
+    }
   }
   /** somebody has shaken it, or nobody has */
   private shaken(t: number): void {
