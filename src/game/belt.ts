@@ -91,7 +91,7 @@ export class Belt {
     if (!B || !v || v[1] < 0.17 || !hollow(G.cur.s!, G.cell)) { if (this.aboard) this.leave(); return; }
     const k = v[0] > 0 ? 1 : 2; if (!this.aboard) { this.aboard = k; this.cabin = nearest(this.phase(k), P.y)[0]; this.from = G.cur; this.run = 0; this.met.in++; this.say('in', 1); }
     const y = this.at(k, this.cabin); if (y + DOOR > B.high - B.thick - 0.06) this.above ??= this.put(1, B); else this.above = null; if (y < 0.06 - B.thick) this.below ??= this.put(-1, B); else this.below = null;
-    const q = y > B.high / 2 ? this.above : this.below && y < -this.below.p.s!.belt!.high / 2 ? this.below : null; if (q) { G.see(); G.swap(q.p, q.T, 'belt'); }
+    const q = y > B.high / 2 ? this.above : this.below && y < -this.below.p.s!.belt!.high / 2 ? this.below : null; if (q) { G.see(); G.swap(q.p, q.T, 'belt', q === this.above ? 'up' : 'down'); }
   }
   private leave(): void { const G = this.G, a = this.from; this.aboard = 0; this.above = this.below = null; this.from = null; this.say('out', 1); if (a && this.run) { this.met.out++; G.off(a, G.cur, this.run); } this.run = 0; }
   private say(k: Heard['k'], v: number): void { const P = this.G.P; if (this.heard.length < 6) this.heard.push({ k, x: P.x, y: P.y, z: P.z, v }); }
