@@ -15,8 +15,9 @@ export const F_TRI = 2;    // triplanar texture from the free frame
 export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;
 export const F_ART = 8; // a picture may be painted over it, see props_art.ts
+export const F_LIVE = 64; // a wall that breathes: the red of it says how much more light it gets then, see build/lung.ts
 /** the part of something that goes round. Below that they are parts of a body */
-export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25, /** a step of stairs that go by themselves. See goes() */ RUNS = 26;
+export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25, /** a step of stairs that go by themselves. See goes() */ RUNS = 26, /** what breathes, and what has a pulse: it swells. See breathes() */ BREATHES = 27, BEATS = 28, /** and what is moved by it as a whole, towards the front of the thing: north, east, south, west. See billows() */ BLOWS = 29;
 
 export interface Occ { /** box, cylinder, ellipsoid, box with a round hole through it along its z */ t: 0 | 1 | 2 | 3; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** the hole: its middle, seen from the middle of the box, and its radius */ ox?: number; oy?: number; r?: number }
 export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number; /** it is the steps of stairs that go by themselves, see world/ride.ts: how long the straight part is, where the edges of the steps are, where it begins (along z, seen from the middle of this), and whether it goes up towards +z (1), down (-1) or stands still. y0 and y1 are how high it is where it begins */ lane?: Lane }
@@ -418,6 +419,11 @@ export class MB {
   occLane(cx: number, y: number, z: number, z0: number, z1: number, w: number, o: { L: number; off: number; way: number }): this {
     const m = (z0 + z1) / 2, p = this.lp(cx, y, m); this.col.push({ t: 0, x: p[0], z: p[2], hx: w / 2, hz: (z1 - z0) / 2, yaw: this.lyaw(0), y0: p[1], y1: p[1], lane: { ...o, z: z - m } }); return this;
   }
+  /** everything built since `from` swells whenever the room breathes in, or its heart beats: each point goes outwards by f metres. See build/lung.ts. x, y, z: in the thing itself, i: which vertex */
+  breathes(from: number, f: (x: number, y: number, z: number, i: number) => number, beat = false): this { for (let k = from; k < this.verts; k++) { this.m[k * 4 + 1] = Math.max(0, Math.min(255, Math.round(f(this.p[k * 3], this.p[k * 3 + 1], this.p[k * 3 + 2], k) / 0.0005))); this.m[k * 4 + 3] = beat ? BEATS : BREATHES; } return this; }
+  /** the same, but it is moved as it is, towards the front of the thing (-z): a curtain in the draught, a picture on a wall that comes closer */
+  billows(from: number, f: (x: number, y: number, z: number) => number): this { this.breathes(from, f); for (let k = from; k < this.verts; k++) this.m[k * 4 + 3] = BLOWS; this.blown.push({ from, to: this.verts }); return this; }
+  /** which way that is has to be known, see mesher.ts */ blown: { from: number; to: number }[] = [];
   /** and this stays below it, on the floor: its shadow */
   lies(from: number): this { for (let k = from; k < this.verts; k++) { this.m[k * 4 + 1] = 15; this.m[k * 4 + 3] = LIES; } return this; }
   /** the same for what lies on the water: it bobs and swings about that line, a little. n: which one of 32, so that they do not all do the same; big: 0 paper, 1 something with a bit of weight, 2 as large as furniture */

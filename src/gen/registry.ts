@@ -35,6 +35,7 @@ const vnoise = (seed: number) => { const g = (x: number, y: number, z: number) =
  *  qn lumps (m)   qx stretch along x   qz stretch along z   qy stretch in height   qm sag 0..1   qt twist deg/m
  *  qk made of material id   qg unfinished: bare clay   qd fused with a second attempt, offset (m)   qw how far behind it there is a wall (m)
  *  qu 1 = upside down   ql lean in degrees
+ *  br it hangs on a wall that breathes, which comes out so far there (cm)
  *  qs 1 = it has snowed on it   2 = and that is all that is left of it   qsd how deep it lies (m)   qsy how far the thing itself stands in the snow on the floor (m)   qsr 1 or more: how coarse
  */
 export function buildProp(b: MB, type: string, p: PropParams, seed: number): void {
@@ -79,7 +80,7 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   if (skin) for (let i = 0; i < n; i++) if (b.m[i * 4] < 200) { b.m[i * 4] = skin; b.m[i * 4 + 2] |= 2; b.c[i * 4] = b.c[i * 4 + 1] = b.c[i * 4 + 2] = 255; }
   if (skin === M.sand) for (let i = 0; i < n; i++) { if (b.m[i * 4] >= 200 && b.m[i * 4] !== X_ATLAS && b.m[i * 4] !== X_SHADE) { b.m[i * 4] = skin; b.m[i * 4 + 1] = 0; b.m[i * 4 + 2] |= 2; b.c[i * 4 + 3] = 255; } if (b.m[i * 4] === skin) { b.c[i * 4] = 236; b.c[i * 4 + 1] = 228; b.c[i * 4 + 2] = 214; } } // no lamp, no glass, and it is still damp
   if (p.qs) drape(b, num(p, 'qsd', DEEP), p.qs === 2, num(p, 'qsy', 0), num(p, 'qsr', 1));
-  if (p.qc) cover(b, hashInts(seed, 33), num(p, 'qcc', LINEN)); const now = b.verts;
+  if (p.qc) cover(b, hashInts(seed, 33), num(p, 'qcc', LINEN)); const now = b.verts; if (p.br) b.billows(0, () => num(p, 'br', 0) / 100);
   if (p.qf) b.afloat(0, 0, 0, hashInts(seed, 21), num(p, 'qf', 1) - 1);
   const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < now; i++) b.m[i * 4 + 2] |= dye * F_DYE;
   if (clay) for (let i = 0; i < now; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }

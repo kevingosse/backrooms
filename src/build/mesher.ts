@@ -12,7 +12,8 @@ import { DX, DZ } from '../core/iso.ts';
 import { V3 } from '../core/math.ts';
 import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, floorC, homes, isFull, offshore, postAt, postHang, postTop, sideKind, slopeDir, slopeRise, slopeSteps, slopeTop } from '../world/sheet.ts';
 import { HOLE, RING, SEAM, inShaft } from '../world/spiral.ts';
-import { Col, F_ART, F_DYE, F_STATIC, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
+import { lungOf, skin, type Skin } from './lung.ts';
+import { BLOWS, BREATHES, Col, F_ART, F_DYE, F_LIVE, F_STATIC, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
 import { buildProp } from '../gen/props.ts';
 import { M, MATS, X_WATER, X_WORD, isInk, isRare, isSight, noseOf } from '../world/mats.ts';
 
@@ -42,6 +43,8 @@ export interface Face {
   hu?: [number, number, number, number];
   /** not all of it is there: points (a, b), and triangles */
   cut?: { p: number[]; t: number[] };
+  /** it breathes, and is cut into many small pieces for that */
+  live?: Skin;
   px: number; py: number;
 }
 
@@ -212,6 +215,7 @@ export function buildMesh(s: Sheet): MeshResult {
     }
     for (const q of mb.spins) { const px = Math.round(X(q.x, q.z) * 20) * 8 + 4, pz = Math.round(Z(q.x, q.z) * 20) * 8 + 4, k = (v: number): number => Math.max(-3.9, Math.min(3.9, v)); for (let i = q.from; i < q.to; i++) { mb.uv[i * 2] = px + k(mb.uv[i * 2]); mb.uv[i * 2 + 1] = pz + k(mb.uv[i * 2 + 1]); } } // where the line is that they go round has to go along with them, see VS_MAIN
     if (mb.belts.length) { const k = ((Math.round(p.yaw / 90) % 4) + 4) % 4; for (const q of mb.belts) for (let i = q.from; i < q.to; i++) mb.uv[i * 2] += 64 * k; } // which way is up
+    if (mb.blown.length) { const k = ((Math.round(p.yaw / 90) % 4) + 4) % 4; for (const q of mb.blown) for (let i = q.from; i < q.to; i++) mb.m[i * 4 + 3] = BLOWS + k; } // and which way it is blown
     // small inset so that something flush with a cell border does not claim the cell next door,
     // and nothing that ends inside the thickness of a wall claims the cell behind it
     for (let i = 0; i < mb.idx.length; i += 3) {
@@ -253,10 +257,13 @@ export function buildMesh(s: Sheet): MeshResult {
     }
   });
 
+  // walls that breathe
+  const lungs = new Map<number, PropInst>(); for (const p of s.props) if (p.type === 'lung') { const d = (((Math.round(p.yaw / 90) + 2) % 4) + 4) % 4; lungs.set((Math.floor((p.z - DZ[d] * 0.3) / CELL) * s.w + Math.floor((p.x - DX[d] * 0.3) / CELL)) * 4 + d, p); }
+  if (lungs.size) for (const f of faces) if (f.key >> 2 === K_WALL && !f.w && !f.hu) { const p = lungs.get(f.cell * 4 + (f.key & 3)); if (p) { const d = f.key & 3, t = (d + 1) & 3, a = Math.abs(DX[t] ? f.o[0] - ((f.cell % s.w) + (DX[t] < 0 ? 1 : 0)) * CELL : f.o[2] - (((f.cell / s.w) | 0) + (DZ[t] < 0 ? 1 : 0)) * CELL); f.live = skin(lungOf(p.p), a, a + Math.hypot(f.u[0], f.u[2]), f.v[1]); } }
   const vertRow = sh.y;
   const atlasH = vertRow + Math.ceil(pvTotal / ATLAS_W);
   const pools: number[] = []; for (let c = 0; c < n; c++) if (s.open[c] && s.wet[c] && (!H || H[c] === c)) pools.push(c);
-  const nvS = faces.reduce((a, f) => a + (f.cut ? f.cut.p.length / 2 : 4), 0) + pools.length * 4, niS = faces.reduce((a, f) => a + (f.cut ? f.cut.t.length : 6), 0) + pools.length * 6;
+  const nvS = faces.reduce((a, f) => a + (f.live ? f.live.p.length / 4 : f.cut ? f.cut.p.length / 2 : 4), 0) + pools.length * 4, niS = faces.reduce((a, f) => a + (f.live ? f.live.t.length : f.cut ? f.cut.t.length : 6), 0) + pools.length * 6;
   const vb = new ArrayBuffer((nvS + pvTotal) * VSTRIDE), f32 = new Float32Array(vb), i8 = new Int8Array(vb), u8 = new Uint8Array(vb), u16 = new Uint16Array(vb);
   const ib = new Uint32Array(niS + piTotal);
   const put = (i: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, lx: number, ly: number, r: number, g: number, b: number, a: number, m0: number, m1: number, m2: number, wet = 0, part = 0) => {
@@ -278,6 +285,7 @@ export function buildMesh(s: Sheet): MeshResult {
     const lx0 = f.px * 16 + 8, lx1 = (f.px + f.nu - 1) * 16 + 8, ly0 = f.py * 16 + 8, ly1 = (f.py + f.nv - 1) * 16 + 8;
     const k = chunkOf(f.cell); if (chunks[k * 2 + 1] === 0) chunks[k * 2] = ii; faceIdx.set([f.cell, f.key, f.px, f.py, f.nu, f.nv], fi * 6);
     if (f.cut) { const { p, t } = f.cut; for (let i = 0; i < p.length; i += 2) { const a = p[i], b = p[i + 1]; put(vi + i / 2, o[0] + u[0] * a + v[0] * b, o[1], o[2] + u[2] * a + v[2] * b, N[0], N[1], N[2], f.hc0, f.hf0, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), 255, 255, 255, 255, f.mat, 0, fl, wt); } for (const i of t) ib[ii++] = vi + i; vi += p.length / 2; tell(vi - p.length / 2, f.cell); if (f.key === K_FLOOR * 4 && pours(s, f.cell)) floors.push(vi - p.length / 2, p.length / 2, f.cell); chunks[k * 2 + 1] += t.length; return; }
+    if (f.live) { const { p, t } = f.live, m = p.length / 4; for (let i = 0; i < m; i++) { const a = p[i * 4], b = p[i * 4 + 1]; put(vi + i, o[0] + u[0] * a, o[1] + v[1] * b, o[2] + u[2] * a, N[0], N[1], N[2], f.hc0 + (f.hc1 - f.hc0) * b, f.hf0 + (f.hf1 - f.hf0) * b, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), p[i * 4 + 3], 255, 255, 255, f.mat, p[i * 4 + 2], fl | F_LIVE, wt, BREATHES); } for (const i of t) ib[ii++] = vi + i; vi += m; chunks[k * 2 + 1] += t.length; return; }
     put(vi, o[0], o[1], o[2], N[0], N[1], N[2], f.hc0, f.hf0, lx0, ly0, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 1, o[0] + u[0], o[1] + u[1], o[2] + u[2], N[0], N[1], N[2], hu[2], hu[0], lx1, ly0, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 2, o[0] + u[0] + v[0] + w[0], o[1] + u[1] + v[1] + w[1], o[2] + u[2] + v[2] + w[2], N[0], N[1], N[2], hu[3], hu[1], lx1, ly1, 255, 255, 255, 255, f.mat, 0, fl, wt);

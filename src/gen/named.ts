@@ -3,6 +3,7 @@
  *
  * They are landmarks like the ones in attractors.ts, and the same rules hold.
  */
+import { DX, DZ } from '../core/iso.ts';
 import { M } from '../world/mats.ts';
 import { CELL, E_DOOR, E_WIDE } from '../world/sheet.ts';
 import { CLINIC, HOME, HOTEL, OFFICE } from './biomes.ts';
@@ -82,5 +83,38 @@ export const NAMED: AttractorDef[] = [
       S.wall(8, 12, 2, 'slip', { t: rev === 3 ? 'BALLROOM|THE BAND HAS SNAPPED.|IT WENT ON UNTIL|ALL OF THEM WERE FLAT.|PLEASE SWEEP UP.' : 'BALLROOM|THEY COME IN PAIRS|AND IN EVENING DRESS.|THEY TURN AND TURN|FOR AS LONG AS|THE BAND PLAYS.' }, 1.5, 0); S.note(12, 12, 2, 10);
     },
   },
+  {
+    // there is one in every house
+    id: 'living', name: 'LIVING ROOM', biome: HOME, w: 8, h: 7, note: 21, revs: 5, thing: ['dozer', 'lung', 'slip', 'crt'],
+    build(g, R, x, z, rev, r) {
+      const S = new Site(g, R, x, z, r).skin(M.homeWallP, M.homeFloor, M.homeCeil, 255).rect(0, 0, 8, 7), v = Math.min(4, rev); R.mood = 'living'; R.light = { px: 9, pz: 9, ox: 0, oz: 0, type: 'none', rot: 0, int: 0, col: 3 };
+      S.port(0, 5, 3, E_DOOR).port(7, 5, 1, E_DOOR).port(4, 6, 2, E_WIDE, 2);
+      // where the light comes from (cells, m, how much of it)
+      const lamps: [number, number, number, number][] = [[1.05, 0.5, 1.55, 1], [7.1, 6.1, 1.55, 0.8], [4.35, 0.35, 0.95, 0.4]];
+      breathe(S, 8, 7, 2.55, lamps, ['0,5,3', '7,5,1', '4,6,2', '5,6,2', '0,2,3'], (a, b, d) => {
+        if (d === 0) return { r: [0, 0.75, 0.9, 0.6, 0.5][v], ident: true, ...(v === 3 && (a === 5 || a === 6) ? { who: a === 5 ? '2@0.42' : '2@-0.78' } : v === 4 && a > 3 && a < 7 ? { who: a === 4 ? '2@0.86' : a === 5 ? '2@-0.34,3@0.28,4@0.84' : '3@-0.92,4@-0.36' } : {}) };
+        if (d === 1 && b === 4) return { ident: true, ...(v === 2 ? { who: '1@-0.24' } : {}) }; return {};
+      });
+      // the sofa, what stands around it, and those they are fond of
+      S.wall(2, 0, 0, 'dozer', { n: 3, c: 0x7a4a3a }, 0, 0.25, { out: 0.03 }); S.wall(1, 0, 0, 'floorlamp', { h: 1.6, on: 1, i: 52, up: 1, r: 9, lc: 3 }, 0, -0.55, { out: 0.42 }); S.wall(4, 0, 0, 'table', { w: 0.5, l: 0.45, h: 0.52, wood: 1 }, 0, -0.2, { out: 0.3 }); S.wall(4, 0, 0, 'lamp', { h: 0.45, on: 1, i: 13 }, 0.525, -0.2, { out: 0.3 });
+      [[1, 0.35, 0.52, 3, 1.62], [2, 0.3, 0.66, 5, 1.68], [3, 0.2, 0.52, 7, 1.6]].forEach(([a, t0, s, i, y], k) => { S.wall(a, 0, 0, 'picture', { s, i, c: 0x6b4a2c, tilt: [-0.6, 0, 0.8][k], br: v ? 7.6 : 5.6 }, y, t0, { seed: k }); });
+      S.at('rug', 2.7, 2.35, 0, { w: 2.9, l: 1.9, c: 0x7b3a34 }, plain); S.at('table', 2.7, 2.1, 0, { w: 1.15, l: 0.6, h: 0.42, wood: 1 }, plain); S.at('mug', 2.45, 2.0, 30, { c: 0xc9b98a }, { ...plain, y: 0.42 }); S.at('mug', 3.0, 2.2, 200, { c: 0xc9b98a }, { ...plain, y: 0.42 }); S.at('sofa', 5.1, 2.75, 300, { n: 1, c: 0x7a4a3a }, plain);
+      // a window. It is open
+      S.wall(0, 2, 3, 'window', { st: 1, w: 1.0, h: 1.2 }, 0.92, 0, plain); for (const s of [-1, 1]) S.wall(0, 2, 3, 'drapes', { s, w: 0.55, h: 2.18, c: 0x9a5444 }, 0.0, s * 0.42, plain);
+      S.wall(7, 2, 1, 'warmth', { w: 1.1, h: 0.56, c: 0xd9cdb8 }, 0, 0, plain); S.wall(7, 0, 1, 'plant', { h: 1.4 }, 0, 0.1, plain); S.wall(0, 0, 3, 'plant', { h: 1.1 }, 0, 0, plain);
+      S.wall(1, 6, 2, 'dresser', { w: 1.3, h: 0.5, n: 2, c: 0x7a5232 }, 0, 0, plain); S.wall(1, 6, 2, 'crt', { s: 0.62, k: 2, wood: 1 }, 0.505, 0, { ...plain, out: 0.05 }); S.wall(3, 6, 2, 'shelf', {}, 0, 0, plain); S.wall(7, 6, 2, 'floorlamp', { h: 1.6, on: 1, i: 40, up: 1, r: 9, lc: 3 }, 0, 0.1, { ...plain, out: 0.45 });
+      S.wall(7, 4, 1, 'switch', {}, 1.12, 0.42, plain); S.wall(0, 4, 3, 'clock', { i: 0, a: 200, a2: 40, br: 3 }, 1.85, 0, plain);
+      S.wall(7, 3, 1, 'slip', { t: 'LIVING ROOM|IT IS THE WARMEST.|THE FAMILY IS IN IT|EVERY EVENING.', br: 5 }, 1.5, 0); S.note(0, 6, 2, 21);
+    },
+  },
 ];
-void HOME; void HOTEL;
+/** the walls of a room that breathes, w x h cells and high (m). lamps: where they are (cells, cells, m) and how much of the light is theirs. not: what does not, 'x,z,d'. own: what is different about some of them */
+function breathe(S: Site, w: number, h: number, high: number, lamps: [number, number, number, number][], not: string[], own: (x: number, z: number, d: number) => PropParams & { ident?: boolean }): void {
+  const has = (x: number, z: number, d: number): boolean => x >= 0 && z >= 0 && x < w && z < h && (d === 0 ? z === 0 : d === 1 ? x === w - 1 : d === 2 ? z === h - 1 : x === 0) && !not.includes(`${x},${z},${d}`);
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) for (let d = 0; d < 4; d++) if (has(x, z, d)) {
+    const l = (d + 3) & 3, q = (d + 1) & 3, c = (e: number): number => Math.round(Math.max(-1.6, Math.min(1.6, e)) * 20) / 20;
+    const from = (at: number): [number, number] => { const X = (x + 0.5 + DX[d] * 0.5 + DX[q] * at) * CELL, Z = (z + 0.5 + DZ[d] * 0.5 + DZ[q] * at) * CELL; let lx = 0, ly = 0, n = 0; for (const [a, b, y, k] of lamps) { const ex = a * CELL - X, ez = b * CELL - Z, out = Math.max(0.35, -(ex * DX[d] + ez * DZ[d])), right = ex * DX[q] + ez * DZ[q], up = y - 1.3, e = (k * out) / Math.pow(out * out + right * right + up * up, 2); lx += (right / out) * e; ly += (up / out) * e; n += e; } return [c(lx / n), c(ly / n + 0.35)]; }, [lx, ly] = from(-0.5), [mx, my] = from(0.5);
+    const { ident = false, ...p } = own(x, z, d); S.wall(x, z, d, 'lung', { h: high, a: 0.055, e: (has(x + DX[l], z + DZ[l], d) ? 0 : 1) + (has(x + DX[q], z + DZ[q], d) ? 0 : 2), lx, ly, mx, my, ...p }, 0, 0, { ident });
+  }
+}
+void HOTEL;
