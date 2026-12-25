@@ -31,8 +31,15 @@ const FLAT = new Set(['picture', 'note', 'clock', 'paper', 'sign']);
 const LOOKS = new Set(['filmcamera', 'filmlamp', 'dirchair', 'chair', 'swivel', 'wheelchair', 'guardchair', 'schooldesk', 'crt', 'monitor', 'mannequin', 'gnome', 'standee', 'coatstand']);
 const LAMPS = new Set(['troffer', 'batten', 'downlight', 'spotlight', 'dome', 'slot', 'square', 'halo', 'yardlamp']);
 /** there is no room for anything else up there */
-const HANGS = new Set([...LAMPS, 'fan', 'bladefan', 'umbrella', 'pendant']);
+const HANGS = new Set([...LAMPS, 'fan', 'bladefan', 'umbrella', 'pendant', 'armlamp']);
 const touch = (p: PropInst) => { p.id = propHash(p.type, p.seed, p.p); };
+
+/** what becomes of the third lot (see props_third.ts) while nobody is looking, and what that is called */
+const LATER: Record<string, [string, (p: PropParams) => PropParams | null]> = {
+  nightmare: ['mare', (p) => (p.v ? null : { v: 1 })], icecone: ['melt', (p) => (p.v ? null : { v: 1 })], egghouse: ['hatch', (p) => (p.v ? null : { v: 1 })], pooltable: ['black', (p) => (p.v ? null : { v: 1 })], bulbbed: ['spring', (p) => (p.v ? null : { v: 1 })], timefly: ['time', (p) => (p.v ? null : { v: 1 })],
+  armlamp: ['tired', (p) => (p.v || !p.top ? null : { v: 1 })], clotheshorse: ['horse', (p) => ({ turn: -Number(p.turn ?? -24) })],
+  shadowhook: ['shade', (p) => { const n = Number(p.n ?? 4), on = Number(p.on ?? 11); for (let i = 0; i < n; i++) if (!((on >> i) & 1)) return { on: on | (1 << i) }; return null; }],
+};
 
 /** the kind of chair that would be there */
 function addChair(biome: number, x: number, y: number, z: number, yaw: number): PropInst {
@@ -89,7 +96,7 @@ export function applyDrift(g: Gen, d: DriftSpec): string[] {
     return hit.length ? ['face', ...hit.map(String)] : ['face'];
   }
   // what somebody has made from a description does as described: he goes away by himself, what has a face opens its eyes, somebody else wears the coat, and the man comes out
-  const e = new RNG(hashInts(d.seed, 71)); for (const p of e.chance(0.65) ? near : []) { if (p.type === 'snowman' && p.p.v !== 2) { p.p = { ...p.p, v: 2 }; touch(p); log.push('thaw'); break; } if (p.type === 'facedclock' && !p.p.o) { p.p = { ...p.p, o: 1 }; touch(p); log.push('wake'); break; } if (p.type === 'coatstand' && !p.p.v && !p.p.back) { p.p = { ...p.p, v: 1 }; touch(p); log.push('coat'); break; }
+  const e = new RNG(hashInts(d.seed, 71)); for (const p of e.chance(0.65) ? near : []) { const l = LATER[p.type], q = l?.[1](p.p); if (q) { p.p = { ...p.p, ...q }; touch(p); log.push(l[0]); break; } if (p.type === 'snowman' && p.p.v !== 2) { p.p = { ...p.p, v: 2 }; touch(p); log.push('thaw'); break; } if (p.type === 'facedclock' && !p.p.o) { p.p = { ...p.p, o: 1 }; touch(p); log.push('wake'); break; } if (p.type === 'coatstand' && !p.p.v && !p.p.back) { p.p = { ...p.p, v: 1 }; touch(p); log.push('coat'); break; }
     if (p.type === 'lighthouse' && !p.p.v && p.p.top) { p.p = { ...p.p, v: 1 }; touch(p); log.push('light'); break; } if (p.type === 'gift' && !p.p.v) { p.p = { ...p.p, v: 1 }; touch(p); log.push('gift'); break; } if (p.type === 'fireplace' && p.p.legs === 1) { p.p = { ...p.p, legs: 2 }; touch(p); log.push('claus'); break; }
     if (p.type === 'manhole' && !p.p.v && p.p.lid) { // the lid will lie beside it, and nobody may see it get there
       const a = (p.yaw * Math.PI) / 180, X = p.x + Math.cos(a) * 0.44, Z = p.z + Math.sin(a) * 0.44, l = [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].map(([i, j]) => Math.floor((Z + j) / CELL) * s.w + Math.floor((X + i) / CELL)); if (!l.every((c) => own.has(c) && !frozen(c) && s.room[c] === s.room[l[0]] && s.floorH[c] === s.floorH[l[0]]) || s.props.some((q) => q !== p && q.type !== 'bayline' && Math.abs(q.x - X) < 1.25 && Math.abs(q.z - Z) < 1.25 && q.y < p.y + 1.5)) continue;
