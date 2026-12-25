@@ -15,6 +15,10 @@ export const STEPS = 34, TEN = 10, PITCH = (TEN * 1.2) / COS / STEPS;
 export const BEND = 1.5, ARC = BEND * LEAN, ALONG = BEND * SIN, UP = BEND * (1 - COS);
 /** how far the edges of the steps are above the slope that the cells know about, and above the floor where it is level (m) */
 export const ABOVE = 0.225, LEVEL = 0.012;
+/** beyond the bends the steps go on level for so long before they disappear under a plate, and that one is so long (m) */
+export const COMB = 0.52, PLATE = 1.0;
+/** at the upper bend a step is a little lower at first than what it leads to. So the floor of the cells under it lies so much deeper (cm). Where it ends on an ordinary floor, all of it stands so much further back (m) */
+export const UNDER = 6, BACK = 0.37;
 /** as fast as they get (m/s, along the way) */
 export const PACE = 0.75;
 /** a straight piece without an end is a piece from the middle of one that is this long. See lane() */

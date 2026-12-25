@@ -17,6 +17,8 @@ import { GONE, PIECES, UNTITLED } from './decor_museum.ts';
 import { RAILS, SKY, lean, type Gen, type Room } from './gen.ts';
 import type { PropParams } from './registry.ts';
 import { rows } from './store.ts';
+import { reach } from './props_ride.ts';
+import { BACK } from '../world/ride.ts';
 
 export interface Hall {
   kind: string;
@@ -778,11 +780,11 @@ function sink(g: Gen, R: Room, h: Hall): boolean {
       for (const [q, edge] of [[t, across - 1], [(t + 2) & 3, 0]] as const) if (j === edge && inside(c + o[q])) { setEdge(s, g.X(c), g.Z(c), q, E_LOWHALF); const p = lean(s.tilt[c], rise, q & 1 ? 90 : 0); bar(c, q, (s.floorH[c] + rise / 2) / 100 + 0.75, p); }
     }
   }
-  // what does the same without having to be climbed. It stands still, so it has to be climbed as well
-  if ((R.biome === MALL || R.biome === AIRPORT) && !grand && deep >= 180 && !h.ramp) for (const d of two ? [d0, (d0 + 2) & 3] : [d0]) for (const side of r.pick([[-1, 1], [1], [-1], []])) {
+  // what does the same without having to be climbed. Its upper end lies on the floor up here
+  if ((R.biome === MALL || R.biome === AIRPORT) && !grand && deep >= 180 && !h.ramp) for (const d of two ? [d0, (d0 + 2) & 3] : [d0]) for (const [side, go] of r.pick([[[-1, 'u'], [1, 'd']], [[1, 'u']], [[-1, 'd']], [[1, 'd'], [-1, 'u']]] as const)) {
     const e = (d + 2) & 3, t = (d + 1) & 3, from = Math.floor((wide(d) - across) / 2), j = side < 0 ? from - 2 : from + across + 1; if (j < 1 || j > wide(d) - 2) continue;
-    const c0 = d === 0 ? g.c(x0, z0) : d === 1 ? g.c(x1 - 1, z0) : d === 2 ? g.c(x1 - 1, z1 - 1) : g.c(x0, z1 - 1), c = c0 + o[t] * j, len = Math.round(deep / 20) * 0.36, k = Math.ceil((len + 1.1) / CELL); if (k + 2 > long(d)) continue; let ok = true; for (let i = 0; i < k + 1; i++) if (way.has(c + o[e] * i) || C.clear.has(c + o[e] * i)) ok = false; if (!ok) continue;
-    setEdge(s, g.X(c), g.Z(c), d, E_OPEN); const out = CELL / 2 - len; addProp(s, 'escalator', (g.X(c) + 0.5) * CELL + DX[d] * out, C.floor / 100, (g.Z(c) + 0.5) * CELL + DZ[d] * out, ((d + 2) & 3) * 90, { h: deep / 100 }); for (let i = -2; i < k + 2; i++) (i < 0 ? R : C).clear!.add(c + o[e] * i);
+    const c0 = d === 0 ? g.c(x0, z0) : d === 1 ? g.c(x1 - 1, z0) : d === 2 ? g.c(x1 - 1, z1 - 1) : g.c(x0, z1 - 1), c = c0 + o[t] * j, [before, after] = reach(deep / 100), len = after - before + BACK, k = Math.ceil((len + before) / CELL); if (k + 2 > long(d)) continue; let ok = true; for (let i = 0; i < k + 1; i++) if (way.has(c + o[e] * i) || C.clear.has(c + o[e] * i)) ok = false; if (!ok) continue;
+    setEdge(s, g.X(c), g.Z(c), d, E_OPEN); const out = CELL / 2 - len; addProp(s, 'stairway', (g.X(c) + 0.5) * CELL + DX[d] * out, C.floor / 100, (g.Z(c) + 0.5) * CELL + DZ[d] * out, ((d + 2) & 3) * 90, { n: 1, w: 0.72, B: 1.03, h: deep / 100, go, free: 1 }, { seed: 7 }); for (let i = -2; i < k + 2; i++) (i < 0 ? R : C).clear!.add(c + o[e] * i);
   }
   C.cells = C.cells.filter((c) => !way.has(c)); for (const c of [...C.cells, ...way]) for (let d = 0; d < 4; d++) if (!inside(c + o[d]) && getEdge(s, g.X(c), g.Z(c), d) === E_LOWHALF) bar(c, d, R.floor / 100 + 0.75);
   return true;

@@ -3,7 +3,7 @@ import { BODY, RAD, STEP, passable } from '../world/flood.ts';
 import { Glass, beside, faces, front, glasses, seenIn } from '../world/glass.ts';
 import { fence, inShaft, overHole, tread, uphill as roundUp } from '../world/spiral.ts';
 import { clamp, damp, wrapPi } from '../core/math.ts';
-import { COS, ARC, SLOPE, tread as stepAt, upTo } from '../world/ride.ts';
+import { COMB, COS, ARC, SLOPE, tread as stepAt, upTo } from '../world/ride.ts';
 import type { Col } from '../build/mb.ts';
 import { Built } from '../build/built.ts';
 import { CELL, EYE, HALF, Sheet, ceilAt, floorAt, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
@@ -120,7 +120,8 @@ export class Player {
   private rides(o: Col, s: Sheet, c: number, g: number): number {
     const l = o.lane!, a = (o.yaw * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a), rx = this.x - o.x, rz = this.z - o.z, lz = -rx * sn + rz * cs; if (Math.abs(rx * cs + rz * sn) > o.hx + 0.1 || Math.abs(lz) > o.hz) return -1e9;
     const x = lz - l.z, y = o.y1 + stepAt(x, l.L, l.off, l.way > 0 ? this.step : l.way < 0 ? (1 - this.step) % 1 : 0); if (y > this.y + STEP + 0.001 || y < g || y + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) return -1e9;
-    this.lane = o; const at = (this.laneAt = upTo(x, l.L)), v = this.pace * l.way * (at > 0 && at < 2 * ARC + l.L ? COS : 1); this.goX = -sn * v; this.goZ = cs * v; return y;
+    const at = upTo(x, l.L); if (at < -COMB || at > 2 * ARC + l.L + COMB) { this.lane = null; this.goX = this.goZ = 0; return y; } // that is the plate in front of it, or behind
+    this.lane = o; this.laneAt = at; const v = this.pace * l.way * (at > 0 && at < 2 * ARC + l.L ? COS : 1); this.goX = -sn * v; this.goZ = cs * v; return y;
   }
   private vertical(b: Built, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;

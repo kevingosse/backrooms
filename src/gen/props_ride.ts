@@ -7,11 +7,11 @@
 import { V3 } from '../core/math.ts';
 import { MB } from '../build/mb.ts';
 import { M, X_EMIT, X_FRAME, X_STEP } from '../world/mats.ts';
-import { ABOVE, ALONG, ARC, COS, LEVEL, LONG, MIDST, PITCH, RISE, SIN, SLOPE, STEPS, UP, straightFor, upTo, way } from '../world/ride.ts';
+import { ABOVE, ALONG, ARC, COMB, COS, LEVEL, LONG, MIDST, PITCH, PLATE, RISE, SIN, SLOPE, STEPS, UP, straightFor, upTo, way } from '../world/ride.ts';
 import { PROPS, PropParams, defProp, num } from './registry.ts';
 
-/** beyond the bends the steps go on for so long before they disappear under the plate. How long that one is, and how far the sides go on */
-export const COMB = 0.52, PLATE = 1.0, NEWEL = 0.66;
+/** how far the sides go on beyond where the steps end */
+export const NEWEL = 0.66;
 /** a piece of the way, and where it is in the thing: z and y are what has to be added to what way() says */
 interface Piece { L: number; off: number; z: number; y: number; from: number; to: number; e0: boolean; e1: boolean }
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
@@ -25,6 +25,8 @@ export function piece(p: PropParams): Piece {
 }
 /** how far a whole one reaches: from the end of the lower plate to where the lower bend begins, and from there to the end of the upper plate */
 export const reach = (h: number): [number, number] => { const L = straightFor(h); return [COMB + PLATE, 2 * ALONG + L * COS + COMB + PLATE]; };
+/** where the cells begin to slope, seen from where the lower bend does, if they rise as much as it does */
+export const BEFORE = ALONG + (ABOVE - LEVEL - UP) / SLOPE;
 
 const YELLOW = 0xd9a521;
 interface Look { step: number; slat: number; panel: number; mp: number; skirt: number; deck: number; md: number; rail: number }
@@ -59,7 +61,7 @@ defProp('stairway', (b, p) => {
   for (let i = 0; i < n; i++) {
     const x = -B / 2 + gap * (i + 1) + w * (i + 0.5), c = go[i] ?? '-', dir = c === 'u' ? 0 : c === 'd' ? 1 : 2, a = o.e0 ? Math.floor((-COMB - PITCH - o.off) / PITCH + 1e-6) : Math.round((o.from - o.off) / PITCH), e = o.e1 ? Math.ceil((o.to - o.off) / PITCH - 1e-6) : Math.round((o.to - o.off) / PITCH);
     for (let j = a; j <= e; j++) { const s = o.off + j * PITCH, q = at(s), from = b.verts; step(b, x, w, q[0], q[1], look, j < e); b.goes(from, s, L, dir, look.slat); }
-    const z0 = o.e0 ? at(-COMB)[0] : at(o.from)[0], z1 = o.e1 ? at(o.to)[0] : at(o.to)[0]; b.occLane(x, o.y, o.z, z0, z1, w + 0.1, { L, off: o.off, way: dir === 0 ? 1 : dir === 1 ? -1 : 0 });
+    const z0 = o.e0 ? at(-COMB - PLATE)[0] : at(o.from)[0], z1 = o.e1 ? at(o.to + PLATE)[0] : at(o.to)[0]; b.occLane(x, o.y, o.z, z0, z1, w + 0.1, { L, off: o.off, way: dir === 0 ? 1 : dir === 1 ? -1 : 0 });
     for (const q of [...(o.e0 ? [-1] : []), ...(o.e1 ? [1] : [])]) { // the plate they come out from under, and its teeth
       const zc = at(q < 0 ? -COMB : o.to)[0], y = q < 0 ? lower : upper, zm = zc + (q * PLATE) / 2; b.mat(M.pPaint, 0x9da2a3).box(x, y + 0.01, zm, w, 0.02, PLATE, { b: 0, skip: 'yxX', tess: 0.5 }); b.mat(M.pPaint, YELLOW).box(x, y + 0.0215, zc + q * 0.03, w, 0.005, 0.06, { b: 0, skip: 'yxX', tess: 0.5 }); b.mat(M.pPaint, 0x3d4143); for (let j = 0, m = Math.round(w / 0.075); j < m; j++) b.box(x + ((j + 0.5) / m - 0.5) * w, y + 0.0213, zm + q * 0.05, 0.02, 0.003, PLATE - 0.2, { b: 0, skip: 'y' });
     }
@@ -81,7 +83,7 @@ defProp('stairway', (b, p) => {
       const e = x + d * 0.006, g = x - d * 0.03; // the steps run along a skirt, and the side proper stands back a little
       b.mat(M.pPaint, look.skirt); side(e, d, floorAt, (y, t) => Math.min(t, y + 0.1)); b.mat(look.md, look.deck); side(e, d, (y, t) => Math.min(t, y + 0.1), (y, t) => Math.min(t, y + 0.125), g - e);
       b.mat(look.mp, look.panel); side(g, d, (y, t) => Math.min(t, y + 0.125), (_, t) => t);
-      if (k === 0) { b.emit(X_EMIT, 0xf3f7ff, 9); side(g + d * 0.004, d, (y, t) => Math.min(t, y + 0.79), (y, t) => Math.min(t - 0.07, y + 0.822)); for (let j = 0; j + 1 < line.length; j++) { const [z0, t0, y0] = line[j], [z1, , y1] = line[j + 1]; if (t0 - y0 < HI - 0.01 || z1 - z0 < 0.3) continue; const h = (z1 - z0) / 2, v = (y1 - y0) / 2, c: V3 = [g + d * 0.03, (y0 + y1) / 2 + 0.806, (z0 + z1) / 2]; b.lightRect(c, d > 0 ? [0, -v, -h] : [0, v, h], [0, 0.016, 0], [74, 78, 84], 0, 7); } }
+      if (k === 0) { b.emit(X_EMIT, 0xf3f7ff, 9); side(g + d * 0.004, d, (y, t) => Math.min(t, y + 0.79), (y, t) => Math.min(t - 0.07, y + 0.822)); const plain = (j: number): boolean => j + 1 < line.length && line[j][1] - line[j][2] > HI - 0.01 && line[j + 1][0] - line[j][0] >= 0.3; for (let j = 0; j + 1 < line.length; j++) { if (!plain(j)) continue; const j1 = plain(j + 1) ? j + 2 : j + 1, [z0, , y0] = line[j], [z1, , y1] = line[j1]; j = j1 - 1; const h = (z1 - z0) / 2, v = (y1 - y0) / 2, c: V3 = [g + d * 0.03, (y0 + y1) / 2 + 0.806, (z0 + z1) / 2]; b.lightRect(c, d > 0 ? [0, -v, -h] : [0, v, h], [0, 0.016, 0], [74, 78, 84], 0, 7); } }
     }
     // along the top, and down at the ends
     const x0 = i > 0 ? xa + 0.03 : xa, x1 = i < n ? xb - 0.03 : xb; b.mat(M.pPaint, look.skirt); for (const [a, e, z, y, q] of [...(o.e0 ? [[0, 0, zl, lower, -1]] : []), ...(o.e1 ? [[0, 0, zu, upper, 1]] : [])]) for (const [g, h] of [...(i > 0 ? [[xa - 0.006, x0]] : []), ...(i < n ? [[x1, xb + 0.006]] : [])]) if (q < 0) b.quad([h, y + a, z], [g, y + e, z], [g, y + LEVEL + 0.125, z], [h, y + LEVEL + 0.125, z]); else b.quad([g, y + a, z], [h, y + e, z], [h, y + LEVEL + 0.125, z], [g, y + LEVEL + 0.125, z]); b.mat(look.md, look.deck); for (let j = 0; j + 1 < line.length; j++) { const [z0, t0] = line[j], [z1, t1] = line[j + 1]; b.quad([x0, t1, z1], [x1, t1, z1], [x1, t0, z0], [x0, t0, z0], undefined, 0.6); }

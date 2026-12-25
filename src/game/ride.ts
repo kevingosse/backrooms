@@ -13,7 +13,7 @@ import { clamp, damp, lerp, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
 import { piece } from '../gen/props_ride.ts';
 import type { Body, FrameOpts, GpuSheet, Moves } from '../render/renderer.ts';
-import { ARC, COS, LEVEL, LONG, PACE, PITCH, straightFor, upTo, way } from '../world/ride.ts';
+import { ARC, COMB, COS, LONG, PACE, PITCH, straightFor, upTo, way } from '../world/ride.ts';
 import { CELL, Sheet, floorAt, isOpen } from '../world/sheet.ts';
 import type { Game } from './game.ts';
 import { strike } from './sensor.ts';
@@ -27,8 +27,7 @@ interface Rider { l: Line; lane: number; S: number; k: 'man' | 'thing' | 'up'; t
 interface Film { p: Place; cam: { x: number; y: number; z: number; yaw: number; pitch: number }; i: number; opts: NonNullable<FrameOpts['reel']>; shots: Body[] }
 
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
-/** how far it is from the bends to where the steps go under */
-const COMB = 0.52, FAR = 66, SHOTS = 10, STRIDE = 0.42;
+const FAR = 66, SHOTS = 10, STRIDE = 0.42;
 
 export class Ride {
   dial = 0.5; heard: { k: 'start' | 'stop' | 'jolt' | 'step'; x: number; y: number; z: number; v: number }[] = [];
