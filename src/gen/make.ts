@@ -617,6 +617,14 @@ function reach(g: Gen, from: number, bl?: Uint8Array): Set<number> {
     if (!isOpen(s, nx, nz)) continue; const n = g.c(nx, nz); if (seen.has(n) || (bl && barred(bl, c, d, n))) continue; const e = over ? g.rim!(x, z, d) : getEdge(s, x, z, d); if (e === E_WALL || (e !== E_OPEN && e !== E_WIDE && e !== 2 && e !== 6)) continue; if (Math.abs(ledge(s, c, d, n)) > 34) continue; seen.add(n); st.push(n); } }
   return seen;
 }
+/** of a hall without an end: does it go on on all four sides, or do the blocks of wall in it stand side by side and shut it off? (There is always a way past the furniture, and between rows of seats it is narrower than a cell) */
+export function goesOnAndOn(g: Gen, from: number): boolean {
+  const s = g.s, N = 5, w = g.W * N, h = g.H * N, at = (i: number, j: number): number => ((from / g.W | 0) + j * g.H) * w + (from % g.W) + i * g.W, st = [at(2, 2)], seen = new Uint8Array(w * h); seen[st[0]] = 1;
+  while (st.length) { const q = st.pop()!, X = q % w, Z = (q / w) | 0, x = X % g.W, z = Z % g.H, c = g.c(x, z); for (let d = 0; d < 4; d++) {
+    const NX = X + DX[d], NZ = Z + DZ[d], p = NZ * w + NX; if (NX < 0 || NZ < 0 || NX >= w || NZ >= h || seen[p]) continue; const nx = NX % g.W, nz = NZ % g.H, over = nx !== x + DX[d] || nz !== z + DZ[d], n = g.c(nx, nz);
+    if (!isOpen(s, nx, nz) || Math.abs(ledge(s, c, d, n)) > 34) continue; const e = over && g.rim ? g.rim(x, z, d) : over ? E_OPEN : getEdge(s, x, z, d); if (e === E_OPEN || e === E_WIDE || e === 2 || e === 6) { seen[p] = 1; st.push(p); } } }
+  return !!(seen[at(1, 2)] && seen[at(3, 2)] && seen[at(2, 1)] && seen[at(2, 3)]);
+}
 /**
  * What came along with a fragment cannot be moved. Where it stands in the only doorway of a room, or of a part of one, that gets
  * another door somewhere else, away from everything that has to look the way it looked.
