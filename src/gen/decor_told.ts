@@ -5,7 +5,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import { E_OPEN, getEdge, sideKind } from '../world/sheet.ts';
 import { RNG, hashInts } from '../core/rng.ts';
-import { COATS, M, isSky } from '../world/mats.ts';
+import { COATS, M, isDay, isSky } from '../world/mats.ts';
 import { CELL, HALF, PropInst } from '../world/sheet.ts';
 import { AIRPORT, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STREET, STUDIO, UTILITY, WEATHER, STORAGE } from './biomes.ts';
 import type { Deco, Run } from './decor.ts';
@@ -42,7 +42,7 @@ const tall = (D: Deco, c: number): number => D.cy(c) - D.fy(c);
 /** nobody finds anything in the dark. How far from a lamp there still is light on the floor (m), if it hangs where lamps usually hang. A spotlight lights a picture and nothing else, and what hangs up there in the studio, next to nothing: there it is only light near what is being filmed */
 const SHINE: Record<string, number> = { downlight: 2.3, dome: 3.5, floorlamp: 2.6, lamp: 1.9, pendant: 2.6, lamppost: 6, moonlamp: 6, spotlight: 0, skyglow: 0, filmcamera: 0, lightbar: 0, filmlamp: 2.7 };
 export const bright = (D: Deco, R: Room): ((c: number) => boolean) => {
-  const g = D.g, s = g.s; if (R.cells.some((c) => isSky(s.cMat[c]))) return () => true; const l = s.props.filter((p) => p.p.on === 1 && !p.p.qu && SHINE[p.type] !== 0 && s.room[Math.floor(p.z / CELL) * g.W + Math.floor(p.x / CELL)] === R.id);
+  const g = D.g, s = g.s; if (R.cells.some((c) => isDay(s.cMat[c]))) return () => true; const night = R.cells.some((c) => isSky(s.cMat[c])), l = s.props.filter((p) => p.p.on === 1 && !p.p.qu && SHINE[p.type] !== 0 && s.room[Math.floor(p.z / CELL) * g.W + Math.floor(p.x / CELL)] === R.id && (!night || p.type in SHINE)); if (night && !l.length) return () => true;
   return (c) => { const x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL; return l.some((p) => Math.hypot(p.x - x, p.z - z) < (SHINE[p.type] ?? 3) + Math.max(0, p.y - D.fy(c) - 2.6) * 0.5 + (typeof p.p.l === 'number' ? Math.min(1, p.p.l * 0.3) : 0)); };
 };
 /** a piece of wall n cells long that one can stand in front of, where nothing is */
@@ -202,7 +202,7 @@ const hold = (D: Deco, c: number, yaw: number, l: number, w: number, v = 2): voi
 Object.assign(MAKE, {
   guitar: (D, R, r) => { const p = { c: r.pick([0xd99a50, 0xd99a50, 0xc97a3a, 0xe2b06a]), c2: r.pick([0x54230f, 0x3a1a10, 0x5e3417]) }; if (r.chance(0.55)) { const q = wall(D, R, 1, true, 1.4); if (q) { D.use(q, true); return D.on(q, 'torsoguitar', p, 0, r.range(-0.1, 0.1), { out: 0.47, yaw: r.irange(-14, 14) }); } } const c = floor(D, R, 1, 1.2); if (c < 0) return null; D.hold(c); return D.stand(c, 'torsoguitar', quarter(r, 20), p); },
   needle: (D, R, r) => { const c = floor(D, R, 1, 1.4); if (c < 0) return null; const yaw = r.int(360); hold(D, c, yaw, 0.8, 0.8); return D.stand(c, 'haystack', yaw, { eye: r.pick([0x5d7f8c, 0x5a7a52, 0x6a4a2c]) }); },
-  bats: (D, R, r) => { const c = above(D, R, 2.5, 7); if (c < 0) return null; const h = tall(D, c), low = h < 3.2; D.taken[c] = Math.max(D.taken[c], low ? 2 : 1); return D.stand(c, 'sleepbats', r.int(2) * 90, { n: r.irange(13, 19), ...(low ? { low: 1 } : {}) }, { y: h }); },
+  bats: (D, R, r) => { const c = above(D, R, 2.5, 4.3); if (c < 0) return null; const h = tall(D, c), low = h < 3.2; D.taken[c] = Math.max(D.taken[c], low ? 2 : 1); return D.stand(c, 'sleepbats', r.int(2) * 90, { n: r.irange(13, 19), ...(low ? { low: 1 } : {}) }, { y: h }); },
   watchdog: (D, R, r) => {
     const p = { c: r.pick([0x3f5a48, 0x7a3a2c, 0x4a5566, 0x6a5236]), g: r.pick([0xc6a050, 0xc6a050, 0xc9ccd0]), turn: r.irange(4, 20) }; if (r.chance(0.7)) { const q = bay(D, R, 1, 1.2); if (q) { D.use(q, true); return D.on(q, 'watchdog', p, 0, 0, { out: 0.55 }); } }
     const c = floor(D, R, 1, 1.1); if (c < 0) return null; const yaw = r.int(4) * 90; hold(D, c, yaw + 90, 1.1, 0.2); return D.stand(c, 'watchdog', yaw, p);
@@ -261,7 +261,7 @@ export function slip(D: Deco, R: Room, r: RNG, id: string, p: PropInst): void {
 /** the very last thing that happens to a place: everything else is where it would be without it */
 export function described(D: Deco, plain: Room[], spec: SheetSpec): void {
   const g = D.g, r = new RNG(hashInts(g.s.seed, 909, spec.biome)), want = new Set(spec.told ?? []), xmas = !!spec.today?.[2], n = spec.start ? 0 : r.weighted([[0, spec.told && !want.size ? 6 : 3.2], [1, 4.6], [2, 2.2]] as const);
-  const rooms = plain.filter((R) => WHERE[R.biome] && R.kind !== 'set' && R.hall?.kind !== 'tunnel' && R.hall?.kind !== 'stalls' && R.cells.some((c) => !g.s.frozen[c]) && R.cells.some(bright(D, R))), used = new Set<number>(), had = new Set<string>();
+  const rooms = plain.filter((R) => WHERE[R.biome] && R.kind !== 'set' && !['tunnel', 'stalls', 'stage'].includes(R.hall?.kind ?? '') && R.cells.some((c) => !g.s.frozen[c]) && R.cells.some(bright(D, R))), used = new Set<number>(), had = new Set<string>();
   for (let i = 0, k = 0; i < 32 && k < n; i++) {
     const free = rooms.filter((q) => !used.has(q.id)); if (!free.length) break; const R = r.weighted(free.map((q) => [q, Math.sqrt(q.cells.length)] as const)), l = WHERE[R.biome].concat(xmas && !WHERE[R.biome].some(([t]) => t === 'xmas') ? [['xmas', 0.5]] : []).filter(([t]) => !had.has(t)); if (!l.length) continue;
     const id = r.weighted(l.map(([t, w]) => [t, w * (want.has(t) ? 5 : 1) * (t === 'xmas' && xmas ? 5 : 1)] as const)); if (!id) { k++; continue; } const p = MAKE[id](D, R, r, spec); if (!p) continue; k++; used.add(R.id); had.add(id); if (r.chance(0.86)) slip(D, R, r, id, p);
