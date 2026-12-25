@@ -1,5 +1,6 @@
 // What goes through an opening in the floor: they themselves, a ball, a chair (game/deep.ts). Only how it moves, without a picture: test/deep.mjs looks at that.
-import { makeSheet } from '../src/gen/make.ts';
+import { finishAnchors, makeSheet, vacate } from '../src/gen/make.ts';
+import { computeAnchors } from '../src/gen/anchors.ts';
 import { ATTRACTORS } from '../src/gen/attractors.ts';
 import { finishSheet } from '../src/build/build.ts';
 import { IDENT, Iso, isoInv, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../src/core/iso.ts';
@@ -10,6 +11,7 @@ import { Input, Player } from '../src/game/player.ts';
 import { VisibleSet } from '../src/world/visible.ts';
 import { storeys } from '../src/world/deep.ts';
 import { CELL } from '../src/world/sheet.ts';
+import { M } from '../src/world/mats.ts';
 
 const NO: Input = { fwd: 0, side: 0, run: false, dyaw: 0, dpitch: 0 }, tanV = Math.tan((30.5 * Math.PI) / 180), aspect = 16 / 9, say = !!process.env.V; let bad = 0;
 const ok = (c: unknown, t: string): void => { if (!c) { bad++; console.log('FAIL ' + t); } };
@@ -51,5 +53,9 @@ const off = (q: { X: number; Z: number }, x: number, z: number): number => Math.
     }
     if (say) console.log(`chair: ${c().deep} storeys, at most ${out.toFixed(2)} m from the middle`);
   }
+}
+for (const rev of [1, 3]) { // what is copied of such a place has a floor. Without the thing the room has never had an opening, and whoever is next door must not see it from where they are put somewhere else
+  const { s } = room('hole', rev, 9 + rev); finishAnchors(s); const v = vacate(s, 1), R = s.tags.attractorRoom; ok(v && v.stamp.cells.every((c) => c.fm !== M.nothing && c.cm !== M.nothing && c.f === 0) && !v.stamp.props.some((p) => p.type === 'adrop' || p.type === 'chairjam'), `emptied, version ${rev} still has an opening`); let n = 0;
+  for (const q of s.rooms) { if (q.id === R || q.hall) continue; const own: number[] = [], mark = new Uint8Array(s.open.length); for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === q.id) own.push(c); for (const c of own.slice(0, 4)) mark[c] = 1; for (const a of computeAnchors(s, q.id, mark)) { n++; ok(a.cells.every((c) => s.fMat[c] !== M.nothing), `a view of room ${q.id} has the opening in it`); } } if (say) console.log(`${n} views of the rooms next door`);
 }
 console.log(bad ? `deep: ${bad} FAILED` : 'deep: ok'); if (bad) process.exitCode = 1;

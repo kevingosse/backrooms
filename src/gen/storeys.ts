@@ -16,7 +16,7 @@ export function opening(S: Site, x: number, z: number, w: number, h: number, thi
 
 export const STOREYS: AttractorDef[] = [
   {
-    id: 'hole', name: 'HOLE', biome: LOBBY, w: 10, h: 10, note: 21, revs: 4, thing: ['cutfloor'],
+    id: 'hole', name: 'HOLE', biome: LOBBY, w: 10, h: 10, note: 21, revs: 4, thing: ['cutfloor', 'chairjam', 'adrop', 'kickball', 'floorshade'],
     build(g, R, x, z, rev, r) {
       const S = new Site(g, R, x, z, r).skin(M.wpYellow, M.carpetY, M.ceilY, 270).rect(0, 0, 10, 10), v = rev % 1000, C = 0xa9825a;
       S.port(0, 2, 3, E_DOOR).port(9, 6, 1, E_WIDE, 2).port(2, 9, 2, E_DOOR); S.lights('troffer', 3, 3, 0, 0, 8.5); opening(S, 4, 4, 2, 2, 40, M.nothing); S.mark(3, 3, 4, 4); S.at('cutfloor', 5, 5, 0, { w: 2.4, l: 2.4, h: 0.4, fm: M.carpetY, cm: M.ceilY });
