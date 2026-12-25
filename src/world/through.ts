@@ -1,7 +1,8 @@
 /** What there is around an opening from one storey into the next, see world/deep.ts */
 import { Iso, rotVX, rotVZ } from '../core/iso.ts';
 import { Deep, hollow } from './deep.ts';
-import { CELL, Sheet } from './sheet.ts';
+import { M } from './mats.ts';
+import { CELL, PropInst, Sheet } from './sheet.ts';
 import { VisibleSet } from './visible.ts';
 
 export interface Through { /** the cells of the opening, its corners, and where it begins and ends (m) */ cells: number[]; rim: [number, number][]; box: [number, number, number, number]; /** what can be seen of a storey from in there at all, also by whoever is right between two of them, and of those that are further away */ wide: VisibleSet; near: VisibleSet }
@@ -13,9 +14,15 @@ export function through(s: Sheet): Through | null {
   const by = (q: number): number => { const x = (q % s.w) + 0.5, z = ((q / s.w) | 0) + 0.5; return Math.max(x0 - x, x - x1, z0 - z, z - z1); }; return { cells, rim, box, wide, near: new VisibleSet().only(s, [...wide.list.subarray(0, wide.n)].filter((q) => by(q) < 4)) };
 }
 
-/** Is all that can be seen from in there between this floor and the next one? What is higher or lower would stick out into another storey, and there it would be in the picture as well */
-export function fits(s: Sheet): boolean {
-  const o = through(s), D = s.deep; if (!o || !D) return true; for (let i = 0; i < o.wide.n; i++) { const c = o.wide.list[i]; if (!hollow(s, c) && (s.floorH[c] < -D.thick * 100 || s.ceilH[c] > D.high * 100)) return false; } return true;
+/** what is made anew for every picture, and only for the place they are in: everything that shows something else than itself, lamps that go on for whoever is there, and light under a door */
+const alive = (p: PropInst): boolean => p.type.startsWith('mirror') || ['frosted', 'filmscreen', 'filmframe', 'monitors'].includes(p.type) || !!p.p.live || !!p.p.glim || p.p.fl === 5 || (p.type === 'crt' && p.p.k === 1) || (p.type === 'window' && Number(p.p.st) > 3) || (p.type === 'cineseats' && !p.p.still);
+/**
+ * What is wrong with the places around an opening, if anything. All that can be seen from in there has to be between this floor and the next one: what is higher or lower would stick out into another storey, and there it would be in
+ * the picture as well. And whoever looks in from another place has to see what they will see when they are in there
+ */
+export function amiss(s: Sheet): string | null {
+  const o = through(s), D = s.deep; if (!o || !D) return null; for (let i = 0; i < o.wide.n; i++) { const c = o.wide.list[i]; if (hollow(s, c)) continue; if (s.floorH[c] < -D.thick * 100 || s.ceilH[c] > D.high * 100) return 'another height in sight of an opening'; if (D.chain && (s.wet[c] || [M.rainCeil, M.foilCeil].includes(s.cMat[c]) || [M.rainFloor, M.snow].includes(s.fMat[c]))) return 'weather in sight of an opening'; }
+  const at = (x: number, z: number): boolean => { const X = Math.floor(x / CELL), Z = Math.floor(z / CELL); return X >= 0 && Z >= 0 && X < s.w && Z < s.h && o.wide.has(Z * s.w + X); }; return D.chain && s.props.some((p) => alive(p) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([x, z]) => at(p.x + x, p.z + z))) ? 'something alive in sight of an opening' : null;
 }
 
 /** b is what is below a: where whoever is in a would be in b. The openings are one above the other. k: how it has been turned for that (quarter turns) */
