@@ -13,7 +13,7 @@ import { Held, oclock } from '../gen/keep.ts';
 import { BIOMES, NEIGHBOURS, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
 import type { DriftSpec } from '../gen/drift.ts';
 import { enclosed, endless } from '../gen/halls.ts';
-import { KinSpec, STRAIGHT, SheetSpec, anchorWeight, bound, cutDoor, cutKept, pastOf, straight, vacate } from '../gen/make.ts';
+import { KinSpec, STRAIGHT, SheetSpec, anchorWeight, bound, cutDoor, cutKept, pastOf, runs, straight, vacate } from '../gen/make.ts';
 import { fits } from '../gen/store.ts';
 import { CabinStyle, cabinStyle } from '../gen/cabin.ts';
 import { RotorStyle, rotorStyle } from '../gen/rotor.ts';
@@ -207,7 +207,8 @@ export class Director {
     let biome = this.area(from.spec.biome, old); for (let i = 0; i < 6 && head && biome === POOLS; i++) biome = this.area(from.spec.biome, old); // anywhere but where they come from
     const spec: SheetSpec = { seed, biome, exits: 3, weird: clamp(0.35 + mins * 0.015 + c * 0.15 + r.range(-0.1, 0.2), 0.2, 1) }; this.wish(spec);
     // now and then a corridor that does not end
-    if (!well && !head && !cabin && !rotor && this.enabled.loop && !still(from) && this.n > 5 && this.loops * 9 < this.n && r.chance((STRAIGHT[biome][0] ? 0.3 : 0.18) + (this.loops ? 0 : 0.4 * old))) { this.loops++; return { ...spec, loop: true, climb: straight(biome, r) }; }
+    const ride = runs(biome) && this.ever.missing('loop-ride').length > 0; // they have not been on one of those yet
+    if (!well && !head && !cabin && !rotor && this.enabled.loop && !still(from) && this.n > 5 && this.loops * 9 < this.n && r.chance((STRAIGHT[biome][0] ? 0.3 : 0.18) + (this.loops ? 0 : 0.4 * old) + (ride ? 0.3 : 0))) { this.loops++; return { ...spec, loop: true, climb: straight(biome, r, ride ? 3 : 1) }; }
     // or a hall without walls. The first one is worth waiting for, but not for ever
     if (!well && !head && !cabin && !rotor && !still(from) && this.n > 6 && this.vast(biome) && r.chance(0.12 + 0.3 * old)) return { ...spec, field: true };
     // or a stairwell, which is one more way out, and in

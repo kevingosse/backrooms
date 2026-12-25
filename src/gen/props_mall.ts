@@ -82,20 +82,6 @@ defProp('showcase', (b, p) => {
   b.occBox(0, 0.125, 0, w, 0.25, d).occBox(0, h + 0.2, 0, w + 0.1, 0.4, d + 0.1, { solid: false });
 });
 
-/** an escalator, going up along +z from z = 0. It has stopped. It can be walked on like any other stairs, except that the first step is a little too high */
-defProp('escalator', (b, p) => {
-  const H = num(p, 'h', 3), rise = 0.2, run = 0.36, n = Math.round(H / rise), L = n * run, w = 0.94, W = w / 2 + 0.09, a0 = 1.1; b.tess = 0.5;
-  b.mat(M.pMetal, 0x6b6f6e).box(0, 0.01, -a0 / 2, w, 0.02, a0, { b: 0, skip: 'y' }); b.occBox(0, 0.01, -a0 / 2, w, 0.02, a0);
-  for (let i = 0; i < n; i++) { const y = (i + 1) * rise, z = i * run; b.mat(M.pMetal, 0x3d4140).box(0, y - rise / 2, z + run / 2, w - 0.02, rise, run + 0.01, { b: 0, skip: 'xXyZ', tess: 0.35 }); b.mat(M.pPaint, 0xd1a92e); flat(b, -w / 2 + 0.02, z, w / 2 - 0.02, z + 0.03, y + 0.002); b.occBox(0, y - (i > 3 ? 0.35 : y / 2), z + run / 2, w, i > 3 ? 0.7 : y, run); }
-  // sides: a skirt from the floor to a little above the steps, and glass that is not transparent any more
-  const top = (z: number): number => (z < 0 ? 0 : Math.min(H, (z / run) * rise)) + 0.12, zs = [-a0, -0.5, 0, ...Array.from({ length: Math.ceil(L / 0.7) }, (_, i) => ((i + 1) * L) / Math.ceil(L / 0.7))];
-  for (const s of [-1, 1]) for (let i = 0; i + 1 < zs.length; i++) {
-    const z0 = zs[i], z1 = zs[i + 1], x0 = s * (w / 2), x1 = s * W, side = (x: number, out: number, lo0: number, lo1: number, hi0: number, hi1: number): void => { if (out > 0) b.quad([x, lo1, z1], [x, lo0, z0], [x, hi0, z0], [x, hi1, z1], undefined, 0.5); else b.quad([x, lo0, z0], [x, lo1, z1], [x, hi1, z1], [x, hi0, z0], undefined, 0.5); };
-    b.mat(M.pMetal, 0xa9aeac); side(x1, s, 0, 0, top(z0) + 0.1, top(z1) + 0.1); side(x0, -s, Math.max(0, top(z0) - 0.32), Math.max(0, top(z1) - 0.32), top(z0) + 0.1, top(z1) + 0.1);
-    b.mat(M.pPlastic, 0xa8b7b2); side(x1 - s * 0.03, s, top(z0) + 0.1, top(z1) + 0.1, top(z0) + 0.84, top(z1) + 0.84); side(x0 + s * 0.03, -s, top(z0) + 0.1, top(z1) + 0.1, top(z0) + 0.84, top(z1) + 0.84);
-  }
-  for (const s of [-1, 1]) { const x = s * (w / 2 + 0.045), y = 0.98; b.mat(M.pPlastic, 0x171817).tube([[x, 0.34, -a0 + 0.02], [x, 0.5, -a0 - 0.14], [x, 0.72, -a0 - 0.17], [x, 0.9, -a0 - 0.06], [x, y, -a0 + 0.12], [x, y, -0.3], [x, y + 0.02, 0.0], ...Array.from({ length: Math.ceil(L / 0.9) }, (_, i): V3 => { const z = ((i + 1) * L) / Math.ceil(L / 0.9); return [x, top(z) + 0.86, z]; })], 0.036, 8); b.occBox(x, 0.5, -a0 / 2, 0.09, 1, a0); for (let i = 0; i < n; i += 2) b.occBox(x, i * rise + 0.7, (i + 1) * run, 0.09, 1.4, run * 2); }
-});
 
 /** water has been in it. Somebody has paid for something here, many times */
 defProp('fountain', (b, p, r) => {

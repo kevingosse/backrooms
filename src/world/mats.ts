@@ -285,7 +285,7 @@ export const noseOf = (floor: number): number => NOSE.get(floor) ?? M.edgeBlack;
 const PLAIN = new Set([X_EMIT, X_PANEL, X_ATLAS, X_ATLASE, X_WATER, X_MIRROR, X_VOID, X_SKY, X_SHADE, X_WORD]);
 export const isRare = (m: number): boolean => m >= X_EMIT && !isSight(m) && !PLAIN.has(m);
 /** it can be seen in the dark */
-const LIT = new Set([X_EMIT, X_PANEL, X_ATLASE, X_SCREEN, X_SKY, X_TV, X_OUT, X_FILM, X_BULB, X_LIVE, X_TEXT, X_CUE, X_FLAME, X_GROUND, X_TAPE, X_LIFT, X_VIEW, X_GLINT]);
+const LIT = new Set([X_EMIT, X_PANEL, X_ATLASE, X_SCREEN, X_SKY, X_TV, X_OUT, X_FILM, X_BULB, X_LIVE, X_TEXT, X_CUE, X_FLAME, X_GROUND, X_TAPE, X_LIFT, X_VIEW, X_GLINT, X_FRAME]);
 export const shines = (m: number): boolean => LIT.has(m);
 /** it has a program of its own, see render/yard.ts and render/pane.ts */
 export const isSight = (m: number): boolean => m === X_VIEW || m === X_PANE || m === X_FOIL || m === X_FRAME;

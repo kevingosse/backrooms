@@ -478,9 +478,11 @@ export function layEntry(g: Gen, e: EntrySpec, win: [number, number, number, num
 export const STRAIGHT: Record<number, readonly [number, number, number]> = { [LOBBY]: [0, 1, 0], [OFFICE]: [2, 1, 0], [POOLS]: [0, 0, 1], [HOTEL]: [3, 1, 1.5], [UTILITY]: [1, 2, 0], [CLINIC]: [2, 0, 1], [HOME]: [0, 2, 0], [MALL]: [0, 1, 0.5], [PARKING]: [0, 0.5, 1], [SCHOOL]: [2, 2, 0], [STREET]: [3, 0.6, 1], [NIGHT]: [3, 0.6, 1], [AIRPORT]: [3, 0.6, 1], [METRO]: [3, 1.2, 0], [CINEMA]: [3, 1, 0.6], [STUDIO]: [2, 1.4, 0.6], [MUSEUM]: [2.4, 1.6, 0.8], [WEATHER]: [2.4, 1, 1.2], [STORAGE]: [3, 0.6, 1] };
 /** and how often it is stairs that go by themselves */
 export const RUNNING: Record<number, number> = { [METRO]: 3.4, [MALL]: 1.1, [AIRPORT]: 1.6, [CINEMA]: 0.6, [STREET]: 0.6, [NIGHT]: 0.6, [OFFICE]: 0.5, [MUSEUM]: 0.5 };
-/** what the next one is like: nothing for a level one */
-export function straight(biome: number, r: RNG): SheetSpec['climb'] {
-  { const [a, b, c] = STRAIGHT[biome], n = RUNNING[biome] ?? 0; if (n && r.chance(n / (a + b + c + n))) return { steps: 0, rise: RISE, sign: r.chance(0.62) ? -1 : 1, run: 1 }; } // mostly down
+/** can the long stairs that go by themselves be there? */
+export const runs = (biome: number): boolean => !!RUNNING[biome];
+/** what the next one is like: nothing for a level one. more: how much more often than usual it is one of those */
+export function straight(biome: number, r: RNG, more = 1): SheetSpec['climb'] {
+  { const [a, b, c] = STRAIGHT[biome], n = (RUNNING[biome] ?? 0) * more; if (n && r.chance(n / (a + b + c + n))) return { steps: 0, rise: RISE, sign: r.chance(0.62) ? -1 : 1, run: 1 }; } // mostly down
   const [flat, stairs, ramp] = STRAIGHT[biome], kind = r.weighted([[0, flat], [1, stairs], [2, ramp]] as const); if (!kind) return undefined; const sign = r.chance(0.65) ? 1 : -1; return kind === 1 ? { ...r.pick([{ steps: 4, rise: 60 }, { steps: 4, rise: 68 }, { steps: 3, rise: 45 }]), sign } : { steps: 0, rise: r.pick([16, 20, 24]), sign };
 }
 /**

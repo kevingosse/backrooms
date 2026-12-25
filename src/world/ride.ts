@@ -35,6 +35,8 @@ export function upTo(x: number, L: number): number {
 }
 /** how high the step is that covers what is x metres along. The edges of the steps are at `off`, plus any number of steps, plus q of a step */
 export function tread(x: number, L: number, off: number, q: number): number { const s = upTo(x, L), i = Math.floor((s - off) / PITCH - q + 1e-6); return way(off + (i + q) * PITCH, L)[1]; }
+/** how much of its way that same step makes along the floor: less where it is on its way up */
+export function forward(x: number, L: number, off: number, q: number): number { const s = upTo(x, L), i = Math.floor((s - off) / PITCH - q + 1e-6), S = off + (i + q) * PITCH, e = 2 * ARC + L - S; return S <= 0 || e <= 0 ? 1 : Math.cos(Math.min(S, e, ARC) / BEND); }
 /** how long the straight part has to be for one that leads up by h metres */
 export const straightFor = (h: number): number => (h - 2 * UP) / SIN;
 /** the same in GLSL: how far along and up something moves that is s0 metres into the way and goes d further */
