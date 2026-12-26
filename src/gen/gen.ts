@@ -8,7 +8,7 @@ import { DX, DZ, Iso, isoCX, isoCZ } from '../core/iso.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import {
   CELL, E_DOOR, E_HALF, E_LOWHALF, E_OPEN, E_WALL, E_WIDE, E_WINDOW, E_HIGHWIN, E_CRAWL, E_SLIT, HALF, HingeInfo, LightPattern, PropInst, Sheet, Stamp,
-  addProp, applyStamp, ceilAt, getEdge, isOpen, ledge, newSheet, onFoot, setEdge, slope, slopeDir, slopeRise, slopeSame, slopeUp, stampFits,
+  addProp, applyStamp, ceilAt, getEdge, isOpen, ledge, lofty, newSheet, onFoot, setEdge, slope, slopeDir, slopeRise, slopeSame, slopeUp, stampFits,
 } from '../world/sheet.ts';
 import { VisibleSet } from '../world/visible.ts';
 import { AIRPORT, BIOMES, Biome, CINEMA, CLINIC, HOME, HOTEL, LOBBY, MALL, METRO, OFFICE, NIGHT, PARKING, POOLS, SCHOOL, STREET, STUDIO, MUSEUM, UTILITY, WEATHER, STORAGE } from './biomes.ts';
@@ -293,7 +293,7 @@ export class Gen {
     const x = Math.min(this.W - 1, Math.max(0, Math.floor(cx))), z = Math.min(this.H - 1, Math.max(0, Math.floor(cz)));
     const p: Record<string, number | string> = { i: Math.round(I * 10) / 10, c: BIOMES[R.biome].light.col, on, ...extra };
     if (type === 'batten') { p.drop = R.ceil > 285 ? Math.min(1.2, Math.round((R.ceil - 270) / 10) / 10 + 0.25) : 0; if (R.hall?.kind === 'rows') p.up = 0.9; if (R.biome === STORAGE) p.lo = 1; /* there is enough else in there */ }
-    if (type === 'slot') p.l = 2.4; if (type === 'halo') p.drop = R.ceil > 300 ? 0.4 : 0.2;
+    if (type === 'slot') p.l = extra.l ?? 2.4; if (type === 'halo') p.drop = R.ceil > 300 ? 0.4 : 0.2;
     const s = this.s, c = this.c(x, z), t = s.tilt[c], tall = Math.max(R.ceil, t ? s.ceilH[c] - s.floorH[c] : 0); if (tall > 330) p.r = Math.round(10 + (tall - 330) / 60); // high rooms: it has to get down here
     if (t && !slopeUp(t) && tall > R.ceil) p.i = Math.round(+p.i * Math.pow(tall / R.ceil, 0.9) * 10) / 10;
     if (t && slopeUp(t)) Object.assign(p, lean(t, slopeUp(t), rot)); // it hangs parallel to the ceiling
@@ -319,11 +319,13 @@ export class Gen {
         const c = this.c(Math.floor(cx), Math.floor(cz)); if (s.frozen[c] || (s.open[c] ? !own.has(c) : !this.torus)) return; const [w, l] = rot ? [L.pz, L.px] : [L.px, L.pz];
         this.fixture(R, L.type, cx, cz, rot, L.int, 1, { w: Math.round(w * CELL * 100) / 100, l: Math.round(l * CELL * 100) / 100, c: L.col, ...(L.int < 0.2 ? { i: L.int } : {}) }); placed++; return;
       }
+      // on the seam between two cells there may be a wall
+      { const x = Math.floor(cx), z = Math.floor(cz); if (cx === x && cx > 0 && isOpen(s, x, z) && !lofty(getEdge(s, x, z, 3))) cx += 0.5; if (cz === z && cz > 0 && isOpen(s, Math.floor(cx), z) && !lofty(getEdge(s, Math.floor(cx), z, 0))) cz += 0.5; }
       const cs = [this.c(Math.floor(cx - 0.45), Math.floor(cz - 0.45)), this.c(Math.floor(cx + 0.45), Math.floor(cz + 0.45)), this.c(Math.floor(cx - 0.45), Math.floor(cz + 0.45)), this.c(Math.floor(cx + 0.45), Math.floor(cz - 0.45))];
       if (cs.some((c) => !own.has(c) || s.frozen[c])) return;
-      if (L.type === 'slot') { const e = rot ? this.W : 1, c = this.c(Math.floor(cx), Math.floor(cz)); for (const q of [c - e, c + e]) if (!own.has(q) || s.frozen[q] || s.ceilH[q] !== s.ceilH[c]) return; }
+      let short = false; if (L.type === 'slot') { const e = rot ? this.W : 1, c = this.c(Math.floor(cx), Math.floor(cz)); for (const q of [c - e, c + e]) { if (!own.has(q) || s.frozen[q] || s.ceilH[q] !== s.ceilH[c]) return; if (!lofty(getEdge(s, this.X(c), this.Z(c), rot ? (q < c ? 0 : 2) : q < c ? 3 : 1))) short = true; } } // it does not go through what has been put up in between
       if (cs.some((c) => s.ceilH[c] !== s.ceilH[cs[0]])) return;
-      this.fixture(R, L.type, cx, cz, rot, L.int, this.r.chance(dead) ? 0 : 1, { c: L.col }); placed++;
+      this.fixture(R, L.type, cx, cz, rot, short ? L.int * 1.5 : L.int, this.r.chance(dead) ? 0 : 1, { c: L.col, ...(short ? { l: 1 } : {}) }); placed++;
     };
     if (rect && !R.hall && Math.min(w, h) <= 3 && !R.cells.some((c) => s.frozen[c])) {
       if (w >= h) for (let x = x0 + (((w - 1) % L.px) >> 1); x <= x1; x += L.px) put(x + 0.5, z0 + h / 2, 0); else for (let z = z0 + (((h - 1) % L.pz) >> 1); z <= z1; z += L.pz) put(x0 + w / 2, z + 0.5, 90);

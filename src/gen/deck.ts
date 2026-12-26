@@ -49,7 +49,7 @@ export const LOOKS: Record<number, Look> = {
   // now boarding
   [AIRPORT]: { skin: [[M.airWall, M.airCarpet, M.airCeil, 390], [M.airWallB, M.airCarpetG, M.airCeil, 390]], k: 0, soft: 1, light: ['slot', 11], shy: 1, ink: 0x35506a, put(D) { D.rim(0, 0.95, 0, 'gateseats', { n: 4, miss: 2 }); D.rim(2, 0.95, 0, 'gateseats', { n: 4 }); D.rim(1, 0.32, -0.3, 'suitcase', { c: 0x9c2f2a }, { turn: 8 }); D.rim(1, 0.35, 0.28, 'suitcase', { h: 0.52, c: 0x2f4a63, up: 0 }, { turn: -14 }); D.rim(0, 0.2, 0, 'gatesign', { i: 1, d: 0.85 }, { y: 3.9 }); } },
   // please stand behind the line
-  [METRO]: { skin: [[M.metroG, M.metroFloor, M.metroCeil, 330], [M.metroY, M.metroFloor, M.metroCeil, 330], [M.metroR, M.metroFloor, M.metroCeil, 330]], k: 1, soft: 0, light: ['slot', 9.5], ink: 0x2a2f2c, put(D) { for (let d = 0; d < 4; d++) D.rim(d, 0.6, 0, 'edging', { l: 2.4, t: d === 0 ? 1 : 0 }, { turn: -90 }); D.wall('nameplate', {}, 1.7, 2); D.wall('billboard', {}, 1.5, 2); D.rim(2, 2.0, 0, 'gallerybench', { w: 1.8, c: 0x7a4a2a }); } },
+  [METRO]: { skin: [[M.metroG, M.metroFloor, M.metroCeil, 330], [M.metroY, M.metroFloor, M.metroCeil, 330], [M.metroR, M.metroFloor, M.metroCeil, 330]], k: 1, soft: 0, light: ['slot', 9.5], ink: 0x2a2f2c, put(D) { for (let d = 0; d < 4; d++) D.rim(d, 0.6, 0, 'edging', { l: 2.4, t: d === 0 ? 1 : 0 }, { turn: -90 }); D.wall('nameplate', {}, 1.7, 2); D.wall('adframe', { i: 2, w: 2.2 }, 1.7, 2); D.rim(2, 2.0, 0, 'gallerybench', { w: 1.8, c: 0x7a4a2a }); } },
   // the best seats
   [CINEMA]: { skin: [[M.cineHall, M.cineCarpet, M.cineCeil, 390], [M.cineRed, M.cineCarpetR, M.cineBlack, 390], [M.cineHallN, M.cineCarpetG, M.cineCeil, 390]], k: 0, soft: 1, light: ['downlight', 112], ink: 0xc9a86a, put(D) { D.rim(0, 0.75, 0, 'cineseats', { n: 4, c: 0x7c1f24, down: 2, still: 1 }); D.rim(0, 1.85, 0, 'cineseats', { n: 4, c: 0x7c1f24, still: 1 }); D.rim(2, 0.75, 0, 'cineseats', { n: 4, c: 0x7c1f24, still: 1 }); for (const d of [0, 2]) D.rim(d, 0.5, 1.45, 'aislelight'); D.wall('sconce', { c: 3, i: 46, on: 1, s: 1 }, 1.9); D.wall('sconce', { c: 3, i: 46, on: 1, s: 1 }, 1.9); } },
   // it has been in a film
@@ -59,7 +59,7 @@ export const LOOKS: Record<number, Look> = {
   // it has been measured
   [WEATHER]: { skin: [[M.coldWall, M.coldFloor, M.coldCeil, 390], [M.coldWallB, M.coldFloor, M.coldCeil, 390]], k: 1, soft: 0, light: ['batten', 25], ink: 0x3f5a66, put(D) { D.rim(0, 0.4, 0.5, 'brolly', { c: 0xd9b43a, go: 1 }); D.rim(1, 0.5, -0.9, 'windsock', { h: 2.4 }); D.rim(2, 0.7, 0.8, 'brollystand', { n: 5 }); D.wall('barometer', {}, 1.55); D.wall('rainshelf', {}, 0, 2); } },
   // there was no box for it
-  [STORAGE]: { skin: [[M.ribWall, M.storeFloor, M.coldCeil, 300]], k: 1, soft: 0, light: ['batten', 19], ink: 0xd8601c, put(D) { D.rim(0, 0.62, 0.25, 'trolley', { k: 1 }, { turn: 6 }); D.rim(0, 0.55, -0.95, 'boxes', { n: 3 }, { turn: 180 }); D.rim(3, 0.6, 0.6, 'boxes', { n: 2 }, { turn: 170 }); D.wall('boxes', { n: 5 }); } },
+  [STORAGE]: { skin: [[M.ribWall, M.storeFloor, M.coldCeil, 300]], k: 1, soft: 0, light: ['batten', 19], ink: 0xd8601c, put(D) { D.rim(0, 0.62, 0.25, 'trolley', { k: 1 }, { turn: 6 }); D.rim(0, 0.55, -0.95, 'boxes', { n: 3 }, { turn: 180 }); D.rim(3, 0.6, 0.6, 'boxes', { n: 2 }, { turn: 170 }); D.wall('boxes', { n: 5 }, 0, 2); } },
 };
 /** every area has one */
 export const DECKS = Object.keys(LOOKS).map(Number);

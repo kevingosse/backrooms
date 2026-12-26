@@ -247,6 +247,8 @@ export function sideKind(s: Sheet, x: number, z: number, d: number): number {
 }
 /** can one walk through an edge of this kind, or only look? */
 export const onFoot = (k: number): boolean => k === E_OPEN || k === E_WIDE || k === E_DOOR || k === E_TALL;
+/** is there nothing of it under the ceiling, so that what hangs there can go on over it? */
+export const lofty = (k: number): boolean => k === E_OPEN || k === E_HALF || k === E_LOWHALF;
 /**
  * What stands at lattice node nx,nz? A piece of wall wherever a wall ends or turns, but not where openings of one kind run on in a
  * straight line. 0 nothing, 1 all the way up, otherwise LOW + its height in cm: where there are only walls one can look over, it is no higher than they are.

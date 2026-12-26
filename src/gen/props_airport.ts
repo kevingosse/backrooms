@@ -106,8 +106,8 @@ defProp('floorlight', (b, p) => { const c = num(p, 'c', 0x36e07a); b.mat(M.pMeta
 
 /** which way the wind goes. There is none in here; it has been told where to point */
 defProp('windsock', (b, p) => {
-  const h = num(p, 'h', 4), sag = num(p, 'sag', 0.1), L = 1.9; b.tess = 0.4; for (let i = 0; i < 5; i++) b.mat(M.pPaint, i & 1 ? 0xe9e7df : 0xc9402a).cyl([0, (i * h) / 5, 0], [0, ((i + 1) * h) / 5, 0], 0.045, 0.045, 12, { cap0: false, cap1: i === 4 }); b.mat(M.pMetal, 0x9aa0a3).cyl([0, 0, 0], [0, 0.03, 0], 0.22, 0.2, 18);
-  for (let k = 0; k < 5; k++) b.mat(M.pFabric, k & 1 ? 0xe9e7df : 0xd8601f).surf(18, 3, (u, v) => { const t = (k + v) / 5, a = u * Math.PI * 2, r = 0.21 - 0.11 * t, y = h - 0.2 - sag * t * t * L; return [Math.sin(a) * r, y + Math.cos(a) * r, -0.1 - t * L]; }, { two: true, uv: [1.2, 0.4] }); b.occCyl(0, 0, 0, h, 0.06).occBox(0, h - 0.24, -1, 0.3, 0.3, 1.8, { solid: false });
+  const h = num(p, 'h', 4), sag = num(p, 'sag', 0.1), L = num(p, 'l', 1.9); b.tess = 0.4; for (let i = 0; i < 5; i++) b.mat(M.pPaint, i & 1 ? 0xe9e7df : 0xc9402a).cyl([0, (i * h) / 5, 0], [0, ((i + 1) * h) / 5, 0], 0.045, 0.045, 12, { cap0: false, cap1: i === 4 }); b.mat(M.pMetal, 0x9aa0a3).cyl([0, 0, 0], [0, 0.03, 0], 0.22, 0.2, 18);
+  for (let k = 0; k < 5; k++) b.mat(M.pFabric, k & 1 ? 0xe9e7df : 0xd8601f).surf(18, 3, (u, v) => { const t = (k + v) / 5, a = u * Math.PI * 2, r = 0.21 - 0.11 * t, y = h - 0.2 - sag * t * t * L; return [Math.sin(a) * r, y + Math.cos(a) * r, -0.1 - t * L]; }, { two: true, uv: [1.2, 0.4] }); b.occCyl(0, 0, 0, h, 0.06).occBox(0, h - 0.24, -0.05 - L / 2, 0.3, 0.3, L - 0.1, { solid: false });
 });
 
 /** stairs on wheels. Whatever stood at the top of them has left. h: how high they go */

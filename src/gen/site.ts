@@ -4,7 +4,7 @@
 import { DX, DZ } from '../core/iso.ts';
 import { RNG } from '../core/rng.ts';
 import { isDay, isSky } from '../world/mats.ts';
-import { CELL, E_OPEN, HALF, PropInst, addProp, setEdge, snap } from '../world/sheet.ts';
+import { CELL, E_OPEN, HALF, PropInst, addProp, lofty, setEdge, sideKind, snap } from '../world/sheet.ts';
 import { BIOMES } from './biomes.ts';
 import { DIM, Gen, Room } from './gen.ts';
 import { PropParams, against } from './registry.ts';
@@ -43,7 +43,7 @@ export class Site {
   /** regular ceiling lights over the whole room; skip(x,z) leaves holes */
   lights(type: string, px: number, pz: number, ox: number, oz: number, I: number, rot = 0, skip?: (x: number, z: number) => boolean, col = BIOMES[this.R.biome].light.col): this {
     const { g, R } = this, L = (R.light = { px, pz, ox: this.x0 + ox, oz: this.z0 + oz, type, rot, int: I, col });
-    for (const c of R.cells) { const x = g.X(c) - this.x0, z = g.Z(c) - this.z0; if ((((x - ox) % px) + px) % px || (((z - oz) % pz) + pz) % pz || (skip && skip(x, z))) continue; g.fixture(R, type, this.x0 + x + 0.5, this.z0 + z + 0.5, L.rot, I, 1, type === 'skyglow' ? { w: px * CELL, l: pz * CELL, c: 8 } : isSky(R.cm) && !isDay(R.cm) ? { c: DIM.col } : { c: col }); } return this;
+    for (const c of R.cells) { const x = g.X(c) - this.x0, z = g.Z(c) - this.z0; if ((((x - ox) % px) + px) % px || (((z - oz) % pz) + pz) % pz || (skip && skip(x, z))) continue; const short = type === 'slot' && (rot ? [0, 2] : [1, 3]).some((d) => !lofty(sideKind(g.s, g.X(c), g.Z(c), d))); /* no further than to the wall */ g.fixture(R, type, this.x0 + x + 0.5, this.z0 + z + 0.5, L.rot, short ? I * 1.5 : I, 1, type === 'skyglow' ? { w: px * CELL, l: pz * CELL, c: 8 } : isSky(R.cm) && !isDay(R.cm) ? { c: DIM.col } : { c: col, ...(short ? { l: 1 } : {}) }); } return this;
   }
   /** cells that look different every time, or could be nowhere else */
   mark(x: number, z: number, w: number, h: number): this { return this.each(x, z, w, h, (c) => { this.g.s.ident[c] = 1; }); }

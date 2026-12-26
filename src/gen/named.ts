@@ -103,7 +103,7 @@ export const NAMED: AttractorDef[] = [
       // a window. It is open
       S.wall(0, 2, 3, 'window', { st: 1, w: 1.0, h: 1.2 }, 0.92, 0, plain); for (const s of [-1, 1]) S.wall(0, 2, 3, 'drapes', { s, w: 0.55, h: 2.18, c: 0x9a5444 }, 0.0, s * 0.42, plain);
       S.wall(7, 2, 1, 'warmth', { w: 1.1, h: 0.56, c: 0xd9cdb8 }, 0, 0, plain); S.wall(7, 0, 1, 'plant', { h: 1.4 }, 0, 0.1, plain); S.wall(0, 0, 3, 'plant', { h: 1.1 }, 0, 0, plain);
-      S.wall(1, 6, 2, 'dresser', { w: 1.3, h: 0.5, n: 2, c: 0x7a5232 }, 0, 0, plain); S.wall(1, 6, 2, 'crt', { s: 0.62, k: 2, wood: 1 }, 0.505, 0, { ...plain, out: 0.05 }); S.wall(3, 6, 2, 'shelf', {}, 0, 0, plain); S.wall(7, 6, 2, 'floorlamp', { h: 1.6, on: 1, i: 40, up: 1, r: 9, lc: 3 }, 0, 0.1, { ...plain, out: 0.45 });
+      S.wall(1, 6, 2, 'dresser', { w: 1.3, h: 0.5, n: 2, c: 0x7a5232 }, 0, 0, plain); S.wall(1, 6, 2, 'crt', { s: 0.62, k: 2, wood: 1 }, 0.505, 0, { ...plain, out: 0.3 }); S.wall(3, 6, 2, 'shelf', {}, 0, 0, plain); S.wall(7, 6, 2, 'floorlamp', { h: 1.6, on: 1, i: 40, up: 1, r: 9, lc: 3 }, 0, 0.1, { ...plain, out: 0.45 });
       S.wall(7, 4, 1, 'switch', {}, 1.12, 0.42, plain); S.wall(0, 4, 3, 'clock', { i: 0, a: 200, a2: 40, br: 3 }, 1.85, 0, plain);
       S.wall(7, 3, 1, 'slip', { t: 'LIVING ROOM|IT IS THE WARMEST.|THE FAMILY IS IN IT|EVERY EVENING.', br: 5 }, 1.5, 0); S.note(0, 6, 2, 21);
     },

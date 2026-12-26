@@ -25,7 +25,7 @@ export const GUESTS: Guest[] = [
   { tall: 0.74, behind: 0.3, chin: 0.1, make: (b, r) => { b.push(0, 0.74, 0, 0, 180); PROPS.table(b, { w: 0.72, l: 0.56, h: 0.72, wood: 1, c: 0x9a744c }, r); b.pop(); }, card: 'TABLE|ON ITS LEGS ALL DAY.' },
   { tall: 1.72, behind: 0.17, chin: 0.42, make: of('coatstand', { v: 1 }), card: 'STAND|COULD NOT STAND IT.' },
   { tall: 0.24, behind: 0, chin: 0.23, sits: true, make: of('phone', { c: 0x7c1f1a, off: 0 }), card: 'TELEPHONE|PLEASE DO NOT RING.' },
-  { tall: 0.66, behind: 0.13, chin: 0.2, make: of('suitcase', { c: 0x5a3a22 }), card: 'SUITCASE|HAS COME A LONG WAY.' },
+  { tall: 0.66, behind: 0.13, chin: 0.2, make: of('suitcase', { c: 0x5a3a22, up: 0 }), card: 'SUITCASE|HAS COME A LONG WAY.' },
 ];
 
 /** a bed on wheels with rails of white tube: head at z 0, against the wall */

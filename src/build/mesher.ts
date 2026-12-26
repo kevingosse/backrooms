@@ -230,8 +230,13 @@ export function buildMesh(s: Sheet): MeshResult {
     for (const [x, z] of mb.airs) { const a = X(x, z), b = Z(x, z); markBox(a, b, a, b, (q) => { if (s.open[q]) cells.add(q); }); }
     p.cells = [...cells].filter((c) => s.open[c]).sort((a, b) => a - b); if (over.size) p.over = [...over];
   }
+  // what reaches through a wall into a corridor that leads out of here would come along to wherever that leads, and stand in the way there
+  const out = new Set(s.hinges.filter((h) => !h.T).flatMap((h) => h.cells)), pokes = (p: PropInst): boolean => {
+    if (p.ident || !p.cells.some((c) => out.has(c))) return false; const own = new Set(p.cells), h = Math.floor(p.z / CELL) * s.w + Math.floor(p.x / CELL), seen = new Set([own.has(h) ? h : p.cells[0]]);
+    for (const c of seen) for (let d = 0; d < 4; d++) { const q = c + DX[d] + DZ[d] * s.w; if (own.has(q) && !isFull(s, c % s.w, (c / s.w) | 0, d)) seen.add(q); } return p.cells.some((c) => out.has(c) && !seen.has(c));
+  };
   // a chair leg reaching into a shared fragment from next door would tell the two copies of it apart
-  const falls: number[] = []; const keep = s.props.map((p) => p.fixed || !p.cells.some((c) => s.frozen[c])); mbs = mbs.filter((_, i) => keep[i]); s.props = s.props.filter((_, i) => keep[i]);
+  const falls: number[] = []; const keep = s.props.map((p) => !pokes(p) && (p.fixed || !p.cells.some((c) => s.frozen[c]))); mbs = mbs.filter((_, i) => keep[i]); s.props = s.props.filter((_, i) => keep[i]);
   s.props.forEach((p, pi) => {
     const mb = mbs[pi], nv = mb.verts, { sy, cy, X, Z } = place(p);
     if (p.ident) for (const c of p.cells) s.ident[c] = 1;

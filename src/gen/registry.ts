@@ -14,9 +14,9 @@ export const defProp = (name: string, f: PropDef) => { if (PROPS[name]) throw ne
 export const num = (p: PropParams, k: string, d: number): number => (typeof p[k] === 'number' ? (p[k] as number) : d);
 
 /** how far round things have to stand off a wall they are put against, in metres */
-export const STANDOFF: Record<string, number> = { wheelie: 0.36, kennel: 0.64, mailbox: 0.32, plant: 0.33, bin: 0.18 };
+export const STANDOFF: Record<string, number> = { wheelie: 0.36, kennel: 0.64, mailbox: 0.32, plant: 0.33, bin: 0.18, bench: 0.33, boxes: 0.32, suitrack: 0.3, flightcase: 0.31, pallet: 0.5, stepladder: 0.66 };
 /** the same, as options for putting `type` against a wall */
-export function against(type: string, p: PropParams, out?: number): { p: PropParams; out: number } { const o = out ?? STANDOFF[type] ?? 0; return type === 'plant' ? { p: { ...p, bk: Math.round((o - 0.03) * 100) / 100 }, out: o } : { p, out: o }; }
+export function against(type: string, p: PropParams, out?: number): { p: PropParams; out: number } { const o = out ?? (type === 'table' ? num(p, 'l', 0.8) / 2 + 0.02 : STANDOFF[type] ?? 0); return type === 'plant' ? { p: { ...p, bk: Math.round(((o - 0.03) / Math.max(1, num(p, 'qz', 1))) * 100) / 100 }, out: o } : { p, out: o }; }
 
 /** picture / paper / sign on a plane at z, seen from -z */
 export function poster(b: MB, name: string, cx: number, cy: number, z: number, w: number, h: number, id = X_ATLAS as number, color = 0xffffff, I = 1): MB {

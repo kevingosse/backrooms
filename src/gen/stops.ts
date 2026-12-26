@@ -49,7 +49,7 @@ const STOPS: Record<number, Kind> = {
   // boarding goes on
   [AIRPORT]: { m: M.airWall, f: [1, 0xb9bfc2, 0x1f2f45], put(D) { D.front(2.5, 0, 'gateseats', { n: 4, miss: 2 }); D.front(1.5, 1.1, 'suitcase', { c: 0x9c2f2a }, { turn: 8 }); D.front(1.55, 0.55, 'suitcase', { h: 0.52, c: 0x2f4a63, up: 0 }, { turn: -14 }); D.beside(-1, 'gatesign', { i: 1, d: 0.5 }, 2.75); } },
   // mind the gap
-  [METRO]: { m: M.metroW, f: [1, 0xd9d9d2, 0x2a2f2c], put(D) { for (const t of [-2.4, 0, 2.4]) D.front(0.72, t, 'edging', { l: 2.4, t: t ? 0 : 1 }, { turn: -90 }); D.beside(1, 'nameplate', {}, 1.7, 0); D.front(2.9, 0, 'gallerybench', { w: 1.8, c: 0x7a4a2a }); D.wall('billboard', {}, 1.5, 2); } },
+  [METRO]: { m: M.metroW, f: [1, 0xd9d9d2, 0x2a2f2c], put(D) { for (const t of [-2.4, 0, 2.4]) D.front(0.72, t, 'edging', { l: 2.4, t: t ? 0 : 1 }, { turn: -90 }); D.beside(1, 'nameplate', {}, 1.7, 0); D.front(2.9, 0, 'gallerybench', { w: 1.8, c: 0x7a4a2a }); D.wall('adframe', { i: 2, w: 2.2 }, 1.7, 2); } },
   // nobody has got up for the end
   [CINEMA]: { m: M.cineRed, f: [0, 0x5a3322, 0x5a1216], put(D) { D.front(2.0, 0, 'cineseats', { n: 4, c: 0x7c1f24, down: 2, still: 1 }); D.front(3.05, 0, 'cineseats', { n: 4, c: 0x7c1f24, still: 1 }); D.front(1.9, 1.5, 'aislelight', {}); D.beside(1, 'sconce', { c: 3, i: 46, on: 1, s: 1 }, 1.9); D.beside(-1, 'sconce', { c: 3, i: 46, on: 1, s: 1 }, 1.9); } },
   // once more, please
@@ -57,9 +57,9 @@ const STOPS: Record<number, Kind> = {
   // not yet dated
   [MUSEUM]: { m: M.galWall, f: [2, 0xf1efe8, 0x24262a], put(D) { D.front(1.05, 1.95, 'stanchion', { n: 2, w: 1.2, l: 0, c: 0x1c1d22 }); D.front(1.05, -1.95, 'stanchion', { n: 2, w: 1.2, l: 0, c: 0x1c1d22 }); D.front(1.05, 0, 'standcard', { t: 'STAIRS|WOOD, CHAIN, TIME|PLEASE DO TOUCH' }, { turn: 180 }); D.front(2.7, 0, 'gallerybench', { w: 1.8 }); } },
   // rising, later falling
-  [WEATHER]: { m: M.coldWallB, f: [1, 0xc3c9c9, 0x3f5a66], put(D) { D.front(0.8, 1.75, 'windsock', { h: 2.2 }); D.front(0.75, -1.7, 'brollystand', { n: 5 }); D.beside(1, 'barometer', {}, 1.55, 1); D.wall('rainshelf', {}, 0, 2); D.front(2.0, 0.9, 'brolly', { c: 0xd9b43a, go: 1 }); } },
+  [WEATHER]: { m: M.coldWallB, f: [1, 0xc3c9c9, 0x3f5a66], put(D) { D.front(0.8, 1.75, 'windsock', { h: 2.2 }, { turn: 180 }); D.front(0.75, -1.7, 'brollystand', { n: 5 }); D.beside(1, 'barometer', {}, 1.55, 1); D.wall('rainshelf', {}, 0, 2); D.front(2.0, 0.9, 'brolly', { c: 0xd9b43a, go: 1 }); } },
   // it has been stored while moving
-  [STORAGE]: { m: M.ribWall, c: 0xd8601c, f: [1, 0xa8adac, 0xd8601c], put(D) { D.front(1.75, 0.6, 'trolley', { k: 1 }, { turn: 186 }); D.beside(-1, 'boxes', { n: 4 }); D.beside(1, 'boxes', { n: 3 }, 0, 1); D.wall('boxes', { n: 5 }); } },
+  [STORAGE]: { m: M.ribWall, c: 0xd8601c, f: [1, 0xa8adac, 0xd8601c], put(D) { D.front(1.75, 0.6, 'trolley', { k: 1 }, { turn: 186 }); D.beside(-1, 'boxes', { n: 3 }); D.beside(1, 'boxes', { n: 3 }, 0, 1); D.wall('boxes', { n: 5 }, 0, 2); } },
 };
 /** every area has one */
 export const STOPPED = Object.keys(STOPS).map(Number);
