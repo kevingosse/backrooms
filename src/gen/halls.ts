@@ -632,12 +632,13 @@ const SAID: Record<string, string> = {
 /** what a hall is called on the list of what there is to find */
 export const callHall = (h: Pick<Hall, 'kind' | 'water'>): string => (h.kind === 'bath' ? h.water : h.kind);
 /** one of the plans for this area. want: what they have never seen; it is tried a few times whether it comes out as one of those */
-function choose(P: readonly (readonly [Plan, number])[], r: RNG, want: string[] = []): { plan: Plan; made: Idea } {
-  for (let i = want.length ? (want.length < 3 ? 60 : 5) : 0; ; i--) { const plan = r.weighted(P), made = plan.make(r); if (i <= 0 || want.includes(callHall(made))) return { plan, made }; }
+function choose(P: readonly (readonly [Plan, number])[], r: RNG, want: string[] = [], only?: (h: Idea) => boolean): { plan: Plan; made: Idea } | null {
+  for (let i = want.length ? (want.length < 3 ? 60 : 5) : 0, n = 0; n < 200; n++) { const plan = r.weighted(P), made = plan.make(r); if (only && !only(made)) continue; if (i-- <= 0 || want.includes(callHall(made))) return { plan, made }; } return null;
 }
 /** take a large rectangle out of what is still free. Everything else in the place is laid around it */
-export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
-  const P = PLANS[biome]; if (!P) return null; const r = g.r, { plan, made } = choose(P, r, want), W = g.W, H = g.H, S = new Int32Array((W + 1) * (H + 1));
+/** only: which of them will do, where: and at which places (its corner and its size) */
+export function openHall(g: Gen, biome: number, want?: string[], only?: (h: Idea) => boolean, where?: (x: number, z: number, w: number, h: number) => boolean): Room | null {
+  const P = PLANS[biome], idea0 = P && choose(P, g.r, want, only); if (!idea0) return null; const r = g.r, { plan, made } = idea0, W = g.W, H = g.H, S = new Int32Array((W + 1) * (H + 1));
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) S[(z + 1) * (W + 1) + x + 1] = S[z * (W + 1) + x + 1] + S[(z + 1) * (W + 1) + x] - S[z * (W + 1) + x] + (g.free(x, z) ? 0 : 1);
   const taken = (x: number, z: number, w: number, h: number): number => S[(z + h) * (W + 1) + x + w] - S[z * (W + 1) + x + w] - S[(z + h) * (W + 1) + x] + S[z * (W + 1) + x];
   const { ceil, fm, wm, cm, ...idea } = made, seed = r.int(1 << 30), w0 = r.irange(...plan.w), h0 = r.irange(...plan.h), flip = r.chance(0.5), fit = (v: number, p: number): number => Math.round(v / p) * p; // whole bays only
@@ -648,14 +649,14 @@ export function openHall(g: Gen, biome: number, want?: string[]): Room | null {
   };
   if (plan.cut) {
     for (const [u0, v0, u1, v1] of plan.cut.slice(r.int(3))) for (const f of [flip, !flip]) {
-      const w = f ? v1 - v0 : u1 - u0, h = f ? u1 - u0 : v1 - v0, at: [number, number][] = []; for (let z = 2; z + h <= H - 2; z++) for (let x = 2; x + w <= W - 2; x++) if (!taken(x, z, w, h)) at.push([x, z]);
+      const w = f ? v1 - v0 : u1 - u0, h = f ? u1 - u0 : v1 - v0, at: [number, number][] = []; for (let z = 2; z + h <= H - 2; z++) for (let x = 2; x + w <= W - 2; x++) if (!taken(x, z, w, h) && (!where || where(x, z, w, h))) at.push([x, z]);
       if (at.length) { const [x, z] = r.pick(at); return found(x, z, w, h, f, f ? { k: 1, tx: x + v1, tz: z - u0 } : { k: 0, tx: x - u0, tz: z - v0 }); }
     }
     return null;
   }
   for (const k of [1, 0.88, 0.76, 0.64, 0.52]) for (const f of [flip, !flip]) {
     const w = fit((f ? h0 : w0) * k, f ? idea.pz : idea.px), h = fit((f ? w0 : h0) * k, f ? idea.px : idea.pz); if (Math.min(w, h) < 9) continue; const at: [number, number][] = [];
-    for (let z = 2; z + h <= H - 2; z++) for (let x = 2; x + w <= W - 2; x++) if (!taken(x, z, w, h)) at.push([x, z]); if (!at.length) continue;
+    for (let z = 2; z + h <= H - 2; z++) for (let x = 2; x + w <= W - 2; x++) if (!taken(x, z, w, h) && (!where || where(x, z, w, h))) at.push([x, z]); if (!at.length) continue;
     const [x, z] = r.pick(at); return found(x, z, w, h, f, f ? { k: 1, tx: x + w, tz: z } : { k: 0, tx: x, tz: z });
   }
   return null;

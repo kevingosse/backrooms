@@ -30,6 +30,7 @@ import { EYE as SENSOR, doze } from './doze.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { shaft } from './shaft.ts';
 import { layStop } from './stops.ts';
+import { inFrontOf, landing, layUpside, lintels } from './upside.ts';
 import { RISE, UNDER } from '../world/ride.ts';
 import { BEFORE } from './props_ride.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
@@ -86,6 +87,8 @@ export interface SheetSpec {
   shaft?: number;
   /** cabins that never stop go past behind one of its walls (stops.ts), and this is written next to them */
   belt?: number;
+  /** there is a hall on whose ceiling one can walk, and one comes in where that begins */
+  upside?: boolean;
   /** the same corridor, but it goes up (sign 1) or down all the way: so many cm per cell, in so many steps (0: a ramp) */
   climb?: { steps: number; rise: number; sign: number; /** and it goes by itself, see world/ride.ts */ run?: number };
   /** so many more holes in the walls that only something low fits through */
@@ -218,15 +221,21 @@ function lay(spec: SheetSpec): Sheet {
 
 /** again >= 0: repeat an earlier layout up to the landmark and do the rest differently each time */
 function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): Sheet {
-  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft || spec.belt ? 60 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
+  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft || spec.belt ? 60 : 0) + (spec.upside ? 240 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor || !!spec.upside, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
   const g = new Gen(W, H, seed); g.guests = spec.guests ?? []; const s = g.s, r = g.r, B = BIOMES[spec.biome];
   s.tags.biome = spec.biome; s.tags.seed = spec.seed; s.tags.seed0 = seed; s.tags.try0 = tryNo;
   const must: number[] = []; // rooms that have to end up reachable
   const doors: (Port & { k: number })[] = []; // openings chosen before there was anything behind them
   const rims: [number, number, number][] = [], rim = (st: Stamp, T: Iso): void => { rims.push(...rimTo(st, T)); };
 
+  // 0. where one walks on the ceiling. It takes the most space, and everything else has to go around it
+  const over = spec.upside ? layUpside(g, spec.biome, spec.want) : null; if (spec.upside) {
+    if (!over) throw new Retry('nothing to walk on overhead'); s.upside = over; const q = over.ways[0]; let at: [number, number] | undefined;
+    if (spec.entry) { const p = spec.entry.outP[0]; must.push(layEntry(g, spec.entry, [2, 2, W - 3, H - 3], (x, z, d) => g.free(x + DX[d], z + DZ[d]), () => inFrontOf(g, q, p), q.floor)); const m = (s.hinges[0] as HingeX).outP[0]; at = [g.X(m.c) + DX[m.d], g.Z(m.c) + DZ[m.d]]; }
+    if (!landing(g, spec.biome, q, at)) throw new Retry('way up'); for (const o of over.ways.slice(1)) if (!landing(g, spec.biome, o)) throw new Retry('other way up'); must.push(...over.ways.map((o) => o.room), over.hall);
+  }
   // 1. the hinge we came through, other end open
-  if (spec.entry) must.push(layEntry(g, spec.entry, [2, 2, W - 3, H - 3], (x, z, d) => { const vx = W / 2 - x, vz = H / 2 - z; return DX[d] * vx + DZ[d] * vz > 4 && Math.max(Math.abs(vx) / W, Math.abs(vz) / H) > 0.22; }));
+  if (spec.entry && !over) must.push(layEntry(g, spec.entry, [2, 2, W - 3, H - 3], (x, z, d) => { const vx = W / 2 - x, vz = H / 2 - z; return DX[d] * vx + DZ[d] * vz > 4 && Math.max(Math.abs(vx) / W, Math.abs(vz) / H) > 0.22; }));
   if (spec.well) { const w = layWell(g, spec.well); if (!w) throw new Retry('stairwell'); s.well = w; must.push(w.room); }
   if (spec.cabin) { const c = layCabin(g, spec.cabin, spec.biome); if (!c) throw new Retry('lift'); s.cabin = c; must.push(c.room, s.room[inFront(s, c)]); }
   if (spec.shaft) { const id = layDeck(g, spec.biome, spec.shaft); if (id === null) throw new Retry('storey of a shaft'); must.push(id); s.tags.shaft = id; }
@@ -324,7 +333,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   if (vast && spec.biome === STUDIO && !g.rooms.some((R) => R.hall) && (lead || (spec.want?.length ? spec.want.includes('stage') && (spec.want.length < 2 || r.chance(0.45)) : r.chance(0.45)))) { g.stage = Stage.find(g, lead ? 16 : 0); if (!g.stage && lead && tryNo < 12) throw new Retry('no stage'); }
   for (const k of [...(spec.kin ?? []), ...(spec.own ?? [])]) if (k.target !== BEYOND && k !== empty) share(k, k.lead && arrive.length ? arrive : greet, guard);
   if (g.stage) { const V = g.stage; V.more(4 + r.int(2), 1); must.push(V.fill({ ...DRY, kind: 'stage', px: 6, pz: 6 }).id); }
-  let wide: Room | null = null; if (vast && !g.rooms.some((R) => R.hall)) { const V = openHall(g, spec.biome, spec.want); if (V) tunnels(g, V); wide = V; }
+  let wide: Room | null = null; if (vast && !over && !g.rooms.some((R) => R.hall)) { const V = openHall(g, spec.biome, spec.want); if (V) tunnels(g, V); wide = V; }
   let spots: Iso[] = []; if (spec.rotor) { // in one of the hall's walls, but which one is only known when there is something in the hall
     if (wide && !enclosed(wide.hall)) spots = keep(g, wide); if (spots.length > 2) must.push(wide!.id); else { const o = layRotor(g, spec.rotor, spec.biome); if (!o) throw new Retry('round door'); s.rotor = o; must.push(o.room, o.front); }
   }
@@ -381,7 +390,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   if (spec.rotor && !s.rotor) { const o = layRotor(g, spec.rotor, spec.biome, wide, spots); if (!o) throw new Retry('nowhere for the round door'); s.rotor = o; must.push(o.room); }
   s.tags.rims = `${rims.length} ${corners(g, rims)}`; detour(g, must);
   // 11. anything unreachable is not a place
-  const start = prune(g, must);
+  const start = prune(g, must); if (over) lintels(g, over);
   for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
   even(g); decorate(g, spec); makeWay(g, start);
   if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; }
@@ -474,10 +483,10 @@ function openEnds(st: Stamp): { x: number; z: number; o: number }[] {
 }
 
 /** lay the hinge the player will arrive through */
-export function layEntry(g: Gen, e: EntrySpec, win: [number, number, number, number], ok: (x: number, z: number, d: number) => boolean): number {
+export function layEntry(g: Gen, e: EntrySpec, win: [number, number, number, number], ok: (x: number, z: number, d: number) => boolean, aim?: () => Iso, /** the floor it leads to (cm) */ base = 0): number {
   const s = g.s, st: Stamp = { ...e.stamp, rim: [], cells: e.stamp.cells.map((c) => ({ ...c, e: [...c.e] })) }, at = (p: PortSpec) => st.cells.find((c) => c.x === p.x && c.z === p.z)!;
   for (const p of e.inP) at(p).e[p.d] = E_WALL; for (const p of e.outP) at(p).e[p.d] = p.k;
-  const R = g.room('hinge', e.stamp.room!.biome, { quiet: true, light: null }), p0 = e.outP[0], q = g.place(st, R, win, 900, (T) => ok(isoCX(T, p0.x, p0.z), isoCZ(T, p0.x, p0.z), (p0.d + T.k) & 3), undefined, -at(p0).f); // wherever that corridor leads up or down to, there it is the ground floor
+  const R = g.room('hinge', e.stamp.room!.biome, { quiet: true, light: null }), p0 = e.outP[0], q = g.place(st, R, win, 900, (T) => ok(isoCX(T, p0.x, p0.z), isoCZ(T, p0.x, p0.z), (p0.d + T.k) & 3), aim, base - at(p0).f); // wherever that corridor leads up or down to, there it is the ground floor
   if (!q) throw new Retry('entry');
   const T = q.T, m = (x: number, z: number) => g.c(isoCX(T, x, z), isoCZ(T, x, z)), pg = new Map(e.prog.map(([x, z, v]) => [m(x, z), v])), f = (p: PortSpec) => ({ c: m(p.x, p.z), d: (p.d + T.k) & 3, k: p.k });
   const h: HingeX = { cells: q.cells, closed: e.closed.map(([x, z]) => m(x, z)), prog: q.cells.map((c) => pg.get(c)!), innerOpen: false, key: e.key, T, inP: e.inP.map(f), outP: e.outP.map(f) };
@@ -562,7 +571,7 @@ function loopSheet(spec: SheetSpec, seed: number, tryNo: number): Sheet {
 
 /** parts of fragments that lie lower or higher than the rest and cannot be reached from anywhere */
 export function stranded(g: Gen): Room[] {
-  const s = g.s, ground = new Set<number>(); for (const R of g.rooms) if (R.cells.some((c) => !s.tilt[c] && Math.abs(s.floorH[c]) <= 32)) ground.add(g.find(R.id));
+  const s = g.s, ground = new Set<number>(); for (const R of g.rooms) if (!(s.upside && R.kind === 'hinge') /* the far end of the corridor they come through may be down there, but that is shut */ && R.cells.some((c) => !s.tilt[c] && Math.abs(s.floorH[c]) <= 32)) ground.add(g.find(R.id));
   const out: Room[] = [], done = new Set<number>(); for (const R of g.rooms) { const k = g.find(R.id); if (R.kind !== 'nextdoor' || Math.abs(R.floor) <= 32 || ground.has(k) || done.has(k) || !R.cells.some((c) => !s.frozen[c] && !s.tilt[c])) continue; done.add(k); out.push(R); } return out;
 }
 /** and how often what leads there goes by itself. It takes two level cells at both ends of it */
