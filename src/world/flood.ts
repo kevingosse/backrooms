@@ -15,7 +15,8 @@ export const RAD = 0.25, STEP = 0.34, BODY = 1.7;
 /** can somebody at px,pz standing at height y (m) get across side d of cell x,z? Where the floor slopes, what counts is the point of that side nearest to them */
 export function passable(s: Sheet, x: number, z: number, d: number, y: number, px = (x + 0.5) * CELL, pz = (z + 0.5) * CELL, body = BODY): boolean {
   if (!isOpen(s, x, z) || !isOpen(s, x + DX[d], z + DZ[d])) return false; const e = getEdge(s, x, z, d); if (e === E_WALL) return false;
-  const a = z * s.w + x, b = a + DX[d] + DZ[d] * s.w; let fa = s.floorH[a], fb = s.floorH[b], ca = s.ceilH[a], cb = s.ceilH[b]; if (s.deep?.tier) { if (hollow(s, a)) ca = 1e5; if (hollow(s, b)) cb = 1e5; } // there are stairs there, and they go on
+  const a = z * s.w + x, b = a + DX[d] + DZ[d] * s.w; let fa = s.floorH[a], fb = s.floorH[b], ca = s.ceilH[a], cb = s.ceilH[b];
+  if (s.deep?.tier && (hollow(s, a) || hollow(s, b))) { const n = hollow(s, a) ? b : a; return hollow(s, n) || (s.floorH[n] / 100 <= y + STEP && s.ceilH[n] / 100 >= y + body); } // there are stairs in there, and they know how high they are
   if (s.tilt[a] || s.tilt[b]) { const X = d === 1 ? (x + 1) * CELL : d === 3 ? x * CELL : Math.max(x * CELL, Math.min((x + 1) * CELL, px)), Z = d === 0 ? z * CELL : d === 2 ? (z + 1) * CELL : Math.max(z * CELL, Math.min((z + 1) * CELL, pz)); fa = floorAt(s, a, X, Z); fb = floorAt(s, b, X, Z); ca = ceilAt(s, a, X, Z); cb = ceilAt(s, b, X, Z); }
   if (fb / 100 > y + STEP) return false; const base = Math.max(fa, fb), top = Math.min(base + (e === E_OPEN ? 9999 : EDGE_HI[e]), ca, cb) / 100, lo = (base + (e === E_OPEN ? 0 : EDGE_LO[e])) / 100; return lo <= y + STEP && top >= y + body;
 }

@@ -231,7 +231,7 @@ export class Game {
   }
   /** haze, brightness and water belong to the area. They change slowly, for nothing that is in view may jump. Without dt: at once */
   air(dt = Infinity, look = dt < Infinity): void {
-    const S = this.cur.s!, here = this.room(), B = BIOMES[here?.biome ?? this.cur.spec.biome], mood = moodOf(here), thin = here?.hall ? THIN : 1, own = !!S.tags.fog && S.room[this.cell] === S.tags.loopRoom, to = (a: number, b: number, k: number): number => (dt === Infinity ? b : damp(a, b, k, dt)), w = S.plunge ? CLEAR : mood?.water ?? B.water ?? CLEAR, out = look && !here?.hall && !own ? this.beyond() : null, F = out ?? mood?.fog ?? B.fog;
+    const S = this.cur.s!, here = this.room(), B = BIOMES[here?.biome ?? this.cur.spec.biome], mood = moodOf(here), thin = here && (here.hall || here.id === S.tags.tier) ? THIN : 1, own = !!S.tags.fog && S.room[this.cell] === S.tags.loopRoom, to = (a: number, b: number, k: number): number => (dt === Infinity ? b : damp(a, b, k, dt)), w = S.plunge ? CLEAR : mood?.water ?? B.water ?? CLEAR, out = look && !here?.hall && !own ? this.beyond() : null, F = out ?? mood?.fog ?? B.fog;
     for (let k = 0; k < 4; k++) this.fog[k] = to(this.fog[k], !own ? F[k] * (k === 3 ? thin : 1) : k === 3 ? (S.tags.fog as number) : ((S.tags['haze' + k] as number | undefined) ?? F[k]), out ? 1.1 : 0.45);
     this.bright = to(this.bright, this.plunge.on ? DUSK : mood?.bright ?? B.bright, 0.4); for (let k = 0; k < 7; k++) this.soak[k] = to(this.soak[k], w[k], 0.45);
   }
