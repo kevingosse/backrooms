@@ -77,7 +77,7 @@ export class Den {
   // ---------------------------------------------------------------- in front of it
   /** whatever they do in front of such a box is kept for a while. When it is empty all of a sudden it is kept for good */
   private record(): void {
-    const G = this.G, P = G.P, B = G.band.box, m = G.band.at, t = G.time, f = this.film, stop = (): void => { this.ring = []; if (f && f.till > t) f.till = t; }; if (!B || !m || m.d > 15 || this.door || P.head < 0) return stop();
+    const G = this.G, P = G.P, B = G.band.box, m = G.band.at, t = G.time, f = this.film, stop = (): void => { this.ring = []; if (f && f.till > t) f.till = t; }; if (this.door) this.seenAt = G.band.left; if (!B || !m || m.d > 15 || this.door || P.head < 0) return stop();
     const o = box(m.x - OUT * B.S, B.y, m.z + OUT * B.C, B.a), [X, Z] = this.from(o, P.x, P.z), e = this.ring[this.ring.length - 1]; if (e && t - e[0] < 0.066) return; if (e && (t - e[0] > 0.5 || Math.abs(X - e[1]) + Math.abs(Z - e[2]) > 0.8)) stop();
     const q: Shot = [t, X, Z, wrapPi(P.yaw - o.a), P.pitch, P.gait, P.stride, P.size]; this.ring.push(q); while (this.ring[0][0] < t - BACK) this.ring.shift(); if (f && f.till > t && f.p === G.cur) { f.l.push(q); if (-Z - OUT < CLOSE && f.till < f.l[0][0] + 75) f.till = Math.max(f.till, t + AFTER); }
     if (G.band.left >= 0 && G.band.left !== this.seenAt) { this.seenAt = G.band.left; if (f && f.p !== this.asked) f.p.keep = false; this.film = { p: G.cur, at: o, l: [...this.ring], till: t + AFTER }; G.cur.keep = true; }
@@ -140,9 +140,9 @@ export class Den {
 
   /** what there is to be seen from there, for a picture. shifts: whatever else has been moved in that place */
   view(q: Pose, shifts: (g: GpuSheet) => Moves | undefined): Outside | null {
-    const G = this.G, d = this.door, o = this.out; if (!d || this.place !== G.cur.id || !this.sky()) return null; const k = o?.p.g && o.since < G.time ? strike((G.time - o.since) * 0.8) : 0; if (!o || !k) return { l: [], fog: [0, 0, 0, 0], soak: [...CLEAR], gain: 1, reflY: null, reflK: 0 };
+    const G = this.G, d = this.door, o = this.out; if (!d || this.place !== G.cur.id || !this.sky()) return null; const pane = [d.x - DEN.w / 2, d.x + DEN.w / 2, d.z - 0.12], k = o?.p.g && o.since < G.time ? strike((G.time - o.since) * 0.8) : 0; if (!o || !k) return { pane, l: [], fog: [0, 0, 0, 0], soak: [...CLEAR], gain: 1, reflY: null, reflK: 0 };
     const [x, z] = this.from(d, q.x, q.z), [X, Z] = this.there(o.at, x * LESS, z * LESS - OUT), y = o.at.y + UP + (q.y - d.y) * LESS, [px, pz] = this.there(o.at, 0, -OUT), n = [o.at.S, -o.at.C], move: Moves = new Map([...(shifts(o.p.g!) ?? []), ...o.own.map((i): [number, null] => [i, null])]);
-    return { l: [{ g: o.p.g!, lamp: G.lampsOf(o.p), gain: o.gain * k, pose: { ...q, x: X, y, z: Z, yaw: wrapPi(q.yaw - d.a + o.at.a) }, free: o.p.free, vis: o.vis, folk: this.folk(), move, cut: [n[0], 0, n[1], -(n[0] * px + n[1] * pz)] }], fog: o.fog, soak: o.soak, gain: o.gain * k, reflY: o.reflY, reflK: 0.8 };
+    return { pane, l: [{ g: o.p.g!, lamp: G.lampsOf(o.p), gain: o.gain * k, pose: { ...q, x: X, y, z: Z, yaw: wrapPi(q.yaw - d.a + o.at.a) }, free: o.p.free, vis: o.vis, folk: this.folk(), move, cut: [n[0], 0, n[1], -(n[0] * px + n[1] * pz)] }], fog: o.fog, soak: o.soak, gain: o.gain * k, reflY: o.reflY, reflK: 0.8 };
   }
   private folk(): Body[] { return this.rev === 4 ? (this.inside ? [this.G.others.you()] : []) : this.all.flatMap((q) => (q.body ? [q.body] : [])); }
   /** is any of it in view? */
@@ -169,7 +169,7 @@ export class Den {
     this.fetch(); this.open = this.sky(); const o = this.out, inside = this.inside, P = G.P, on = !!o && o.since + 0.8 < G.time, m = this.here(0, UP + (DEN.h / 2) * LESS, -OUT), shown = this.open && framed(G, m[0], m[1], m[2], 1.25), rev = this.rev; for (let k = 0; k < 3; k++) { const w = 9.81 / [1.55, 1.45, 1.7][k]; this.sv[k] -= (this.swing[k] * w + this.sv[k] * 0.45) * dt; this.swing[k] += this.sv[k] * dt; }
     if (inside) { this.stay += dt; this.gone = 0; } else this.gone += dt; if (shown && on) this.look += dt;
     if (rev === 4) { // it is them, and it is now
-      const b = o && inside ? this.from(o.at, P.x, P.z) : null, e = Math.floor(P.gait / Math.PI); if (b && e !== this.foot) this.step(...b); this.foot = e; if (b && shown && -b[1] - OUT < 2.6 && Math.abs(b[0]) < 1.6) this.met.live += dt; this.cover(dt, on, b ? [b] : []); return;
+      const b = o && inside ? this.from(o.at, P.x, P.z) : null, e = Math.floor(P.gait / Math.PI); if (b && e !== this.foot) this.step(...b); this.foot = e; if (b && on && this.open && -b[1] - OUT < 2.6 && framed(G, ...this.here(b[0], P.eye - o!.at.y, b[1]), 0.95)) this.met.live += dt; this.cover(dt, on, b ? [b] : []); return;
     }
     if (o && !this.all.length && !this.todo.length && this.had < (rev === 1 ? 5 : 1) && (rev === 2 || (on && inside && this.stay > this.due && this.look > 1.6))) { this.plan(o); if (!this.all.length && !this.todo.length) { this.had++; this.rest(20); } else { G.wait(rev === 3 ? 50 : 25); if (this.bare && rev !== 2) o.since = G.time; } }
     if (o && this.todo.length) this.next(o);
