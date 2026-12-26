@@ -16,7 +16,7 @@ import type { VisibleSet } from '../world/visible.ts';
 /** how high the surface is (m) */
 const Y = WATER / 100;
 /** what the water itself shines with, once there is enough of it */
-export const DIM: V3 = [0.006, 0.066, 0.078];
+export const DIM: V3 = [0.0015, 0.018, 0.03]; /** how much of the colour it takes for whoever is in it, as a share of what it says for water in Biome.water */ export const THICK = 0.6;
 /** how much more than what is on the screen has to be in the picture of what it mirrors: it is never quite still */
 export const WIDER = 1.22;
 

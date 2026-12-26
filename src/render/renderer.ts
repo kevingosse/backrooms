@@ -22,7 +22,7 @@ import { paintAtlas } from './atlas.ts';
 import { FS_PANE } from './pane.ts';
 import type { Sense } from './sense.ts';
 import { FS_FOIL } from './foil.ts';
-import { DIM, DIP, type Dive, FS_LID, SIDES, VS_LID, WIDER, poolOf } from './plunge.ts';
+import { DIM, DIP, type Dive, FS_LID, SIDES, THICK, VS_LID, WIDER, poolOf } from './plunge.ts';
 import { FS_FRAME } from './frames.ts';
 import { FS_TUB, FS_YARD } from './yard.ts';
 import { surf } from '../world/surf.ts';
@@ -351,7 +351,7 @@ export class Renderer {
       .f4('uWater', o.waterY ?? 0, Math.min(12, this.rings.length >> 2), 0, o.waterY != null ? 1 : 0).f('uTide', +(g.b.sheet.tags.tide ?? -99)).f4('uShore', ...surf(o.time)).f4('uSoak', q[0], q[1], q[2], q[3]).f3('uMurk', q[4], q[5], q[6]).f3('uClock', this.now[0], this.now[1], this.now[2]).f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f('uClear', o.clear ?? 0).f('uClipOn', o.clip || o.cut ? 1 : 0).f4('uWell', ...((g.well ?? [0, 0, 0, 0]).slice(0, 4) as [number, number, number, number])).f2('uEnds', g.well ? g.well[4] - 0.001 : 0, g.well ? g.well[5] + 0.001 : 0).f4('uClip', ...((o.clip ?? o.cut ?? [0, 0, 0, 1]) as [number, number, number, number]));
     const e = this.sense?.g === g ? this.sense : null; if (e) p.f4('uGrid', ...e.grid).i2('uBase', ...e.base).u4('uOn[0]', e.on).v4('uIsle[0]', e.isle); else p.f4('uGrid', 0, 0, 0, 0);
     if (s.belt) { const y = o.rise ?? 0, q = this.chain; p.f4('uShaft', ...frameOf(s.belt)).f4('uChain', (q[0] - y) % SPACE, (q[1] - y) % SPACE, q[2], q[3]).f4('uCab[0]', 0, 0, 0, 0); }
-    if (s.plunge) p.f4('uThick', q[0] * 0.8, q[1] * 0.8, q[2] * 0.8, o.sunk ? 1 : 0).f3('uDeep', ...DIM).v4('uGleam[0]', poolOf(s).lamps);
+    if (s.plunge) p.f4('uThick', q[0] * THICK, q[1] * THICK, q[2] * THICK, o.sunk ? 1 : 0).f3('uDeep', ...DIM).v4('uGleam[0]', poolOf(s).lamps);
     if (s.upside) p.v4('uTwist[0]', twists(s.upside)); rays(p); if (s.tags.rain) { const r = o.rain ?? DROUGHT; p.f4('uDrip', r.clock[0], r.clock[1], r.clock[2], r.clock[3]).v4('uDry[0]', new Float32Array(r.dry)); } if (s.tags.snow) { const [n, l] = this.lamps(g, eye, o.oldMix); if (n) p.v4('uBulb[0]', l); p.i('uBulbs', n); } if (s.sun) p.f4('uSun', s.sun.x, s.sun.y, s.sun.z, SUNLIT).f4('uHall', ...s.sun.box); else p.f4('uSun', 0, 0, 0, 0); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48))); return p.f2('uFar', o.open ? 1e4 : t ? s.far * CLEARLY : s.far - 14, o.open ? 2e4 : s.far - 1).f2('uShift', 0, 0); };
     this.cutting = !!o.cut && !o.clip; const p = tell(this.by(g)); gl.bindVertexArray(g.vao); let told = false; const odd = (): Prog => { if (told) return this.rare.use(); told = true; return tell(this.rare); }, able = this.whole() || !this.lazy;
     /** what is printed on things, and what is left for the other shader. And how far away they are from where they have been put */
@@ -498,7 +498,7 @@ export class Renderer {
   /** and then the surface itself, into the picture of everything that is down there. pixel: how large one of them is (rad) */
   private surface(g: GpuSheet, d: Dive, q: Pose, vp: M4, wide: M4, pixel: number, free: Iso, com: { time: number; soak: number[]; gain?: number }, over: RT): void {
     const gl = this.gl, e = this.skin(), { B, lamps } = poolOf(g.b.sheet), k = com.soak, near = (v: number): number => (v - WRAP * Math.round(v / WRAP)) * CELL, p = e.p.use().m4('uVP', vp).m4('uWide', wide).f4('uPool', ...B.pool).f4('uDown', ...B.down).f4('uHall', ...B.hall).f4('uSkin', B.top, d.sides ? 1 : 0, pixel, Math.PI / 2 / e.n).f3('uEye', q.x, q.y, q.z).f3('uAt', ...d.at).f4('uFree', [1, 0, -1, 0][free.k], [0, 1, 0, -1][free.k], near(free.tx), near(free.tz))
-      .f('uTime', com.time).f('uGain', com.gain ?? 1).f('uRings', Math.min(12, this.rings.length >> 2)).f4('uThick', k[0] * 0.8, k[1] * 0.8, k[2] * 0.8, 1).f3('uDeep', ...DIM).v4('uGleam[0]', lamps).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D).tex('uOut', 8, e.cube, gl.TEXTURE_CUBE_MAP).tex('uRefl', 9, over.tex); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48)));
+      .f('uTime', com.time).f('uGain', com.gain ?? 1).f('uRings', Math.min(12, this.rings.length >> 2)).f4('uThick', k[0] * THICK, k[1] * THICK, k[2] * THICK, 1).f3('uDeep', ...DIM).v4('uGleam[0]', lamps).tex('uNoise', 4, this.mats.noise, gl.TEXTURE_3D).tex('uOut', 8, e.cube, gl.TEXTURE_CUBE_MAP).tex('uRefl', 9, over.tex); if (this.rings.length) p.v4('uRing[0]', new Float32Array(this.rings.slice(0, 48)));
     gl.bindVertexArray(this.empty); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.stats.draws++; gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
   }
 

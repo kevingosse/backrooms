@@ -21,7 +21,7 @@ const Y = WATER / 100, CLOSE = 0.015;
 /** for how long they have to have been down there (s), how deep their eyes have to be (m), and for how long they must not have seen the window (s) */
 const STAY = 2.5, DEEPER = 0.6, BLIND = 0.35;
 /** how bright everything is taken for down there, see Biome.bright. It must not depend on where they have come from */
-export const DUSK = 1.25;
+export const DUSK = 1;
 
 export class Plunge {
   dial = 0.5; /** what the Director has had built */ ready: Place[] = [];
