@@ -3,6 +3,8 @@
  * Whoever does for long enough is seen: first by the one who has nothing to do, then by one after the other, and the last one to know is the one who waves. When nobody looks they are gone, and with them everything that has been played.
  * The next time they sit with their backs to it, and after that a machine does it. All of that is one and the same thing everywhere, so that nothing gives away that somebody has been put somewhere else.
  */
+import type { Iso } from '../core/iso.ts';
+import { isoPX, isoPZ } from '../core/iso.ts';
 import type { V3 } from '../core/math.ts';
 import { clamp, lerp, wrapPi } from '../core/math.ts';
 import type { Quat } from '../core/quat.ts';
@@ -13,6 +15,7 @@ import { ARMS, DEN, IDLE, LEAD, LESS, NECK, OUT, PODIUM, SEATS, UP, stands } fro
 import { CELL } from '../world/sheet.ts';
 import { framed, sees } from './look.ts';
 import type { Game } from './game.ts';
+import type { Place } from './world.ts';
 
 /** one of those boxes, and which mesh is what: what they sit on, how they have left it, the machine, those who sit, the one who waves, and everybody's arms and heads */
 interface Box { x: number; y: number; z: number; a: number; C: number; S: number; seats: number; left: number; tape: number; band: number; lead: number; arm: number[]; head: number[] }
@@ -120,6 +123,11 @@ export class Band {
       if (sure) { let N = this.of(o, i, [0, NECK[stands(q.kind) ? 'stand' : 'sit'][0] + (lead ? PODIUM : 0), 0]), f = o.a + (q.yaw * Math.PI) / 180 + (lead ? -this.round * Math.PI : 0); if (back) { const c = this.point(o, 0, 0, 3.3); N = [2 * c[0] - N[0], N[1], 2 * c[2] - N[2]]; f += Math.PI; } const dx = ex - N[0], dy = P.eye - N[1] - 0.02, dz = ez - N[2]; yaw = clamp(wrapPi(Math.atan2(dx, -dz) - f), -1.62, 1.62); nod = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.4, 0.95); }
       const k = 1 - Math.exp(-dt * this.quick[i] * (sure ? 1 : 0.8)), v = 3.4 * dt; this.yaw[i] += clamp((yaw - this.yaw[i]) * k, -v, v); this.nod[i] += clamp((nod - this.nod[i]) * k, -v, v);
     });
+  }
+  /** they have been moved, and it is there as well, in exactly the same spot: then it is the same one, and goes on as if nothing had happened */
+  moved(T: Iso, _a: Place, b: Place): void {
+    const p = this.at, t = b.s!.tile; if (!p) return; const x = isoPX(T, p.x / CELL, p.z / CELL) * CELL, z = isoPZ(T, p.x / CELL, p.z / CELL) * CELL;
+    for (const o of this.list(b.g!)) { const m = this.point(o, 0, DEN.h / 2, 0); let dx = x - m[0], dz = z - m[2]; if (t) { dx -= Math.round(dx / (t.w * CELL)) * t.w * CELL; dz -= Math.round(dz / (t.h * CELL)) * t.h * CELL; } if (Math.hypot(dx, dz) < 0.05) { this.place = b.id; this.box = o; this.at = { x, y: m[1], z, d: p.d }; return; } }
   }
   /** they are somewhere else now, or it has been quiet for long enough */
   private next(): void {
