@@ -109,6 +109,8 @@ export const TOLD: readonly Told[] = [
   { id: 'cloud', type: 'cloudrack', t: 'THE CLOUD', b: ['THEY KEEP ALL', 'THEIR PICTURES', 'IN IT. NOBODY KNOWS', 'WHERE IT IS.'], name: 'they keep all their pictures in it' },
   { id: 'cuckoo', type: 'cuckoo', t: 'CUCKOO CLOCK', b: ['A SMALL HOUSE', 'ON THE WALL.', 'EVERY HOUR', 'SOMEBODY COMES OUT', 'AND CALLS.'], name: 'a small house on the wall' },
   { id: 'leak', type: 'leek', t: 'LEAK', b: ['IT COMES THROUGH', 'THE CEILING.', 'THEY PUT A BUCKET', 'UNDER IT.'], name: 'it comes through the ceiling' },
+  // props_band.ts
+  { id: 'loud', type: 'loudbox', t: 'LOUDSPEAKER', b: ['IT IS A BOX.', 'MUSIC COMES', 'OUT OF IT.', 'ONE CAN TURN', 'IT DOWN.'], name: 'music comes out of it' },
   // and what they were told about the end of December, see props_season.ts
   { id: 'claus', type: 'fireplace', t: 'CHIMNEY', b: ['ONCE A YEAR', 'AN OLD MAN', 'COMES DOWN IT.', 'NOBODY IS WORRIED.'], name: 'an old man comes down it', season: true },
   { id: 'socks', type: 'sockline', t: 'SOCKS', b: ['THEY HANG THEM UP', 'IN THE EVENING.', 'IN THE MORNING', 'THERE IS SOMETHING', 'IN THEM.'], name: 'in the morning there is something in them', season: true },

@@ -10,7 +10,7 @@ import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
 import { Held, oclock } from '../gen/keep.ts';
-import { BIOMES, NEIGHBOURS, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
+import { AIRPORT, BIOMES, HOTEL, MALL, NEIGHBOURS, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
 import { DECKS } from '../gen/deck.ts';
 import type { DriftSpec } from '../gen/drift.ts';
 import { enclosed, endless } from '../gen/halls.ts';
@@ -111,7 +111,10 @@ export class Director {
   /** 0 = they have only just found something, 1 = it is high time. The first things come quickly, later ones take longer. wait: what it will be in so many seconds */
   stale(wait = 0): number { const n = this.met.length, last = n ? this.met[n - 1].t : 0, k = Math.min(n, 24); return clamp((this.t + wait - last - 45 - 3 * k) / (60 + 3 * k), 0, 1); }
   /** which halls of its area would be worth having there: those they have never been in, in this walk or any other */
-  private wish(spec: SheetSpec): void { const l = this.ever.missing(`hall-${spec.biome}-`); if (l.length) spec.want = l; if (spec.biome !== STORAGE) return; const some = BIOMES.map((_, b) => b).filter((b) => fits(b)), a = this.r.weighted(some.map((b) => [b, this.worth(b)] as const)); spec.kept = [a, this.r.weighted(some.filter((b) => b !== a).map((b) => [b, this.worth(b)] as const))]; }
+  private wish(spec: SheetSpec): void {
+    const l = this.ever.missing(`hall-${spec.biome}-`); if (l.length) spec.want = l; if ([MALL, HOTEL, AIRPORT].includes(spec.biome) && new RNG(hashInts(spec.seed, 97)).chance(this.G.band.new ? 0.65 : 0.12)) spec.first = ['loud']; // where there is music, somebody has to make it
+    if (spec.biome !== STORAGE) return; const some = BIOMES.map((_, b) => b).filter((b) => fits(b)), a = this.r.weighted(some.map((b) => [b, this.worth(b)] as const)); spec.kept = [a, this.r.weighted(some.filter((b) => b !== a).map((b) => [b, this.worth(b)] as const))];
+  }
   private unseen(id: string): boolean { return !((this.marks.get(id)?.first ?? -1) >= 0); }
   /** what an area is worth to them. Never seen beats everything, then what they have been away from for longest. What already waits behind some door counts less */
   private worth(b: number): number { const at = this.inArea.get(b); let n = 0; for (const q of this.G.W.places.values()) if (!q.visited && q.spec.biome === b) n++; return (at == null ? (this.ever.has('a' + b) ? 4 : 7) : clamp((this.t - at) / 480, 0.04, 1)) / (1 + 2 * n); }

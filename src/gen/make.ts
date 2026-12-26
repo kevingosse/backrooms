@@ -105,6 +105,8 @@ export interface SheetSpec {
   guests?: string[];
   /** what has been made from what they were told and has not been seen yet, see decor_told.ts */
   told?: string[];
+  /** and what of that has to be there, if there is room for it */
+  first?: string[];
   /** how high the water has stood in all of its rooms (cm). For trying it out: otherwise it is left to chance, see decor_sea.ts */
   tide?: number;
   /** for the tests: there are doors that swing both ways */ swing?: boolean;
