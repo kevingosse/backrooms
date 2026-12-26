@@ -33,6 +33,8 @@ export class Chain {
   constructor(private G: Game, private r: RNG, private mouth: (g: GpuSheet) => Mouth | null) {}
 
   has(p: Place): boolean { return this.home === this.G.cur.id && (p === this.G.cur || this.down.some((q) => q.p === p) || this.up.some((q) => q.p === p)); }
+  /** those that go with that place, also while they are next door to it */
+  of(id: number): Place[] { return this.home === id ? [...this.down, ...this.up].map((q) => q.p) : []; }
   begin(): void { this.home = this.G.cur.id; this.down = []; this.up = []; this.ends = undefined; this.lit = -9; this.due = this.G.time + 0.4; }
   /** the same place in another version */
   stays(a: Place, b: Place): void { if (this.home === a.id) this.home = b.id; }

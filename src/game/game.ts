@@ -79,6 +79,7 @@ export class Game {
   set: Settings = { fov: 58, cam: 0.1, grain: 0.02, bright: 1, scale: 1 };
   onSwap: (r: SwapRecord, from: Place, to: Place) => void = () => {};
   /** they have fallen out of a, past n storeys, and got hold of the floor of b */ sunk: (a: Place, b: Place, n: number) => void = () => {};
+  /** they have stepped on the stairs in a, and off them in b */ climbed: (a: Place, b: Place, up: boolean) => void = () => {};
   /** they have got into a lift that does not stop in a, and out of it in b, n floors further */ off: (a: Place, b: Place, n: number) => void = () => {};
   /** hook for the director, runs after movement with a fresh visible set */
   think: (dt: number) => void = () => {};

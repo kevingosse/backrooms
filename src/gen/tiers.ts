@@ -50,6 +50,7 @@ class Walls {
 }
 
 interface Look { /** walls, floor, ceiling. And what things are written in on this wall, if it is not the same on all of them */ skin: [number, number, number, number?][]; /** its lamps: which, how bright, which light */ light: [string, number, number?]; /** what colour things are written in on its walls */ ink: number; /** more often a wide way out than a door */ wide?: 1; put(D: Walls): void }
+export const FLOORS: number[] = [LOBBY, OFFICE, POOLS, HOTEL, UTILITY, CLINIC, HOME, MALL, PARKING, SCHOOL, STREET, NIGHT, AIRPORT, METRO, CINEMA, STUDIO, MUSEUM, WEATHER, STORAGE];
 const CARS = [0x7a2a24, 0x2c4a6a, 0x8a8c88, 0x3a4a3a, 0xc9b98a, 0x3d4a63, 0xb7ab8c], DOORS = [0x7a3b34, 0x3b5d4a, 0x2f4f6f, 0xc9a43a];
 
 export const TIERS: Record<number, Look> = {

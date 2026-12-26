@@ -39,9 +39,9 @@ export interface Heard { k: 'bounce' | 'edge' | 'scrape' | 'tips' | 'past'; x: n
 export class Deep {
   dial = 0.5; heard: Heard[] = [];
   /** how many storeys further down they are than when they came in, and how many of them without touching the ground */ storey = 0; run = 0;
-  /** how often they have fallen in, how many storeys at a time at most, how often they got out again. How often the ball has gone in and has come back, and the chair has gone in. For how long they have watched that fall, and have fallen beside it. Whether whoever is down there has looked up. And where it goes through all of them: how often they have got out somewhere else, how many different places they have come past on the way at most, and whether they have fallen out of the sky, and past where they had come from */ met = { in: 0, most: 0, out: 0, ball: 0, back: 0, chair: 0, falls: 0, beside: 0, up: 0, sunk: 0, floors: 0, sky: 0, round: 0 };
+  /** how often they have fallen in, how many storeys at a time at most, how often they got out again. How often the ball has gone in and has come back, and the chair has gone in. For how long they have watched that fall, and have fallen beside it. Whether whoever is down there has looked up. And where it goes through all of them: how often they have got out somewhere else, how many different places they have come past on the way at most, and whether they have fallen out of the sky, and past where they had come from. And where there are stairs: on how many other floors they have got off them */ met = { in: 0, most: 0, out: 0, ball: 0, back: 0, chair: 0, falls: 0, beside: 0, up: 0, sunk: 0, floors: 0, sky: 0, round: 0, floor: 0 };
   private r: RNG; private shafts = new WeakMap<GpuSheet, Shaft | null>(); private at: State | null = null; /** where these storeys have been counted */ private place = -1;
-  /** what is below and above, where that is somewhere else */ readonly chain: Chain; /** and who else looks into it there */ readonly brink: Brink; /** where they have fallen in, and what they have come past since */ private from: Place | null = null; private past1 = new Set<number>();
+  /** what is below and above, where that is somewhere else */ readonly chain: Chain; /** and who else looks into it there */ readonly brink: Brink; /** where they have fallen in, and what they have come past since */ private from: Place | null = null; private past1 = new Set<number>(); /** where they have stepped on the stairs, and how far up they have come since (m) */ private foot: Place | null = null; private rose = 0;
   /** how much a floor shines. None does while they fall past it: what is further down is seen without anything in it */ shine = 1;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.chain = new Chain(G, new RNG(seed + 500), (g) => this.shaft(g)); this.brink = new Brink(G, new RNG(seed + 900), this.chain, (p) => (p.g ? this.shaft(p.g) : null)); }
 
@@ -90,14 +90,15 @@ export class Deep {
 
   /** On the stairs (world/tier.ts): whoever has their eyes above the next floor, or below this one, is in there already. A little further than that, or it would go back and forth for whoever stops there */
   private climb(): void { const G = this.G, P = G.P; for (let i = 0; i < 3 && hollow(G.cur.s!, G.cell); i++) { const way = P.eye < -PAST ? 1 : P.eye > G.cur.s!.deep!.high + PAST ? -1 : 0; if (!way) return; G.see(); const q = this.chain.first(way); G.swap(q.p, q.T, 'deep'); } }
+  /** they are on the stairs */ get climbs(): boolean { const s = this.G.cur.s!; return !!s.deep?.tier && hollow(s, this.G.cell); }
   /** right after they have moved: whoever has fallen so far that their eyes are below the floor is up here again */
   fall(): void {
-    const G = this.G, P = G.P; let D = G.cur.s!.deep; if (this.place !== G.cur.id) { this.place = G.cur.id; this.storey = this.run = 0; } if (!D) return; if (D.tier) { this.climb(); return; } if (P.grounded) { if (this.run) { this.met.out++; const a = this.from; if (a && a !== G.cur) { this.met.sunk++; G.sunk(a, G.cur, this.run); } } this.run = 0; }
+    const G = this.G, P = G.P; let D = G.cur.s!.deep; if (this.place !== G.cur.id) { this.place = G.cur.id; this.storey = this.run = 0; } if (!D) { this.foot = null; return; } if (D.tier) { this.climb(); const a = this.foot, b = G.cur; if (a && P.grounded && !this.climbs) { this.foot = null; if (a !== b) { this.met.floor++; G.climbed(a, b, this.rose > 0); } } return; } if (P.grounded) { if (this.run) { this.met.out++; const a = this.from; if (a && a !== G.cur) { this.met.sunk++; G.sunk(a, G.cur, this.run); } } this.run = 0; }
     while (P.y < 0 && P.eye < 0 && hollow(G.cur.s!, G.cell)) { G.see(); const q = D!.chain ? this.chain.first() : null; G.swap(q?.p ?? G.cur, q?.T ?? D!.T, 'deep'); D = G.cur.s!.deep; }
   }
   /** that was one more. left: what was not in its place where they come from */
   next(a: Place, b: Place, T: Iso, left?: Moves): void {
-    if (b.s!.deep?.tier) { this.chain.next(a, b, T, left); this.place = b.id; return; } this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
+    if (b.s!.deep?.tier) { if (!this.foot) { this.foot = a; this.rose = 0; } this.rose -= (T.ty ?? 0) / 100; this.chain.next(a, b, T, left); this.place = b.id; return; } this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
     this.chain.next(a, b, T, left); this.place = b.id; if (b === this.from && this.past1.size > 2) this.met.round++; this.past1.add(b.id); this.met.floors = Math.max(this.met.floors, this.past1.size); const o = b.g ? this.shaft(b.g) : null, c = o ? o.cells[0] - 1 : -1; if (c >= 0 && isDay(s.cMat[c])) this.met.sky++;
   }
   /** nothing holds them */ get falls(): boolean { const G = this.G, g = G.cur.g, o = g ? this.shaft(g) : null; return !!o && !G.P.grounded && (this.run > 0 || this.over(o, G.P.x, G.P.z) > 0); }
@@ -210,7 +211,7 @@ export class Deep {
   }
 
   update(dt: number): void {
-    const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null, falls = this.falls || (!!G.cur.s!.deep?.tier && hollow(G.cur.s!, G.cell)); this.shine = clamp(this.shine + (falls ? -dt / 0.3 : dt / 0.9), 0, 1); if (!o) { this.at = null; this.brink.leave(); return; } if (G.cur.s!.deep!.tier) { this.at = null; this.brink.leave(); this.chain.fill(this.open, false); return; } if (G.cur.s!.deep!.chain) { this.at = null; this.chain.fill(this.open, falls); this.brink.dial = this.dial; this.brink.update(dt, this.open, falls); return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
+    const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null, falls = this.falls || this.climbs; this.shine = clamp(this.shine + (falls ? -dt / 0.3 : dt / 0.9), 0, 1); if (!o) { this.at = null; this.brink.leave(); return; } if (G.cur.s!.deep!.tier) { this.at = null; this.brink.leave(); this.chain.fill(this.open, false); return; } if (G.cur.s!.deep!.chain) { this.at = null; this.chain.fill(this.open, falls); this.brink.dial = this.dial; this.brink.update(dt, this.open, falls); return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
     if (q.ball) this.ball(o, q.ball, q.chair, dt); if (q.chair) { this.chair(o, q, q.chair, dt); if (q.chair.how === 2) { if (this.open) this.met.falls += dt; if (!P.grounded && this.run > 1) this.met.beside += dt; } } if (o.rev === 2) this.who(o, q, dt);
   }
 }
