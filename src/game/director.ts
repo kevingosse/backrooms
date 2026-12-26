@@ -85,6 +85,8 @@ export class Director {
   get t(): number { return this.G.time; }
   markOf(p: Place | undefined | null): Landmark | null { const a = p && p.spec.attractor; return (a && a.rev < 1000 && this.marks.get(a.id)) || null; }
   /** the sheet that stands for place `id` today: it may have been rebuilt or have moved since. by: from the old coordinates to the new ones */
+  /** what has been in place a is in place b from now on. b is where it ends, so nobody can ever be led round in a circle */
+  private follows(a: number, b: number, by: Iso): void { if (a === b) return; this.heir.delete(b); this.heir.set(a, { to: b, by }); }
   trace(id: number): { p: Place | undefined; by: Iso } { let by = IDENT; for (let h = this.heir.get(id); h; h = this.heir.get(id)) { id = h.to; by = isoMul(h.by, by); } return { p: this.G.W.get(id), by }; }
   now(id: number): Place | undefined { return this.trace(id).p; }
   /** the way from landmark room to landmark room when it has moved from a to b */
@@ -353,7 +355,7 @@ export class Director {
    */
   private exchange(a: Place, b: Place): void {
     const W = this.G.W, at = a.spec.attractor!, turned = at.turned ? 0 : 1, l = this.marks.get(at.id); a.spec = { ...a.spec, attractor: { ...at, rev: 1000 + at.rev, turned } }; b.spec = { ...b.spec, attractor: { ...b.spec.attractor!, rev: at.rev, turned } }; if (a.s) a.s.tags.rev = 1000 + at.rev; if (b.s) b.s.tags.rev = at.rev;
-    b.links.clear(); W.replace(a, b, true); a.links.clear(); this.glasses.delete(a.id); this.glasses.set(b.id, a); a.keep = b.keep = true; this.heir.delete(b.id); this.heir.set(a.id, { to: b.id, by: IDENT }); if (l?.place === a) l.place = b; if (l?.next === a) l.next = b;
+    b.links.clear(); W.replace(a, b, true); a.links.clear(); this.glasses.delete(a.id); this.glasses.set(b.id, a); a.keep = b.keep = true; this.follows(a.id, b.id, IDENT); if (l?.place === a) l.place = b; if (l?.next === a) l.next = b;
   }
   /** what they find in that room belongs to the side they are on, also when they have come round by another mirror */
   private sides(): void {
@@ -563,7 +565,7 @@ export class Director {
       if (l.next) {
         if (!l.next.g || old === G.cur) continue; if (l.moves) { if (!W.around(G.cur).has(old.id)) this.arrive(l); continue; } // as long as you could walk back, it is still there
         if ([...this.tubs.values()].some((q) => q.l === l && !q.out) && G.laundry.on) continue;
-        if (this.t - l.seen > 6) { const nu = l.next; if ((nu.spec.attractor!.dye ?? 0) !== (old.spec.attractor!.dye ?? 0)) l.washed = this.t; W.replace(old, nu); this.unglaze(old.id); this.heir.set(old.id, { to: nu.id, by: IDENT }); l.place = nu; l.next = null; l.rev = nu.spec.attractor!.rev; nu.keep = true; this.elsewhere(nu); this.say(`${l.id} is now attempt ${l.rev + 1}`); this.glaze(nu); } continue;
+        if (this.t - l.seen > 6) { const nu = l.next; if ((nu.spec.attractor!.dye ?? 0) !== (old.spec.attractor!.dye ?? 0)) l.washed = this.t; W.replace(old, nu); this.unglaze(old.id); this.follows(old.id, nu.id, IDENT); l.place = nu; l.next = null; l.rev = nu.spec.attractor!.rev; nu.keep = true; this.elsewhere(nu); this.say(`${l.id} is now attempt ${l.rev + 1}`); this.glaze(nu); } continue;
       }
       if (l.first < 0 || old === G.cur || !old.s || !old.g || this.t - l.seen < 14 || (l.visits <= l.done && !this.behind(l))) continue; const again = l.visits <= l.done; l.done = l.visits;
       const rev = again ? l.rev : Math.min(l.rev + 1, ATTRACTORS[l.id].revs - 1); l.moves = !again && (rev === l.rev || this.r.chance(l.pulls ? lerp(0.7, 0.9, this.cursor) : 0.5));
@@ -602,7 +604,7 @@ export class Director {
   /** This one it is. Nobody can go back to it as it was: where it is it lies on its side from now on, and all ways out of here lead to another one like that. If it is this very room, then what is about to happen to it is known now */
   private sold(p: Place, id: string): Fate | null {
     const W = this.G.W; this.G.wait(20);
-    if (id === 'vend') { this.fallen.set(id, 2); const q = W.request({ ...p.spec, own: p.s!.twins as KinSpec[] | undefined, attractor: { ...p.spec.attractor!, fell: 2 } }, 9); q.keep = true; return { p: q, go: (to) => { if (this.G.cur !== p || !q.g) return; const l = this.marks.get(id); if (l?.next) { W.drop(l.next); l.next = null; l.moves = false; } this.over = q; W.replace(p, q, true); this.G.appear(q, to, id); if (W.get(p.id) === p) W.drop(p); this.say('all of it has come down'); } }; }
+    if (id === 'vend') { this.fallen.set(id, 2); const q = W.request({ ...p.spec, own: p.s!.twins as KinSpec[] | undefined, attractor: { ...p.spec.attractor!, fell: 2 } }, 9); q.keep = true; return { p: q, go: (to) => { if (this.G.cur !== p || !q.g) return; const l = this.marks.get(id); if (l?.next) { W.drop(l.next); l.next = null; l.moves = false; } this.over = q; W.replace(p, q, true); this.G.appear(q, to, id); this.over = null; if (W.get(p.id) === p) W.drop(p); this.say('all of it has come down'); } }; }
     if (this.bought.includes(id)) return null; this.bought.unshift(id); this.sent = 0; this.more = 1; this.gone(id, p);
     for (const h of p.s!.hinges) { const q = W.get(p.links.get(h.key)?.to ?? -1); if (!h.innerOpen || !q) continue; if (q.visited || q.keep) p.links.delete(h.key); else W.drop(q); } W.expand(p, 6); return null;
   }
@@ -619,7 +621,7 @@ export class Director {
   }
   /** this very place, after that */ private over: Place | null = null;
   /** it has turned up somewhere else, and that is where it is from now on */
-  private found2(l: Landmark, p: Place): void { const old = l.place; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; } if (old.s && old.s.tags.ax !== undefined && this.fallen.has(l.id)) this.heir.set(old.id, { to: p.id, by: this.shift(old.s, p.s!) }); old.keep = false; l.place = p; l.rev = p.spec.attractor!.rev; p.keep = true; }
+  private found2(l: Landmark, p: Place): void { const old = l.place; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; } if (old.s && old.s.tags.ax !== undefined && this.fallen.has(l.id)) this.follows(old.id, p.id, this.shift(old.s, p.s!)); old.keep = false; l.place = p; l.rev = p.spec.attractor!.rev; p.keep = true; }
 
   /** a piece of the room that has been washed last hangs on the line there */
   private hung(l: Landmark, rev: number): { hung?: number } { const s = l.id === 'laundry' ? this.tubs.get(Math.min(rev, 2) - 1)?.l.place.s : null, R = s?.rooms.find((o) => o.id === s.tags.attractorRoom); return R ? { hung: R.wm } : {}; }
@@ -633,7 +635,7 @@ export class Director {
   }
   /** from now on it is there and not here */
   private arrive(l: Landmark): void {
-    const old = l.place, nu = l.next!; this.heir.set(old.id, { to: nu.id, by: this.shift(old.s!, nu.s!) }); l.place = nu; l.next = null; l.moves = false; l.rev = nu.spec.attractor!.rev; l.used = []; nu.keep = true; this.unglaze(old.id); if (old !== this.G.cur) this.G.W.drop(old); this.say(`${l.id} has moved (attempt ${l.rev + 1})`);
+    const old = l.place, nu = l.next!; this.follows(old.id, nu.id, this.shift(old.s!, nu.s!)); l.place = nu; l.next = null; l.moves = false; l.rev = nu.spec.attractor!.rev; l.used = []; nu.keep = true; this.unglaze(old.id); if (old !== this.G.cur) this.G.W.drop(old); this.say(`${l.id} has moved (attempt ${l.rev + 1})`);
   }
 
   /** its doors do not all lead where they used to */
@@ -698,6 +700,6 @@ export class Director {
     if (rec.kind === 'round') { this.halls = this.halls.filter((q) => q !== b); b.keep = false; if (_a === b) return; this.say('the round door'); }
     if (rec.kind === 'lift') { this.deck = null; this.say(`the lift: ${rec.note}`); }
     if (rec.kind === 'plunge') { const t = this.t; b.keep = false; if (!this.met.some((m) => m.what === 'the deep end')) this.fresh('the deep end'); this.say(`under water: ${BIOMES[b.spec.biome].name}${rec.note ? ' again' : ''}`); this.nextPull = Math.max(this.nextPull, t + 30); this.nextLead = Math.max(this.nextLead, t + 35); this.nextDrift = Math.max(this.nextDrift, t + 20); }
-    if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint' || rec.kind === 'deep' || rec.kind === 'upside') { /* they will be off the stairs in two seconds */ if (rec.kind === 'deep' && b.s!.deep?.tier && _a !== b) this.G.W.expand(b); return; } if (rec.kind === 'belt') { if (_a !== b) this.G.W.evict(b, 22); return; } if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop' || b === this.over; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.heir.set(_a.id, { to: b.id, by: IDENT }); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
+    if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint' || rec.kind === 'deep' || rec.kind === 'upside') { /* they will be off the stairs in two seconds */ if (rec.kind === 'deep' && b.s!.deep?.tier && _a !== b) this.G.W.expand(b); return; } if (rec.kind === 'belt') { if (_a !== b) this.G.W.evict(b, 22); return; } if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop' || b === this.over; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.follows(_a.id, b.id, IDENT); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
   }
 }
