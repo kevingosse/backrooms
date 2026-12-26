@@ -20,6 +20,8 @@ The lift that never stops works like that, too, only that there is a wall betwee
 
 One move leads nowhere at all. If a corridor has the same carpet on its floor and on its ceiling, its lamps half way up the walls, and a sign at the end that reads the same upside down, then it *is* the same upside down. In the middle of it you are turned over, and the picture stays the same. The place has no idea. It is only you who have your feet up now, and what you walk out onto is the ceiling of the next room.
 
+Under water it is easier still. Seen from below, the surface of a pool lets you see out only through one round window straight overhead, and everything there is outside fits into it. The rest of the surface is a mirror. That has nothing to do with this game, it is what light does. So whoever walks about at the bottom and doesn't look up sees nothing but the pool, and exactly the same one is in many other places. As soon as the window has been out of the picture for a moment you are handed over, and you come up somewhere else.
+
 A hall without an end is one block of about 43 by 43 metres that repeats in all directions. When you walk out of it you are put back into the middle one, and since the view is the same, nothing gives it away.
 
 ## Places you recognise
