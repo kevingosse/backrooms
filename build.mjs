@@ -18,7 +18,8 @@ const inlineWorker = {
   setup(b) {
     b.onResolve({ filter: /^worker:/ }, (a) => ({ path: new URL(a.path.slice(7), new URL('./src/', import.meta.url)).pathname.replace(/^\/([A-Za-z]:)/, '$1'), namespace: 'worker' }));
     b.onLoad({ filter: /.*/, namespace: 'worker' }, async (a) => {
-      const r = await build({ ...common, entryPoints: [a.path] });
+      const r = await build({ ...common, entryPoints: [a.path] }), long = r.outputFiles[0].text.replace(/[%#?\r\n\t]|[^\x20-\x7e]/gu, encodeURIComponent).length;
+      if (common.minify && long > 1.9e6) console.warn(`the worker has ${long} characters as an address, and 2097152 are allowed: see game/world.ts`);
       return { contents: 'export default ' + JSON.stringify(r.outputFiles[0].text), loader: 'js' };
     });
   },

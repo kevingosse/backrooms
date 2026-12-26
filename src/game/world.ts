@@ -39,10 +39,11 @@ export class World {
   constructor(threads: number) {
     const url = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
     let up = 0, lost = 0; this.alive = new Promise((ok) => { this.woke = () => { if (++up === threads) ok(); }; setTimeout(ok, 700); });
-    // a page may be forbidden to start threads one way or the other, depending on who serves it
+    // a page may be forbidden to start threads one way or the other, depending on who serves it. An address must not have more than 2 MB (build.mjs keeps an eye on it), so only what has to be written differently is
+    const address = (): string => 'data:text/javascript;charset=utf-8,' + workerSrc.replace(/[%#?\r\n\t]|[^\x20-\x7e]/gu, encodeURIComponent);
     const start = (plain: boolean): void => {
       let w: Worker, awake = false; const other = (): void => { if (!plain) start(true); else if (++lost === threads) this.broken = true; };
-      try { w = new Worker(plain ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(workerSrc) : url); } catch { other(); return; }
+      try { w = new Worker(plain ? address() : url); } catch { other(); return; }
       w.onmessage = (e) => { if (e.data.id) this.done(w, e.data); else { awake = true; this.woke(); } };
       w.onerror = (e) => { if (awake) { console.error('worker: ' + e.message); return; } e.preventDefault(); this.idle = this.idle.filter((q) => q !== w); const p = this.busy.get(w); this.busy.delete(w); if (p) this.jobs.push({ p, prio: 9 }); other(); };
       this.idle.push(w); this.pump();
