@@ -81,6 +81,7 @@ export function rest(s: Shape, d: V3, r: RNG, over = false): V3 {
 const bulk = (s: Shape): number => (s.hi[0] - s.lo[0]) * (s.hi[1] - s.lo[1]) * (s.hi[2] - s.lo[2]);
 
 /** the things from number `from` on, which all stand in this room, w by h cells with its corner at x0, z0. side: which way it has been tipped */
+export const stands = (p: PropInst, y: number): boolean => FIXED.has(p.type) || NAILED.has(p.type) || y > 1.4;
 export function topple(g: Gen, R: Room, from: number, x0: number, z0: number, w: number, h: number, side: number, r: RNG): void {
   const s = g.s, tx = DX[side], tz = DZ[side], lx = -tz, lz = tx, X0 = x0 * CELL, Z0 = z0 * CELL, inR = new Set(R.cells), floor = R.floor / 100;
   // along the way they fall and across it, from one corner of the room, in steps

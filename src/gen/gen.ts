@@ -68,7 +68,7 @@ export class Gen {
   private linked = new Set<number>();
   M = 2;
   /** what leaves on one side comes back on the other, so there is no wall at the rim */
-  /** wallpaper of the room that has been washed, see SheetSpec */ hung = 0; /** what is kept for whoever is coming, see keep.ts */ held: Held | null = null;
+  /** wallpaper of the room that has been washed, see SheetSpec */ hung = 0; /** what is kept for whoever is coming, see keep.ts */ held: Held | null = null; /** which rooms are in the machine, see machine.ts */ stock: string[] | null = null;
   /** what is done when everything else is, so that nothing else can depend on it */ after: (() => void)[] = [];
   /** who has written in the book */ guests: string[] = []; /** who furnished it, and which walls are still free */ deco: Deco | null = null; /** where rooms stand about like furniture, see studio.ts */ stage: Stage | null = null; /** what is kept behind the doors, see store.ts */ units: Unit[] = []; /** the seven of them that are used in turn: what is in front of them, where they are from there, and which of them it is today */ week: { at: number[]; d: number; now: number } | null = null;
   torus = false; /** what stands on side d of a cell at the edge of such a block, between it and the next one. Set as soon as one can walk from one to the other */ rim: ((x: number, z: number, d: number) => number) | null = null;

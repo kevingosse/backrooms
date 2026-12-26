@@ -13,6 +13,8 @@ export const FILM = 3;
 export const SENSE = 5;
 /** this one comes in between bars, and somebody may be standing in front of them, see game/den.ts */
 export const BARS = 7;
+/** and this one comes out of a machine, see game/vend.ts */
+export const VEND = 8;
 export const F_TRI = 2;    // triplanar texture from the free frame
 export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;

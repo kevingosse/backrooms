@@ -1,7 +1,7 @@
 import { Built } from '../build/built.ts';
 import { ATLAS_W, CHUNK, K_CEIL, K_FLOOR, PropMesh, VSTRIDE } from '../build/mesher.ts';
 import { Iso, isoCX, isoCZ, isoPX, isoPZ } from '../core/iso.ts';
-import { M4, V3, m4, m4mul, m4persp, m4view, smooth } from '../core/math.ts';
+import { M4, V3, m4, m4inv, m4mul, m4persp, m4view, smooth } from '../core/math.ts';
 import { ray } from '../gen/props_cinema.ts';
 import { throws } from '../gen/props_snow.ts';
 import { YARD } from '../gen/props_yard.ts';
@@ -106,6 +106,7 @@ export interface FrameOpts {
   wall?: { set: { i: number; g: GpuSheet; pose: Pose; free: Iso; vis: VisibleSet; lamp: number[]; fog: number[]; soak: number[]; gain: number; tan: number; folk: Body[]; deep?: Level[] }[]; mons: number[][]; led: number[] } | null;
   /** one more picture for the walls of a shaft, see game/ride.ts. i: which one of ten */ reel?: { i: number; g: GpuSheet; pose: Pose; free: Iso; vis: VisibleSet; lamp: number[]; fog: number[]; soak: number[]; gain: number; tan: number; folk: Body[] } | null;
   /** who is on the other side of the yard, see FS_YARD */ yard?: number[] | null; /** what goes past the windows while this room is in the machine, see TUB in yard.ts */ tub?: number[] | null;
+  /** what is drawn by itself, in this room and in what one sees of it in the floor: the rooms in the machine, see game/vend.ts */ parts?: Piece[] | null;
   /** what is in the drum of the large washing machine, and what is on its glass, see game/laundry.ts */ drum?: { parts: Piece[]; suds: number[] } | null;
   grain: number; cam: number; bright: number; fade: number; nest?: Nest | null; folk?: Body[]; /** what feet have left on the floor, see game/soles.ts */ soles?: Float32Array | null; /** how it rains, see game/rain.ts */ rain?: Rainfall; /** and the cloud, see game/cloud.ts */ cloud?: Cloudy | null; /** hours, minutes, seconds, as parts of a whole turn */ clock?: number[];
   /** nobody is there yet. What cannot be drawn so early is left out */ lazy?: boolean;
@@ -474,10 +475,11 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.seenTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.w, s.h, gl.RED, gl.UNSIGNED_BYTE, b); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); return this.seenTex;
   }
   /** the scene upside down below y = ry, into this.refl. Only what is in view: the visible set follows the light over glossy floors, too */
-  private reflect(g: GpuSheet, q: Pose, vp: M4, ry: number, free: Iso, vis: VisibleSet | null, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; folk?: Body[]; move?: Moves; rain?: Rainfall; cloud?: Cloudy | null; waterY?: number; sunk?: boolean }, /** what is below ry instead, for a mirror overhead */ over?: RT): void {
+  private reflect(g: GpuSheet, q: Pose, vp: M4, ry: number, free: Iso, vis: VisibleSet | null, com: { oldMix: number; flick: number; lamp: number[]; time: number; fog: number[]; soak: number[]; folk?: Body[]; move?: Moves; rain?: Rainfall; cloud?: Cloudy | null; waterY?: number; sunk?: boolean; parts?: Piece[] }, /** what is below ry instead, for a mirror overhead */ over?: RT): void {
     const gl = this.gl, r = over ?? this.refl!, VP = m4mul(m4(), vp, reflect([0, 1, 0, -ry])), seen = vis ? this.seen(g.b.sheet, vis) : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, r.fb); gl.viewport(0, 0, r.w, r.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW);
     this.scene(g, VP, { ...q, y: 2 * ry - q.y }, free, vis, { ...com, w: r.w, h: r.h, clip: over ? [0, -1, 0, ry - 0.002] : [0, 1, 0, -ry - 0.002], reflY: null, seen, pass: 2 });
+    if (com.parts) this.pieces(VP, com.parts.map((e) => { const i = m4inv(m4(), e.m), y = 2 * ry - q.y; return { ...e, parts: undefined, eye: [0, 1, 2].map((k) => i[k] * q.x + i[k + 4] * y + i[k + 8] * q.z + i[k + 12]) as V3 }; }), q, { ...com, w: r.w, h: r.h });
     gl.frontFace(gl.CCW); if (over) return; gl.bindTexture(gl.TEXTURE_2D, r.tex); gl.generateMipmap(gl.TEXTURE_2D);
   }
 
@@ -592,7 +594,7 @@ export class Renderer {
     this.stats.draws = 0; this.stats.tris = 0; this.lazy = !!o.lazy; if (o.clock) this.now = o.clock;
     m4persp(this.P, o.tanV, asp, o.near ?? NEAR, 140); m4view(this.V, q.x, q.y, q.z, q.yaw, q.pitch, q.roll); m4mul(this.VP, this.P, this.V);
     const com = { oldMix: o.oldMix, flick: o.flick, lamp: o.lamp, time: o.time, fog: o.fog, soak: o.soak, rain: o.rain, cloud: o.cloud }; this.lately = o.lamp;
-    this.state3d(); this.hung = this.glazed = this.thrown = null; this.cutting = false; this.feet = o.feet ?? [0, 0, 0, 0]; this.dim = o.eye ?? [0, -99, 0, 1]; this.lit = o.lift ?? OFF; this.suds = o.drum?.suds ?? DRY; this.yard = o.yard ?? NOBODY; this.tub = o.tub ?? STILL; const drum = o.drum; if (o.pane) this.pane(o.pane, q, o.free, com); if (o.beam) this.cast(o.g, o.beam);
+    this.state3d(); this.hung = this.glazed = this.thrown = null; this.cutting = false; this.feet = o.feet ?? [0, 0, 0, 0]; this.dim = o.eye ?? [0, -99, 0, 1]; this.lit = o.lift ?? OFF; this.suds = o.drum?.suds ?? DRY; this.yard = o.yard ?? NOBODY; this.tub = o.tub ?? STILL; const drum = o.drum, inner = [...(drum?.parts ?? []), ...(o.parts ?? [])]; if (o.pane) this.pane(o.pane, q, o.free, com); if (o.beam) this.cast(o.g, o.beam);
 
     // --- things that show other views
     if (o.screen) {
@@ -614,7 +616,7 @@ export class Renderer {
     if (ry != null) {
       const rw = Math.max(32, Math.round(w * 0.5)), rh = Math.max(32, Math.round(h * 0.5));
       if (!this.refl) this.refl = this.makeRefl(rw, rh);
-      this.reflect(o.g, q, this.VP, ry, o.free, o.vis, { ...com, folk: o.folk, move: o.move });
+      this.reflect(o.g, q, this.VP, ry, o.free, o.vis, { ...com, folk: o.folk, move: o.move, parts: o.parts ?? undefined });
     }
     const out = o.out ?? null, away = out ? { ...com, oldMix: 0, fog: out.fog, soak: out.soak, gain: out.gain, rain: undefined, cloud: undefined, reflY: out.reflY, reflK: out.reflK } : null, own = this.refl, rw = Math.max(32, Math.round(w * 0.5)), rh = Math.max(32, Math.round(h * 0.5)); if (away && out!.l.length && away.reflY !== null) { const l = out!.l[0], e = l.pose; this.refl = this.outer ??= this.makeRefl(rw, rh); this.reflect(l.g ?? o.g, e, m4mul(m4(), this.P, m4view(m4(), e.x, e.y, e.z, e.yaw, e.pitch, e.roll)), away.reflY, l.free, l.vis, { ...away, lamp: l.lamp ?? com.lamp, folk: l.folk, move: l.move }); this.refl = own; }
     if (o.foil != null) this.reflect(o.g, q, this.VP, o.foil, o.free, o.vis, { ...com, folk: [...(o.folk ?? []), ...(o.above ?? [])], move: o.move }, (this.over ??= this.makeRefl(w, h)));
@@ -623,7 +625,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(out ? (out.l.length ? out.fog : [0, 0, 0]) : o.dive ? DIM : o.fog, out ? out.gain : o.gain); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
     if (away && out!.l.length) { this.refl = away.reflY !== null ? this.outer : own; this.levels(o.g, out!.l, this.P, { ...away, w, h }); this.refl = own; gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); }
     if (o.dive) { this.scene(o.g, this.VP, q, o.free, o.dive.here, { ...com, w, h, waterY: WATER / 100, sunk: true, folk: o.folk, move: o.move, gain: o.gain }); this.surface(o.g, o.dive, q, this.VP, wide!, (2 * o.tanV) / h, o.free, { ...com, gain: o.gain }, this.over!); }
-    else this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: both(o.move, o.ends), gain: o.gain, cut: o.cut, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: (o.nest?.up || out) && o.vis ? this.seen(o.g.b.sheet, o.vis) : null, pane: out?.pane }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
+    else this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: both(o.move, o.ends), gain: o.gain, cut: o.cut, inner: inner.length ? () => this.pieces(this.VP, inner, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: (o.nest?.up || out) && o.vis ? this.seen(o.g.b.sheet, o.vis) : null, pane: out?.pane }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
     if (this.ms) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hdr.fb); const [c0, c1] = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
       gl.readBuffer(c0); gl.drawBuffers([c0, gl.NONE]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c1); gl.drawBuffers([gl.NONE, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c0); gl.drawBuffers([c0, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);

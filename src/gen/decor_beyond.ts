@@ -47,7 +47,7 @@ function glass(D: Deco, rooms: Room[], r: RNG, kinds: readonly [number, number, 
 /** a lamp that is broken. What is written on the floor, or lies there, says so in the same way */
 export const unsteady = (p: PropInst): boolean => !!p.p.fl && p.type !== 'word' && p.type !== 'slip';
 /** something else that gives light, and not always the same */
-export const burns = (p: PropInst): boolean => (p.type === 'denbars' && p.p.k === 'bars') || p.type === 'filmscreen' || p.type === 'fireplace' || (p.type.startsWith('mush') && !!p.p.home);
+export const burns = (p: PropInst): boolean => (p.type === 'denbars' && p.p.k === 'bars') || (p.type === 'vendcase' && p.p.on !== 0) || p.type === 'filmscreen' || p.type === 'fireplace' || (p.type.startsWith('mush') && !!p.p.home);
 /** one of the doors that do not open. There is light on the other side */
 function light(D: Deco, rooms: Room[], r: RNG): boolean {
   const g = D.g, s = g.s, cell = (p: PropInst): number => { const a = (p.yaw * Math.PI) / 180; return Math.floor((p.z - Math.cos(a) * 0.3) / CELL) * g.W + Math.floor((p.x + Math.sin(a) * 0.3) / CELL); }, ok = new Set(rooms.map((R) => R.id)), touch = (p: PropInst, q: PropParams): void => { p.p = { ...p.p, ...q }; p.id = propHash(p.type, p.seed, p.p); };

@@ -2,7 +2,7 @@
 import type { Held } from './keep.ts';
 import { DX, DZ, Iso, isoCX, isoCZ, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
 import { wrapPi } from '../core/math.ts';
-import { BARS } from '../build/mb.ts';
+import { BARS, VEND } from '../build/mb.ts';
 import { buildMesh } from '../build/mesher.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import {
@@ -39,7 +39,8 @@ import { BEFORE } from './props_ride.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
 import { barred, between, solid, solidOutside } from './solid.ts';
 import { SUN } from './props_sun.ts';
-import { stockSheet, type Ware } from './stock.ts';
+import { stockSheet } from './stock.ts';
+import type { Ware } from './wares.ts';
 import { topple } from './topple.ts';
 
 export interface PortSpec { x: number; z: number; d: number; k: number }
@@ -64,7 +65,7 @@ export interface KinSpec {
 export interface SheetSpec {
   seed: number; biome: number; exits: number; weird: number;
   /** seed: what the insides of its room were made with, once it has moved out of the sheet it was made in */
-  entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number; /** what it has been washed with, see game/laundry.ts */ dye?: number; /** the wallpaper of the room that has been washed in it */ hung?: number; /** what they have seen so far, see keep.ts */ held?: Held; /** somebody has tipped it up, towards this side, see topple.ts */ fell?: number }; kin?: KinSpec[];
+  entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number; /** what it has been washed with, see game/laundry.ts */ dye?: number; /** the wallpaper of the room that has been washed in it */ hung?: number; /** what they have seen so far, see keep.ts */ held?: Held; /** which rooms are in the machine: what they are called, slot by slot, and '' if there is none any more. See machine.ts */ stock?: string[]; /** somebody has tipped it up, towards this side, see topple.ts */ fell?: number }; kin?: KinSpec[];
   /** nothing but these rooms, for the machine they are in (stock.ts) */
   stock?: Ware[];
   /** there is a mirror down to the floor somewhere, if there is a wall for it */
@@ -143,7 +144,7 @@ export function makeSheet(spec: SheetSpec): Sheet {
   if (spec.stock) return stockSheet(spec);
   if (spec.lift) { const cut = cutRoom(spec.lift); if (spec.lift.tight && !cut.length) throw new Error('nothing in this room could stand on its own'); const s = makeSheet({ ...spec, lift: undefined, kin: [...cut, ...(spec.kin ?? [])] }); s.cut = cut; return s; }
   if (spec.attractor && spec.twins && !spec.own) spec = { ...spec, own: cutTwins(spec) };
-  const s = lay(spec); if (s.props.some((p) => p.p.fl === SENSOR)) s.tags.film = SENSOR; else if (s.props.some((p) => p.type === 'denbars' && p.p.k === 'bars')) s.tags.film = BARS; else if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.type.startsWith('mush') && !!p.p.home)) s.tags.film = 6; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; if (s.cMat.includes(M.rainCeil) || s.fMat.includes(M.rainFloor)) s.tags.rain = 1; if (s.fMat.includes(M.snow) || s.props.some((p) => p.p.qs)) s.tags.snow = 1; const q = s.props.find((p) => p.type === 'bigsun'), R = s.rooms.find((r) => r.hall?.kind === 'sun'); if (q && R) { const a = (q.yaw * Math.PI) / 180; s.sun = { x: q.x + Math.sin(a) * SUN.out, y: q.y - SUN.foil, z: q.z - Math.cos(a) * SUN.out, r: SUN.r, box: [R.x0 * CELL + HALF, R.z0 * CELL + HALF, (R.x1 + 1) * CELL - HALF, (R.z1 + 1) * CELL - HALF] }; } return s;
+  const s = lay(spec); if (s.props.some((p) => p.p.fl === SENSOR)) s.tags.film = SENSOR; else if (s.props.some((p) => p.type === 'denbars' && p.p.k === 'bars')) s.tags.film = BARS; else if (s.props.some((p) => p.type === 'vendcase' && p.p.on !== 0)) s.tags.film = VEND; else if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.type.startsWith('mush') && !!p.p.home)) s.tags.film = 6; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; if (s.cMat.includes(M.rainCeil) || s.fMat.includes(M.rainFloor)) s.tags.rain = 1; if (s.fMat.includes(M.snow) || s.props.some((p) => p.p.qs)) s.tags.snow = 1; const q = s.props.find((p) => p.type === 'bigsun'), R = s.rooms.find((r) => r.hall?.kind === 'sun'); if (q && R) { const a = (q.yaw * Math.PI) / 180; s.sun = { x: q.x + Math.sin(a) * SUN.out, y: q.y - SUN.foil, z: q.z - Math.cos(a) * SUN.out, r: SUN.r, box: [R.x0 * CELL + HALF, R.z0 * CELL + HALF, (R.x1 + 1) * CELL - HALF, (R.z1 + 1) * CELL - HALF] }; } return s;
 }
 /** build the place once to find out what its landmark room looks like from the inside, and through its doors */
 function cutTwins(spec: SheetSpec): KinSpec[] {
@@ -325,7 +326,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
     if (!at) throw new Retry('attractor');
     {
       const { x, z, door } = at, B = X ?? Y, TX: Iso = { k: 0, tx: B ? x - B.ax! : 0, tz: B ? z - B.az! : 0 }; if (X && (TX.tx || TX.tz)) throw new Error('landmark moved between passes');
-      const R = g.room('attractor', def.biome, { quiet: true }); const { rev, turned } = spec.attractor, n0 = s.props.length; g.hung = spec.attractor.hung ?? 0; g.held = spec.attractor.held ?? null; def.build(g, R, x, z, turned ? (rev >= 1000 ? rev - 1000 : rev + 1000) : rev, new RNG(hashInts(spec.attractor.seed ?? spec.seed, 5)));
+      const R = g.room('attractor', def.biome, { quiet: true }); const { rev, turned } = spec.attractor, n0 = s.props.length; g.hung = spec.attractor.hung ?? 0; g.held = spec.attractor.held ?? null; g.stock = spec.attractor.stock ?? null; def.build(g, R, x, z, turned ? (rev >= 1000 ? rev - 1000 : rev + 1000) : rev, new RNG(hashInts(spec.attractor.seed ?? spec.seed, 5)));
       s.tags.ax = x; s.tags.az = z; s.tags.attractor = spec.attractor.id; s.tags.rev = spec.attractor.rev; s.tags.attractorRoom = R.id;
       const own = g.rooms.slice(R.id - 1); // more than one if there is something behind its walls
       if (spec.attractor.dye) { for (const Q of own) { Q.dye = spec.attractor.dye; for (const c of Q.cells) s.dye[c] = Q.dye; } steep(s); }

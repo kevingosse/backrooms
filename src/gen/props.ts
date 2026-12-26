@@ -60,4 +60,5 @@ import './props_literal.ts';
 import './props_animate.ts';
 import './props_transit.ts';
 import './props_band.ts';
+import './props_vend.ts';
 export { PROPS, buildProp } from './registry.ts';
