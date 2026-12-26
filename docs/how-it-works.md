@@ -16,6 +16,8 @@ Doors and corridors between places use the same trick. There is a bend in the co
 
 Stairs are no different. Nothing is on top of anything else, so the floor above is just another place, and it has as little to do with this one as the room behind the next door. Where there is a hole in the floor, what you see through it is a second picture, drawn for an eye that is one storey higher in the place below, and a third one through the hole in that. The place below can be this one. Or it can be any of a pile of places that have a hole of the same size, and which of them is below which is decided while you look down.
 
+If there are stairs in the hole you can simply walk down. As soon as your eyes are below the floor you are handed over to the place whose picture you have been looking at, and as you are seeing it from the same spot as before, nothing changes. Nothing has to look alike for that, because for once you can see where you are going.
+
 The lift that never stops works like that, too, only that there is a wall between two floors. While you ride past it, the upper part of the picture is one place and the lower part another, and the line between them is always on that wall. Half way up, when there is nothing in front of you but wall, you are handed over.
 
 One move leads nowhere at all. If a corridor has the same carpet on its floor and on its ceiling, its lamps half way up the walls, and a sign at the end that reads the same upside down, then it *is* the same upside down. In the middle of it you are turned over, and the picture stays the same. The place has no idea. It is only you who have your feet up now, and what you walk out onto is the ceiling of the next room.
