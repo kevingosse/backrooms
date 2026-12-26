@@ -8,7 +8,7 @@
  */
 import type { Pose } from './renderer.ts';
 import type { V3 } from '../core/math.ts';
-import { CALM, DEEP, INDEX, Plunge, RISE, WIDE, boxOf, pointOf } from '../world/plunge.ts';
+import { CALM, DEEP, INDEX, LONG, Plunge, RISE, TREADS, WIDE, pointOf } from '../world/plunge.ts';
 import { DX, DZ } from '../core/iso.ts';
 import { CELL, Sheet, WATER } from '../world/sheet.ts';
 import type { VisibleSet } from '../world/visible.ts';
@@ -29,9 +29,9 @@ function gleams(s: Sheet): Float32Array {
 export interface Dive { at: V3; sides: number; out: VisibleSet; here: VisibleSet }
 export interface Basin { hall: [number, number, number, number]; top: number; pool: [number, number, number, number]; down: [number, number, number, number] }
 function basin(s: Sheet): Basin {
-  const P = s.plunge as Plunge, hall: Basin['hall'] = [1e9, 1e9, -1e9, -1e9], [x, z] = pointOf(P, 0, WIDE / 2), dx = DX[P.d], dz = DZ[P.d];
+  const P = s.plunge as Plunge, hall: Basin['hall'] = [1e9, 1e9, -1e9, -1e9], [x, z] = pointOf(P, 0, WIDE / 2), dx = DX[P.d], dz = DZ[P.d], [u, v] = pointOf(P, 1 / TREADS, 0) /* the first step is as high as the floor */, [e, f] = pointOf(P, LONG, WIDE);
   for (let c = 0; c < s.open.length; c++) if (s.open[c] && (s.room[c] === P.hall || s.room[c] === P.room)) { const X = (c % s.w) * CELL, Z = ((c / s.w) | 0) * CELL; hall[0] = Math.min(hall[0], X); hall[1] = Math.min(hall[1], Z); hall[2] = Math.max(hall[2], X + CELL); hall[3] = Math.max(hall[3], Z + CELL); }
-  return { hall, top: s.ceilH[P.z * s.w + P.x] / 100, pool: boxOf(P), down: [dx, dz, x * dx + z * dz, RISE / 100 / CELL] };
+  return { hall, top: s.ceilH[P.z * s.w + P.x] / 100, pool: [Math.min(u, e), Math.min(v, f), Math.max(u, e), Math.max(v, f)], down: [dx, dz, x * dx + z * dz, RISE / 100 / CELL] };
 }
 
 const known = new WeakMap<Sheet, { B: Basin; lamps: Float32Array }>();
@@ -85,8 +85,8 @@ void main(){
   for(int i=0;i<4;i++){ float f = 2.1*pow(1.83,float(i)), a = float(i)*2.1+.7; vec2 e = vec2(cos(a),sin(a)); vec4 nz = texture(uNoise,vec3(w*PER(f*.045)+e*t*.06*sqrt(f),t*.035+float(i)*.37)); g += (nz.xy-.5)*(1./sqrt(f)); }
   vec2 s = (vec2(uFree.x*g.x+uFree.y*g.y,uFree.x*g.y-uFree.y*g.x)+rings(vP.xz)*2.3)*.16; float l = length(s), m = ${Math.tan(CALM).toFixed(5)}; s *= m*tanh(l/m)/max(l,1e-5); vec3 n = normalize(vec3(s.x,1.,s.y)); float ci = max(dot(d,n),.004);
   // what it mirrors: from where the light comes that it sends down to them
-  vec3 r = d-2.*ci*n; r.y = min(r.y,-.012); float k = min(min(till(vP.x,r.x,uPool.x,uPool.z),till(vP.z,r.z,uPool.y,uPool.w)),(vP.y+${(DEEP / 100).toFixed(3)})/-r.y), v = r.y+uDown.w*dot(r.xz,uDown.xy); if(v<0.) k = min(k,(vP.y+uDown.w*(dot(vP.xz,uDown.xy)-uDown.z))/-v);
-  vec3 q = vP+r*max(k,0.); vec4 c = uWide*vec4(q.x,2.*vP.y-q.y,q.z,1.); vec2 u = clamp(c.xy/max(c.w,.02)*.5+.5,vec2(.002),vec2(.998)); vec4 a = textureLod(uRefl,u,clamp(log2(1.+dist*.09),0.,2.)); vec3 col = a.a<.02?uDeep:dec(a.rgb/a.a);
+  vec3 r = d-2.*ci*n, p = vec3(clamp(vP.x,uPool.x,uPool.z),vP.y,clamp(vP.z,uPool.y,uPool.w)); r.y = min(r.y,-.012); float k = min(min(till(p.x,r.x,uPool.x,uPool.z),till(p.z,r.z,uPool.y,uPool.w)),(p.y+${(DEEP / 100).toFixed(3)})/-r.y), v = r.y+uDown.w*dot(r.xz,uDown.xy); if(v<0.) k = min(k,(p.y+uDown.w*(dot(p.xz,uDown.xy)-uDown.z))/-v);
+  vec3 q = p+r*max(k,0.); q.y = min(q.y,p.y-.004-dist*.0015); /* right at the edge there is nothing in the picture of it: both sides of the water end a little before it */ vec4 c = uWide*vec4(q.x,2.*vP.y-q.y,q.z,1.); vec2 u = clamp(c.xy/max(c.w,.02)*.5+.5,vec2(.002),vec2(.998)); vec4 a = textureLod(uRefl,u,clamp(log2(1.+dist*.09),0.,2.)); vec3 col = a.a<.02?uDeep:dec(a.rgb/a.a);
   if(uSkin.y>.5){ // and what one sees through it. Every colour goes its own way: the edge of the window has all of them
     vec3 o = vec3(0.), F = vec3(1.); for(int i=0;i<3;i++){
       float e = i==0?1.3308:i==1?${INDEX.toFixed(4)}:1.3390, s2 = e*e*(1.-ci*ci); if(s2>=.9999) continue; float ct = sqrt(1.-s2), x = (e*ci-ct)/(e*ci+ct), y = (ci-e*ct)/(ci+e*ct); F[i] = .5*(x*x+y*y);

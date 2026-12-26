@@ -4,6 +4,7 @@ import { clamp, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
 import { SUB, clearWay, passable, room36, wound } from '../world/flood.ts';
 import { CELL, E_DOOR, E_OPEN, E_TALL, E_WIDE, Sheet, floorAt, getEdge, isOpen, ledge } from '../world/sheet.ts';
+import { FLAT, STEPS as DOWN, WIDE, cellOf as inPool } from '../world/plunge.ts';
 import { CORE, FIRST, STEPS, inShaft, uphill } from '../world/spiral.ts';
 import { MID, cellOf } from '../world/upside.ts';
 import type { Game } from './game.ts';
@@ -44,7 +45,7 @@ export class Bot {
     o.fwd = Math.cos(rel); o.side = Math.sin(rel); o.dyaw = clamp(wrapPi((out || this.mill === 1 ? to : a - Math.PI / 2) - P.yaw) * 3, -2.6, 2.6) * dt; o.dpitch = clamp((-0.04 - P.pitch) * 2, -1, 1) * dt; return true;
   }
   /** how often they go to one of the corridors that do not care which way up they are, when there is one */
-  overs = 0; /** in which place they have done that how often: every time makes them less curious */ private known = { id: -1, n: 0 }; /** where they are going on a ceiling, how many more places they want to see there, and for how long they stand still */ private top: { way: Way; left: number; rest: number; face: number; x: number; z: number; stuck: number } | null = null;
+  overs = 0; /** and how often they go down into the water, when there is a pool that is deep enough. Down there they go about for a while */ dips = 0; /** in which place they have done that how often: every time makes them less curious */ private known = { id: -1, n: 0 }; /** where they are going on a ceiling, how many more places they want to see there, and for how long they stand still */ private top: { way: Way; left: number; rest: number; face: number; x: number; z: number; stuck: number } | null = null;
   /** On a ceiling nothing is where the plan of the room says. They find their way in the same room turned over, see Upside.aloft: here and there for a while, and then to the other end of it */
   private hang(o: Input, dt: number): boolean {
     const G = this.G, U = G.upside, P = G.P, r = this.r; if (!U.on) { if (this.top) { this.top = null; this.path = []; this.thread = []; this.goal = -1; this.pause = 0; } return false; }
@@ -127,6 +128,7 @@ export class Bot {
     if (this.pause > 0) this.pause -= dt; if (this.hang(o, dt) || this.wind(o, dt) || this.round(o, dt)) { this.lx = P.x; this.lz = P.z; return o; }
     if (this.mills && s.rotor && !this.path.length && !this.reading && this.pause <= 0 && r.chance(this.mills)) { const q = s.rotor, c = Math.floor((q.z + DZ[q.d] * 2.2) / CELL) * s.w + Math.floor((q.x + DX[q.d] * 2.2) / CELL); if (c === this.G.cell || this.goto(c)) this.mill = 1; }
     if (this.overs && s.upside && !this.path.length && !this.reading && this.pause <= 0) { const k = this.known, id = this.G.cur.id; if (k.id !== id) { k.id = id; k.n = 0; } if (r.chance(this.overs / (1 + k.n))) { const c = cellOf(r.pick(s.upside.ways), MID - 3, 2); if (this.goto(c[1] * s.w + c[0])) k.n++; } }
+    if (this.dips && s.plunge && !this.path.length && !this.reading && this.pause <= 0) { const k = this.known, id = this.G.cur.id; if (k.id !== id) { k.id = id; k.n = 0; } if (r.chance(this.G.plunge.on ? 0.55 : this.dips / (1 + k.n))) { const c = inPool(s.plunge, DOWN + r.int(FLAT), r.int(WIDE)); if (this.goto(c[1] * s.w + c[0]) && !this.G.plunge.on) k.n++; } }
     if (s.spiral && !this.path.length && !this.reading && this.pause <= 0 && !inShaft(s, this.G.cell) && r.chance(this.climbs)) this.stairs();
     if (!this.path.length && this.pause <= 0 && this.reading) {
       const q = this.reading; if (q.t > 0) { this.look = Math.atan2(q.x - P.x, -(q.z - P.z)); this.lookPitch = -0.06; this.lookT = this.pause = q.t; q.t = 0; this.reads++; }
