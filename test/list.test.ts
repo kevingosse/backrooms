@@ -1,6 +1,7 @@
 // the list of what there is to find: has every line an id of its own, and is there a way to find it?
 import { readFileSync, readdirSync } from 'node:fs';
 import { GROUPS, LOOKED_AT } from '../src/game/finds.ts';
+import { DIPS } from '../src/gen/plunge.ts';
 import { OVER } from '../src/gen/upside.ts';
 
 let fails = 0; const ok = (c: boolean, m: string): void => { if (!c) { fails++; console.log('  FAIL ' + m); } };
@@ -19,5 +20,6 @@ for (const l of lines) {
   if (above) ok(noted.has('up-') && OVER.includes(+above[1]), `nobody can ever find "${l.name}" (${l.id})`); else if (l.id.startsWith('odd-')) ok(gen.includes(`'${l.id.slice(4)}'`), `nobody makes the mistake "${l.name}" (${l.id})`); else if (!family) ok(LOOKED_AT.has(l.id) || noted.has(l.id), `nobody can ever find "${l.name}" (${l.id})`);
 }
 for (const a of OVER) ok(at.has('up-' + a), `area ${a} has such a hall, and no line for it`);
+for (const a of DIPS) ok(at.has('dip-' + a), `area ${a} has such a pool, and no line for it`); for (const id of at.keys()) { const m = /^dip-(\d+)$/.exec(id); if (m) ok(DIPS.includes(+m[1]), `there is no such pool in area ${m[1]}, and a line for it (${id})`); }
 console.log(`${lines.length} lines in ${GROUPS.length} groups; ${fails ? fails + ' FAILED' : 'list: ok'}`);
 process.exit(fails ? 1 : 0);
