@@ -226,7 +226,7 @@ const FIXED: Record<string, (b: MB, p: PropParams) => void> = {
     // what is left of the cloth: threads as thick as ropes, and between some of them there is still something
     for (let i = 0; i < 30; i++) { const top = i % 3 !== 1, x = (h(i, 21) - 0.5) * (w - 0.8), l = 0.1 + 0.5 * h(i, 22) * h(i, 23), s = top ? -1 : 1, y = top ? H - 0.03 : 0.03, n = 2 + Math.floor(h(i, 26) * 4), z = -0.21; for (let k = 0; k < n; k++) { const X = x + (k - (n - 1) / 2) * 0.034, L = l * (0.45 + 0.55 * h(i * 7 + k, 24)), a = (h(i * 5 + k, 25) - 0.5) * 0.24; b.mat(M.pFabric, k & 1 ? 0xb79a63 : 0xa88a55).tube(curve([[X, y, z], [X + a * L * 0.4, y + s * L * 0.5, z - 0.02], [X + a * L * 1.6, y + s * L, z - 0.03 + 0.05 * h(i + k, 27)]], 4), (t) => 0.013 * (1 - 0.6 * t), 6); } }
     b.occBox(0, H / 2, 0, w, H, BAR.d, { light: false }); for (let x = BAR.every - w / 2; x < w / 2 - 0.1; x += BAR.every) b.occBox(x, H / 2, 0, BAR.w, H, BAR.d, { solid: false });
-    const I = num(p, 'i', 1.5), J = num(p, 'j', 60); b.lightRect([0, H / 2, -1.04], [w / 2 - 0.1, 0, 0], [0, H / 2 - 0.1, 0], [I, I, I], BARS, 17); if (J) b.lightRect([-1.7, H - 0.35, -0.98], [0.26, 0, 0], [0, 0.17, 0.19], [J, J, J], BARS, 15);
+    /* what comes in from everywhere, and one lamp out there that is small enough for the bars to throw a shadow */ const I = num(p, 'i', 1.5), J = num(p, 'j', 18000); b.lightRect([0, H / 2, -1.04], [w / 2 - 0.1, 0, 0], [0, H / 2 - 0.1, 0], [I, I, I], BARS, 17); if (J) b.lightRect([-1.7, H - 0.35, -0.98], [0.035, 0, 0], [0, 0.022, 0.026], [J, J, J], BARS, 15);
   },
   // what holds the corners together
   post: (b) => { b.mat(M.pWood, 0xb08a5a).box(0, DEN.h / 2, 0, 0.34, DEN.h, 0.34, { b: 0.012, skip: 'yY', grain: 'y' }); b.occBox(0, DEN.h / 2, 0, 0.34, DEN.h, 0.34); },
@@ -236,7 +236,7 @@ const FIXED: Record<string, (b: MB, p: PropParams) => void> = {
   wool: (b, p) => wool(b, num(p, 'w', 3), num(p, 'h', 3.4), num(p, 'i', 1), true),
   screws: (b, p) => { const n = num(p, 'n', 3), w = num(p, 'w', 4); for (let i = 0; i < n; i++) screw(b, ((i + 0.5) / n - 0.5) * w, 0, 40 + i * 63, true); },
   // on the ceiling, which is where they come from
-  lamp: (b, p) => { const l = num(p, 'l', 1.5), I = num(p, 'i', 230), k = hex(LIGHT_COLORS[3]); b.mat(M.pPlastic, 0x1b1a18); for (const s of [-1, 1]) b.tube(curve([[s * 0.05, 0, 0], [s * 0.022, -l * 0.3, 0.012 * s], [-s * 0.012, -l * 0.7, 0], [s * 0.01, -l, 0]], 4), 0.0055, 6); b.mat(M.pMetal, BRASS).cyl([0, -l - 0.09, 0], [0, -l, 0], 0.026, 0.022, 14); b.emit(X_EMIT, 0xffdca6, 15).sphere(0, -l - 0.14, 0, 0.05, 0.062, 0.05, 16); b.lightSphere([0, -l - 0.15, 0], 0.09, [k[0] * I, k[1] * I, k[2] * I], 0, 15); },
+  lamp: (b, p) => { const l = num(p, 'l', 1.5), I = num(p, 'i', 45), k = hex(LIGHT_COLORS[3]); b.mat(M.pPlastic, 0x1b1a18); for (const s of [-1, 1]) b.tube(curve([[s * 0.05, 0, 0], [s * 0.022, -l * 0.3, 0.012 * s], [-s * 0.012, -l * 0.7, 0], [s * 0.01, -l, 0]], 4), 0.0055, 6); b.mat(M.pMetal, BRASS).cyl([0, -l - 0.09, 0], [0, -l, 0], 0.026, 0.022, 14); b.emit(X_EMIT, 0xffdca6, 15).sphere(0, -l - 0.14, 0, 0.05, 0.062, 0.05, 16); b.lightSphere([0, -l - 0.15, 0], 0.09, [k[0] * I, k[1] * I, k[2] * I], 0, 15); },
 };
 defProp('denbars', (b, p) => { b.tess = 0.5; FIXED[String(p.k ?? 'bars')](b, p); });
 /** and what is not always there, or not always as it was */
