@@ -18,7 +18,7 @@ const W = 8, D = 6, OUT = 1, plain = { ident: false };
 
 export const CHAMBER: AttractorDef[] = [
   {
-    id: 'den', name: 'LOUDSPEAKER', biome: MALL, w: W, h: D + OUT, note: 13, revs: 5, thing: ['denseat', 'slip', 'flightcase', 'loudbox', 'bandseats', 'band', 'bandpart', 'bandtape'],
+    id: 'den', name: 'LOUDSPEAKER', biome: MALL, w: W, h: D + OUT, note: 13, revs: 5,
     build(g, R, x, z, rev, r) {
       const S = new Site(g, R, x, z, r).skin(M.ply, M.ply, M.ply, DEN.h * 100).rect(0, 0, W, D + OUT), s = g.s, v = Math.min(4, rev % 1000), put = (type: string, X: number, Z: number, yaw: number, p: PropParams, o?: Opt): PropInst => S.at(type, W / 2 + X / CELL, OUT + Z / CELL, yaw, p, o);
       S.each(0, 0, W, OUT, (c) => { s.floorH[c] = -20; s.ceilH[c] = 900; s.fMat[c] = s.wMat[c] = s.cMat[c] = M.nothing; }).mark(0, 0, W, OUT + 1); R.mood = 'den'; R.light = { px: 9, pz: 9, ox: 0, oz: 0, type: 'none', rot: 0, int: 0, col: 3 };

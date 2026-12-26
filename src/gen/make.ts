@@ -163,16 +163,18 @@ export function pastOf(s: Sheet, cut: { stamp: Stamp; tx: number; tz: number }[]
 }
 /** the landmark room as it is on the days when nobody has brought the thing in */
 export function vacate(s: Sheet, target: number): KinSpec | null {
-  const def = ATTRACTORS[s.tags.attractor as string], room = s.tags.attractorRoom as number, a = s.anchors[0]; if (!def?.thing || !a) return null; const cells: number[] = []; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room) cells.push(c);
+  const def = ATTRACTORS[s.tags.attractor as string], room = s.tags.attractorRoom as number, a = s.anchors[0]; if (!def?.thing || !a) return null; const cells: number[] = []; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room) cells.push(c); if (cells.some((c) => outside(s, c))) return null;
   const stamp = extractStamp(s, cells, room), thing = new Set(def.thing), out = new Set(stamp.props.filter((p) => p.ident && thing.has(p.type))); if (!out.size) return null; stamp.props = stamp.props.filter((p) => !out.has(p)).map((p) => ({ ...p, ident: false })); const F = stamp.room!;
   if (s.deep) stamp.cells = stamp.cells.map((c) => (hollow(s, c.z * s.w + c.x) ? { ...c, f: F.floor, c: F.floor + F.ceil, fm: F.fm, cm: F.cm, wm: F.wm } : c)); // and an opening has never been one
   const gone = new Set<number>(); for (const p of out) for (const c of p.cells) if (s.room[c] === room) gone.add(c); return { stamp, target, anchor: -1, x: a.x, z: a.z, yaw: a.yaw, gone: [...gone].map((c) => [c % s.w, (c / s.w) | 0]) };
 }
 /** the hall that is dark as long as nobody is in it, or -1 */
 export const asleep = (s: Sheet): number => s.rooms.find((R) => R.hall?.sense)?.id ?? -1;
+/** it is not part of the room any more, only what one sees from there. A copy would have nothing in its place */
+const outside = (s: Sheet, c: number): boolean => s.fMat[c] === M.nothing && !hollow(s, c);
 /** bad light stays where it is, and so do stairs, and what there is somebody behind. No use asking for a copy of such a room */
 export function bound(s: Sheet, room: number): boolean {
-  if (s.rooms.some((R) => R.id === room && R.hall?.sense) || (s.cabin && (s.cabin.room === room || s.room[inFront(s, s.cabin)] === room)) || s.rotor?.room === room || s.props.some((p) => (p.type === 'frosted' || p.p.glim) && s.room[p.cells[0]] === room)) return true; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room && (s.tilt[c] || s.cMat[c] === M.foilCeil /* there is one sun */)) return true; return false;
+  if (s.rooms.some((R) => R.id === room && R.hall?.sense) || (s.cabin && (s.cabin.room === room || s.room[inFront(s, s.cabin)] === room)) || s.rotor?.room === room || s.props.some((p) => (p.type === 'frosted' || p.p.glim) && s.room[p.cells[0]] === room)) return true; for (let c = 0; c < s.open.length; c++) if (s.open[c] && s.room[c] === room && (s.tilt[c] || s.cMat[c] === M.foilCeil /* there is one sun */ || outside(s, c))) return true; return false;
 }
 /** the four cells in front of the door that was copied, the nearest one first */
 function ahead(k: KinSpec, T: Iso): [number, number][] { const x = Math.floor(isoPX(T, k.x / CELL, k.z / CELL)), z = Math.floor(isoPZ(T, k.x / CELL, k.z / CELL)), a = -Math.round(Math.sin(k.yaw)), b = Math.round(Math.cos(k.yaw)), dx = rotVX(T.k, a, b), dz = rotVZ(T.k, a, b); return [1, 2, 3, 4].map((i) => [x + Math.round(dx) * i, z + Math.round(dz) * i]); }
