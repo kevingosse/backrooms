@@ -15,17 +15,17 @@ const shade = (b: MB, x: number, z: number, w: number, l: number, k: number, y =
 /** lumps everywhere, about so far apart */
 const lumps = (x: number, y: number, z: number, k: number): number => Math.sin(x * k + 1.3 * Math.sin(z * k * 0.7)) * Math.sin(y * k * 1.1 + 0.8 * Math.sin(x * k * 0.6 + 2)) * Math.sin(z * k * 0.95 + 1.1 * Math.sin(y * k * 0.8 + 1));
 
-/** a pigeon that sits, and looks along -z. turn: which way it looks (degrees). c: 0 the usual one, 1 white, 2 brown */
-function pigeon(b: MB, turn: number, c: number, res = 0.0083): void {
-  const [coat, wing, bar, neckA, neckB, top] = [[0x8d939e, 0xabb1b9, 0x34363d, 0x3f7a62, 0x72507c, 0x565d6b], [0xeceae2, 0xf3f1ea, 0xe6e3da, 0xefece4, 0xe9e5dc, 0xf1efe8], [0x8c6a55, 0xb09079, 0x5b4033, 0x7a4f45, 0x94604f, 0x6d4d40]][c], T = (turn * Math.PI) / 180, C = Math.cos(T), S = Math.sin(T), Z0 = -0.088;
+/** a pigeon that sits, and looks along -z. turn: which way it looks (degrees). c: 0 the usual one, 1 white, 2 brown. 3: larger, black, and not a pigeon */
+export function pigeon(b: MB, turn: number, c: number, res = 0.0083): void {
+  const [coat, wing, bar, neckA, neckB, top] = [[0x8d939e, 0xabb1b9, 0x34363d, 0x3f7a62, 0x72507c, 0x565d6b], [0xeceae2, 0xf3f1ea, 0xe6e3da, 0xefece4, 0xe9e5dc, 0xf1efe8], [0x8c6a55, 0xb09079, 0x5b4033, 0x7a4f45, 0x94604f, 0x6d4d40], [0x111215, 0x18191e, 0x0a0a0c, 0x10141d, 0x16111c, 0x0d0d10]][c], T = (turn * Math.PI) / 180, C = Math.cos(T), S = Math.sin(T), Z0 = -0.088;
   const inHead = (x: number, z: number): [number, number] => { const q = z - Z0; return [x * C + q * S, -x * S + q * C + Z0]; }, wings = (x: number, y: number, z: number): number => { const e = Math.abs(x); return ell(e, y - 0.18 * (z - 0.03), z, [0.052, 0.086, 0.045], [0.0165, 0.044, 0.118]); };
   b.mat(M.pTrim, 0xffffff).sdf((x, y, z) => {
     let d = cap(x, y, z, [0, 0.083, -0.045], [0, 0.07, 0.075], 0.062, 0.036); d = smin(d, ell(x, y, z, [0, 0.07, -0.02], [0.062, 0.066, 0.092]), 0.02); d = smin(d, wings(x, y, z), 0.008); d = smin(d, rbox(x, y + 0.14 * (z - 0.17), z, [0, 0.056, 0.17], [0.034 + 0.05 * (z - 0.12), 0.0065, 0.066], 0.006), 0.02);
     d = smin(d, cap(x, y, z, [0, 0.118, -0.068], [0, 0.168, Z0], 0.0425, 0.0245), 0.028); const [X, Z] = inHead(x, z); d = smin(d, ell(X, y, Z, [0, 0.186, Z0 - 0.0095], [0.0205, 0.0215, 0.0265]), 0.014); return d + 0.0009 * Math.sin(z * 260 + Math.abs(x) * 90) * step(0.03, 0.05, Math.abs(x));
   }, [-0.082, -0.004, -0.15], [0.082, 0.222, 0.248], res, { ao: 0.03, color: (x, y, z) => {
     if (y > 0.108 && z < -0.02) { const h = step(0.158, 0.176, y); return mix(mix(neckB, neckA, clamp(step(0.118, 0.156, y + 0.011 * Math.sin(x * 74 + 1) * Math.cos(z * 58)) + 0.1 * Math.sin(x * 190 + y * 130) * Math.sin(z * 170 - y * 90), 0, 1)), top, h); } if (wings(x, y, z) < 0.004 && z > -0.055) { const q = y * 0.6 + z; return c !== 1 && ((q > 0.118 && q < 0.1315) || (q > 0.152 && q < 0.166)) ? bar : wing; } return z > 0.205 ? bar : mix(coat, top, step(0.1, 0.02, z) * step(0.05, 0.02, y) * 0.3); } });
-  const o = (x: number, y: number, z: number): V3 => { const q = z - Z0; return [x * C - q * S, y, x * S + q * C + Z0]; }; b.mat(M.pPlastic, 0x4a4744).cyl(o(0, 0.1835, -0.1195), o(0, 0.1775, -0.1415), 0.0058, 0.0021, 9); b.mat(M.pTrim, 0xe8e4da); { const q = o(0, 0.1872, -0.1225); b.sphere(q[0], q[1], q[2], 0.0056, 0.0036, 0.0052, 8); }
-  for (const s of [-1, 1]) { const q = o(s * 0.0162, 0.1885, -0.1045); b.emit(X_EYE, 0xd4581c, 0.0062 * 160).sphere(q[0], q[1], q[2], 0.0062, 0.0062, 0.0062, 9); }
+  const o = (x: number, y: number, z: number): V3 => { const q = z - Z0; return [x * C - q * S, y, x * S + q * C + Z0]; }; if (c === 3) b.mat(M.pPlastic, 0x141314).cyl(o(0, 0.1855, -0.1125), o(0, 0.183, -0.143), 0.0112, 0.0085, 10).cyl(o(0, 0.183, -0.143), o(0, 0.1735, -0.1715), 0.0085, 0.0018, 10); else b.mat(M.pPlastic, 0x4a4744).cyl(o(0, 0.1835, -0.1195), o(0, 0.1775, -0.1415), 0.0058, 0.0021, 9); b.mat(M.pTrim, 0xe8e4da); if (c !== 3) { const q = o(0, 0.1872, -0.1225); b.sphere(q[0], q[1], q[2], 0.0056, 0.0036, 0.0052, 8); }
+  for (const s of [-1, 1]) { const q = o(s * 0.0162, 0.1885, -0.1045); b.emit(X_EYE, c === 3 ? 0x4a3322 : 0xd4581c, 0.0062 * 160).sphere(q[0], q[1], q[2], 0.0062, 0.0062, 0.0062, 9); }
 }
 
 /** PIGEONHOLES. For the post, one for everybody */

@@ -298,7 +298,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.dropped(t); this.tread(t); this.fanned(t); this.hauled(t); this.climbed(t); this.drowned(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.called(t); this.dropped(t); this.tread(t); this.fanned(t); this.hauled(t); this.climbed(t); this.drowned(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -563,6 +563,14 @@ export class Sound {
     const G = this.G, S = this.S, r = S.r; for (const e of G.fans.heard.splice(0)) {
       const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z), q = t + 0.02 + r.range(0, 0.05); sp.until = G.time + 3; o.gain.value = 1 / (1 + d * 0.3); sp.send.gain.value = 0.35; sp.lp.frequency.value = 7000;
       S.noise(o, q, { f: 2300 * r.range(0.9, 1.1), q: 3, g: 0.07 * e.v, a: 0.0006, d: 0.012 }); S.tone(o, q, { f: 700, f2: 520, g: 0.03 * e.v, a: 0.0008, d: 0.02 }); S.tone(o, q + 0.05, { type: 'triangle', f: 92, f2: 124, g: 0.022 * e.v, a: 0.5, d: 1.3 }); S.noise(o, q + 0.05, { f: 340, f2: 470, q: 0.7, g: 0.026 * e.v, a: 0.5, d: 1.4 });
+    }
+  }
+  /** a small house, whose door turns, and somebody who has come out of it */
+  private called(t: number): void {
+    const G = this.G, S = this.S, r = S.r; for (const e of G.hourly.heard.splice(0)) {
+      const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z), q = t + 0.02; sp.until = G.time + 3; o.gain.value = 1 / (1 + d * 0.22); sp.send.gain.value = 0.5; sp.lp.frequency.value = 8000;
+      if (e.k === 'door') { S.creak(o, q, 0.028, r.range(620, 780)); for (let i = 0; i < 7; i++) S.noise(o, q + 0.1 + i * 0.13, { f: 3100, q: 5, g: 0.016, a: 0.0006, d: 0.008 }); S.noise(o, q + 1.06, { f: 1500, q: 2, g: 0.06, a: 0.0008, d: 0.018 }); S.tone(o, q + 1.06, { f: 520, f2: 410, g: 0.03, a: 0.001, d: 0.04 }); }
+      else { S.speak(o, q, 'u', 392, 0.075, { rate: 0.2, breath: 0.12, fall: 0.02 }); S.speak(o, q + 0.34, 'u', 311, 0.075, { rate: 0.34, breath: 0.12, fall: 0.06 }); S.noise(o, q - 0.004, { f: 1250, q: 1.6, g: 0.03, a: 0.002, d: 0.03 }); S.noise(o, q + 0.335, { f: 1100, q: 1.6, g: 0.03, a: 0.002, d: 0.03 }); }
     }
   }
   /** who goes about in the room below those on the ceiling, and who is up there when they are not (game/aloft.ts) */

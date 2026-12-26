@@ -41,6 +41,8 @@ const LATER: Record<string, [string, (p: PropParams) => PropParams | null]> = {
   shadowhook: ['shade', (p) => { const n = Number(p.n ?? 4), on = Number(p.on ?? 11); for (let i = 0; i < n; i++) if (!((on >> i) & 1)) return { on: on | (1 << i) }; return null; }],
   hotdog: ['roll', (p) => (p.v ? null : { v: 1 })], waxes: ['shorter', (p) => (p.v ? null : { v: 1 })], steelspring: ['summer', (p) => (p.v ? null : { v: 1 })], trunktree: ['autumn', (p) => (p.v ? null : { v: 1 })], familytree: ['fewer', (p) => (p.v ? null : { v: 1 })], bunkbed: ['below', (p) => (p.v ? null : { v: 1 })], sleepers: ['sleepless', (p) => (p.v ? null : { v: 1 })],
   sleepbats: ['night', (p) => (p.v ? null : { v: 1 })], tongueshoes: ['step', (p) => (p.v ? null : { v: 1 })], deskmouse: ['mouse', (p) => (p.mz ? null : { mx: -0.05, mz: -0.2, turn: 7 })], pigeonholes: ['post', (p) => (Number(p.n ?? 10) < 2 ? null : { n: 1 })], vacuum: ['nose', (p) => ({ turn: -Number(p.turn ?? 24) })],
+  // and of the fifth
+  footbath: ['plug', (p) => (p.v ? null : { v: 1 })], hedgehog: ['shy', (p) => (p.v ? null : { v: 1 })], wingchair: ['awake', (p) => (p.v ? null : { v: 1 })], crowbar: ['orders', (p) => (p.v ? null : { v: 1 })], stilllife: ['eaten', (p) => (p.v ? null : { v: 1 })], leek: ['worse', (p) => (p.v ? null : { v: 1 })], countsheep: ['still', (p) => (p.v ? null : { v: 1, n: Number(p.n ?? 4013) + 3 })], posterbed: ['posters', (p) => ({ i: (Number(p.i ?? 0) + 1) % 7 })],
 };
 
 /** the kind of chair that would be there */
