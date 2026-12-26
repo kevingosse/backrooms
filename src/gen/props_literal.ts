@@ -33,12 +33,12 @@ defProp('levelsteps', (b, p) => {
   }
   b.mat(M.pWood, rail); const y = up + 0.83, prof: [number, number][] = [[-0.03, -0.028], [-0.034, -0.01], [-0.032, 0.008], [-0.018, 0.024], [0, 0.029], [0.018, 0.024], [0.032, 0.008], [0.034, -0.01], [0.03, -0.028]]; for (let i = 0; i + 1 < prof.length; i++) { const [z0, y0] = prof[i], [z1, y1] = prof[i + 1]; b.quad([w / 2 - 0.02, y + y0, -0.055 + z0], [-w / 2 + 0.02, y + y0, -0.055 + z0], [-w / 2 + 0.02, y + y1, -0.055 + z1], [w / 2 - 0.02, y + y1, -0.055 + z1]); } b.quad([-w / 2 + 0.02, y - 0.028, -0.085], [w / 2 - 0.02, y - 0.028, -0.085], [w / 2 - 0.02, y - 0.028, -0.025], [-w / 2 + 0.02, y - 0.028, -0.025]);
   for (const s of [-1, 1]) { b.push(s * (w / 2 - 0.02), up, -0.06); b.mat(M.pWood, rail).box(0, 0.44, 0, 0.09, 0.88, 0.09, { b: 0.004 }).box(0, 0.05, 0, 0.106, 0.1, 0.106, { b: 0.004 }).box(0, 0.895, 0, 0.116, 0.03, 0.116, { b: 0.006 }); b.sphere(0, 0.952, 0, 0.047, 0.047, 0.047, 16); b.pop(); b.occBox(s * (w / 2 - 0.02), up + 0.45, -0.06, 0.09, 0.9, 0.09); }
-  shade(b, 0, -d / 2, w / 2 + 0.12, d / 2 + 0.16, 6); b.occBox(0, up / 2, -d / 2 - 0.02, w, up, d); b.occBox(0, up + 0.45, -0.06, w, 0.9, 0.05, { light: false });
+  shade(b, 0, -d / 2 - 0.08, w / 2 + 0.05, d / 2 + 0.08, 7); b.occBox(0, up / 2, -d / 2 - 0.02, w, up, d); b.occBox(0, up + 0.45, -0.06, w, 0.9, 0.05, { light: false });
 });
 
 /** GOLF COURSE. It has 18 holes, and the grass is very short */
 defProp('golfgreen', (b, p) => {
-  const L = 2.16, T = 0.085, nx = 6, nz = 3, w = L / nx, l = L / nz, R = 0.054, N = 24, high = num(p, 'h', 1.35); b.tess = 0.3; const cols = [0xc8281e, 0xe9c02c, 0xf0ede4, 0x2a5f9e];
+  const L = 2.03, T = 0.085, nx = 6, nz = 3, w = L / nx, l = L / nz, R = 0.054, N = 24, high = num(p, 'h', 1.35); b.tess = 0.3; const cols = [0xc8281e, 0xe9c02c, 0xf0ede4, 0x2a5f9e];
   // as if somebody had cut it out: grass, earth, and what is under that
   b.mat(M.pWool, 0x3d2c1e).tri(); for (let i = 0; i < 4; i++) { b.push(0, 0, 0, i * 90); b.surf(26, 2, (u, v) => { const x = L / 2 - u * L; return [x, v * (T - 0.012), -L / 2 + 0.004 + (1 - v) * 0.008 + 0.005 * Math.sin(x * 21 + i * 2) + 0.004 * Math.sin(x * 57 + v * 5)]; }); b.mat(M.turf, 0xffffff).tri().surf(26, 1, (u, v) => { const x = L / 2 - u * L; return [x, T - 0.014 + v * 0.014, -L / 2 + 0.003 * Math.sin(x * 40 + i) - (1 - v) * 0.004 + v * 0.004]; }); b.mat(M.pWool, 0x3d2c1e).tri(); b.pop(); }
   for (let k = 0; k < 18; k++) {

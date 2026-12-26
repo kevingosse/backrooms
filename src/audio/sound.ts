@@ -176,6 +176,43 @@ export const NOISES: Record<string, { near: number; y: number; f: (S: Synth, o: 
   // it has only just been put there
   bootcar: { near: 4.6, y: 0.8, f: (S, o, t) => { const r = S.r; S.tone(o, t, { f: r.range(1700, 2700), g: 0.02, a: 0.0006, d: 0.035 }); S.noise(o, t, { f: 3100, q: 3, g: 0.025, a: 0.0006, d: 0.007 }); return r.range(1.2, 6); } },
   fanstand: { near: 5.6, y: 1.2, f: (S, o, t) => { S.air(o, t, { f: 420, q: 0.5, g: 0.026 }, 1.3); S.air(o, t, { type: 'highpass', f: 2600, q: 0.5, g: 0.003 }, 1.3); S.hum(o, t, { type: 'triangle', f: 96, g: 0.009 }, 1.3); if (S.r.chance(0.18)) S.noise(o, t + S.r.next(), { f: 1900, q: 4, g: 0.018, a: 0.0008, d: 0.01 }); return 1.3; } },
+  // --- the fifth lot. It whistles until somebody comes, and then it has not whistled
+  lipkettle: { near: 15, y: 1.05, f: (S, o, t, _p, n) => { const r = S.r; if (n.d < 2.5) { if (!n.v) { n.v = 1; S.tone(o, t, { f: 1210, f2: 560, g: 0.05, a: 0.02, d: 0.34 }); S.noise(o, t + 0.1, { f: 900, f2: 500, q: 1.2, g: 0.04, a: 0.05, d: 0.3 }); } return 0.5; } if (n.v && n.d < 6.5) return 0.5; n.v = 0; for (let i = 0; i < 5; i++) S.tone(o, t + i * 0.18, { f: 1210 + 26 * Math.sin((n.k * 5 + i) * 1.9) + r.range(-6, 6), g: 0.05, a: 0.07, d: 0.16 }); S.noise(o, t, { f: 1350, q: 5, g: 0.03, a: 0.3, d: 0.6 }); return n.k % 6 === 5 ? 1.5 : 0.9; } },
+  // the mice like it
+  wallcheese: { near: 3, y: 0.9, f: (S, o, t) => { const r = S.r, m = 4 + r.int(7); for (let i = 0; i < m; i++) S.noise(o, t + i * 0.074, { f: r.range(2400, 3400), q: 3, g: 0.045, a: 0.0008, d: 0.014 }); if (r.chance(0.3)) S.tone(o, t + m * 0.074 + 0.3, { f: 3500, f2: 4400, g: 0.007, a: 0.012, d: 0.05 }); return r.range(1.4, 6); } },
+  footbath: { near: 4.2, y: 0.6, f: (S, o, t, p) => { const r = S.r; if (p.v) { S.bubbles(o, t, 4 + r.int(4), 0.8, 0.03); if (r.chance(0.3)) S.noise(o, t + 0.9, { f: 380, f2: 1250, q: 2.4, g: 0.05, a: 0.4, d: 0.25 }); return r.range(1.3, 3.4); } S.drip(o, t, 0.05); return r.range(1.6, 5); } },
+  // whoever sits on it stays where they are
+  eightlegs: { near: 3.4, y: 0.4, f: (S, o, t) => { const r = S.r; S.creak(o, t, 0.035, r.range(190, 320)); if (r.chance(0.3)) S.noise(o, t + 0.5, { f: 1500, q: 3, g: 0.03, a: 0.001, d: 0.02 }); return r.range(6, 17); } },
+  hedgehog: { near: 3.2, y: 0.4, f: (S, o, t, p) => { const r = S.r; if (p.v) return 5; for (let i = 0, m = 2 + r.int(4); i < m; i++) S.noise(o, t + i * 0.19, { type: 'lowpass', f: r.range(700, 1100), q: 1.2, g: 0.045, a: 0.05, d: 0.07 }); if (r.chance(0.5)) S.noise(o, t + 1.2, { type: 'highpass', f: 2600, q: 0.6, g: 0.02, a: 0.08, d: 0.25 }); return r.range(2.6, 8); } },
+  // feathers
+  wingchair: { near: 3.8, y: 0.9, f: (S, o, t, p) => { const r = S.r, k = p.v ? 1.7 : 1; for (let i = 0, m = 1 + r.int(3); i < m; i++) S.noise(o, t + i * 0.16, { type: 'highpass', f: r.range(1900, 3000), q: 0.6, g: 0.02 * k, a: 0.07, d: r.range(0.1, 0.24) }); if (p.v && r.chance(0.3)) for (let i = 0; i < 3; i++) S.noise(o, t + 0.7 + i * 0.21, { f: 460, f2: 260, q: 0.8, g: 0.09, a: 0.05, d: 0.13 }); return r.range(3, 9); } },
+  // small glasses, and claws on the wood. When somebody orders for all of them they are quiet
+  crowbar: { near: 5.5, y: 1.25, f: (S, o, t, p) => {
+    const r = S.r; if (p.v) return 5; if (r.chance(0.3)) { const f = r.pick([2350, 2720, 3080]); S.tone(o, t, { f, g: 0.022, a: 0.001, d: 0.22 }); S.tone(o, t, { f: f * 2.7, g: 0.006, a: 0.001, d: 0.07 }); return r.range(1.6, 5); }
+    if (r.chance(0.35)) { const m = 9 + r.int(5); for (let i = 0; i < m; i++) { const e = Math.sin((Math.PI * (i + 0.7)) / (m + 0.4)); S.noise(o, t + i * 0.026, { f: 1150, q: 1.6, g: 0.075 * e, a: 0.002, d: 0.02 }); S.tone(o, t + i * 0.026, { type: 'sawtooth', f: 330 - i * 5, g: 0.014 * e, a: 0.002, d: 0.021 }); } return r.range(2.4, 8); }
+    for (let i = 0, m = 2 + r.int(4); i < m; i++) S.noise(o, t + i * 0.09, { f: 2600, q: 2.5, g: 0.03, a: 0.0008, d: 0.01 }); return r.range(1.4, 5);
+  } },
+  // they write down what one does, until one comes to have a look
+  pupil: { near: 4.2, y: 0.75, f: (S, o, t, _p, n) => { const r = S.r; if (n.d < 1.7) return 0.8; for (let i = 0, m = 3 + r.int(6); i < m; i++) S.noise(o, t + i * 0.15 + r.range(0, 0.05), { type: 'highpass', f: r.range(2700, 3800), q: 0.7, g: 0.026, a: 0.02, d: r.range(0.04, 0.1) }); return r.range(1.5, 4); } },
+  // somebody counts, and never gets as far as they have got
+  countsheep: { near: 6.5, y: 0.9, f: (S, o, t, _p, n) => { const k = n.k % 12; if (k > 9) return 3.4; if (k === 9) { S.noise(o, t, { f: 420, f2: 980, q: 1, g: 0.05, a: 0.9, d: 0.3 }); S.noise(o, t + 1.25, { f: 860, f2: 330, q: 0.9, g: 0.06, a: 0.15, d: 1.2 }); return 3.6; } S.speak(o, t, COUNT[k], 116 - k * 3, 0.12, { rate: 0.17 + k * 0.012, breath: 0.6, fall: 0.35 }); return 2.1 + k * 0.17; } },
+  carpool: { near: 5, y: 0.7, f: (S, o, t) => { const r = S.r; S.noise(o, t, { f: 340, f2: 620, q: 1, g: 0.05, a: 0.4, d: 0.6 }); if (r.chance(0.4)) S.drip(o, t + 0.5, 0.045); return r.range(1.5, 3.4); } },
+  // the gong they have at airports, but as a tune, and it goes round and round as well
+  bagcarousel: { near: 9, y: 1.7, f: (S, o, t, _p, n) => {
+    const B = 1.56, k = n.k % 8, c = [261.6, 261.6, 349.2, 261.6, 392, 392, 349.2, 261.6][k], up = [[4, 2, 0], [7, 4, 2], [9, 5, 0], [7, 4, 0], [11, 7, 5], [5, 2, -1], [9, 5, 9], [4, 0, -99]][k];
+    S.tone(o, t, { type: 'triangle', f: c / 2, g: 0.04, a: 0.03, d: 0.3 }); for (const b of [1, 2]) for (const q of [1, 1.26, 1.5]) S.tone(o, t + (b * B) / 3, { type: 'triangle', f: c * q, g: 0.011, a: 0.02, d: 0.16 });
+    up.forEach((q, i) => { if (q > -50) for (const [m, g] of [[1, 0.03], [2, 0.013], [3.01, 0.005]]) S.tone(o, t + (i * B) / 3, { f: 523.2 * Math.pow(2, q / 12) * m * (1 + 0.004 * Math.sin(n.k * 2.1 + i)), g, a: 0.04, d: 0.4 }); }); if (k === 5) S.creak(o, t + 0.6, 0.02, 240); return B;
+  } },
+  salesail: { near: 5, y: 1.6, f: (S, o, t) => { const r = S.r; S.noise(o, t, { type: 'lowpass', f: 560, q: 0.8, g: 0.09, a: 0.05, d: 0.2 }); if (r.chance(0.6)) S.noise(o, t + 0.27, { type: 'lowpass', f: 420, q: 0.8, g: 0.06, a: 0.05, d: 0.24 }); if (r.chance(0.35)) S.creak(o, t + 0.8, 0.045, r.range(140, 210)); return r.range(2.2, 6.5); } },
+  // it is eight o'clock, and all of them have to be somewhere
+  jamtoast: { near: 3.8, y: 0.2, f: (S, o, t) => { const r = S.r, f = r.pick([1480, 1720, 1960, 2210]); S.hum(o, t, { type: 'triangle', f: 210, g: 0.004 }, 1); if (r.chance(0.45)) for (let i = 0, m = r.pick([1, 1, 2, 3]); i < m; i++) for (const q of [1, 1.26]) S.tone(o, t + 0.1 + i * 0.21, { type: 'triangle', f: f * q, g: 0.02, a: 0.008, d: m === 1 ? 0.4 : 0.11 }); return 0.98; } },
+  tubetrain: { near: 5.5, y: 0.6, f: (S, o, t, _p, n) => { const r = S.r; S.hum(o, t, { f: 100, g: 0.008 }, 2); S.air(o, t, { type: 'lowpass', f: 380, q: 0.6, g: 0.016 }, 2); if (n.k % 9 === 5) { S.speak(o, t + 0.3, 'ai.n e a.', 165, 0.05, { rate: 0.13, breath: 0.12, fall: 0.18 }); } else if (n.k % 9 === 7) S.noise(o, t + 0.4, { f: 520, f2: 1400, q: 1.6, g: 0.05, a: 0.5, d: 0.16 }); else if (r.chance(0.1)) S.creak(o, t + 0.5, 0.02, 420); return 1.98; } },
+  coldfront: { near: 6, y: 1.3, f: (S, o, t) => { const r = S.r, f = r.range(340, 470); S.noise(o, t, { f, f2: f * r.range(1.4, 1.9), q: 4, g: 0.055, a: 1.3, d: 1.7 }); S.noise(o, t + 1.2, { f: f * 1.7, f2: f * 1.1, q: 4, g: 0.035, a: 1, d: 1.6 }); if (r.chance(0.2)) S.tone(o, t + 1, { f: r.range(2900, 3700), g: 0.008, a: 0.001, d: 0.16 }); return 2.9; } },
+  // the weather is in it as well
+  cloudrack: { near: 5, y: 0.9, f: (S, o, t, _p, n) => { S.air(o, t, { type: 'lowpass', f: 620, q: 0.6, g: 0.022 }, 2); S.hum(o, t, { f: 200, g: 0.0035 }, 2); if (n.k % 11 === 6) { S.noise(o, t + 0.2, { type: 'lowpass', f: 130, q: 0.9, g: 0.2, a: 0.12, d: 2.2 }); S.noise(o, t + 0.75, { type: 'lowpass', f: 85, q: 0.9, g: 0.22, a: 0.3, d: 2.6 }); } return 1.98; } },
+  // it has not come all the way through yet
+  leek: { near: 5, y: 1.4, f: (S, o, t, p) => { const r = S.r; if (r.chance(0.6)) S.creak(o, t, p.v ? 0.08 : 0.055, r.range(80, 130)); for (let i = 0, m = 2 + r.int(p.v ? 8 : 4); i < m; i++) S.tone(o, t + 0.55 + r.next() * 0.6, { f: r.range(1700, 3300), g: r.range(0.004, 0.018), a: 0.0008, d: r.range(0.02, 0.07) }); return r.range(3, p.v ? 6 : 11); } },
+  cuckoo: { near: 4, y: 1.7, f: (S, o, t, _p, n) => { S.noise(o, t, { f: n.k & 1 ? 1700 : 2050, q: 3, g: 0.055, a: 0.0008, d: 0.012 }); return 0.5; } },
 };
 
 export class Sound {
