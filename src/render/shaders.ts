@@ -359,7 +359,7 @@ vec3 shafts(){
 ${all ? HELP : ''}void main(){
   o1 = vec4(0.); if(uClipOn>.5 && vClip.x<0.) discard;
   if(vM.w>.5 && hash(ivec2(gl_FragCoord.xy))>=uVeil) discard; // people come and go like haze
-  if(uSeenOn>.5){ if(texelFetch(uSeen,ivec2(floor(vAt/1.2)),0).r<.5) discard; if(uSeenOn>1.5 && vP.z<uPane.z){ float x = mix(uEye.x,vP.x,(uEye.z-uPane.z)/(uEye.z-vP.z)); if(x>uPane.x && x<uPane.y) discard; } } // rooms behind the wall must not shine through under it, nor those next door through an opening beyond which there is another place
+  if(uSeenOn>.5){ if(texelFetch(uSeen,ivec2(floor(vAt/1.2)),0).r<.5) discard; if(uSeenOn>1.5 && vP.z<uPane.z && uEye.z>uPane.z && (vP.z<uPane.z-.25 || vP.x<uPane.x-.01 || vP.x>uPane.y+.01)){ float x = mix(uEye.x,vP.x,(uEye.z-uPane.z)/(uEye.z-vP.z)); if(x>uPane.x && x<uPane.y) discard; } } // rooms behind the wall must not shine through under it, nor those next door through an opening beyond which there is another place
   float ink = 1.; int id = int(vM.x+.5), fl = int(vM.z+.5); bool stat = (fl&4)!=0, tri = (fl&2)!=0, vlit = (fl&1)!=0;
   if(stat && uEnds.y>uEnds.x && (vP.y>uEnds.y||vP.y<uEnds.x)){ float t = ((vP.y>uEnds.y ? uEnds.y : uEnds.x)-uEye.y)/(vP.y-uEye.y); vec2 q = t>0. && t<1. ? mix(uEye.xz,vP.xz,t) : uEye.xz; if(q.x>uWell.x && q.y>uWell.y && q.x<uWell.z && q.y<uWell.w) discard; } // rooms next door may be higher, but whoever looks through the opening looks into another storey. So does whoever is in it and past the end already, a few steps before they are moved
   float dist = length(vP-uEye); vec3 V = (uEye-vP)/dist;

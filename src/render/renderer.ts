@@ -83,7 +83,7 @@ function turned(A: M4, B: M4): M4 { const m = m4(), f = [1, 1, -1]; for (let i =
 export interface Level { /** if it is another place */ g?: GpuSheet; lamp?: number[]; /** how much of its light gets as far as here */ gain?: number; pose: Pose; free: Iso; vis: VisibleSet | null; folk?: Body[]; move?: Moves; cut: number[]; /** its floor is so much further up: where the cabins are is only said for this one */ rise?: number }
 
 /** what there is outside of a room of which one side is open, if that is quite another place: all of it is drawn first, and the room over it. Nothing in l: it is black out there. See game/den.ts */
-export interface Outside { /** through what one sees it: from where to where that goes in x, and at which z. Nothing of what is in here can be behind that */ pane: number[]; l: Level[]; fog: number[]; soak: number[]; gain: number; /** how high its floor is, if one can see oneself in it, and how well */ reflY: number | null; reflK: number }
+export interface Outside { /** through what one sees it: from where to where that goes in x, and at which z the room ends. What is behind that belongs to other rooms, except for the bars, which reach out by 25 cm */ pane: number[]; l: Level[]; fog: number[]; soak: number[]; gain: number; /** how high its floor is, if one can see oneself in it, and how well */ reflY: number | null; reflK: number }
 export interface FrameOpts {
   out?: Outside | null;
   /** they are under water, in the pool that goes on down, see render/plunge.ts */ dive?: Dive | null;

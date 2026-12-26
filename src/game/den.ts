@@ -141,7 +141,7 @@ export class Den {
 
   /** what there is to be seen from there, for a picture. shifts: whatever else has been moved in that place */
   view(q: Pose, shifts: (g: GpuSheet) => Moves | undefined): Outside | null {
-    const G = this.G, d = this.door, o = this.out; if (!d || this.place !== G.cur.id || !this.sky()) return null; const pane = [d.x - DEN.w / 2, d.x + DEN.w / 2, d.z - 0.12], k = o?.p.g && o.since < G.time ? strike((G.time - o.since) * 0.8) : 0; if (!o || !k) return { pane, l: [], fog: [0, 0, 0, 0], soak: [...CLEAR], gain: 1, reflY: null, reflK: 0 };
+    const G = this.G, d = this.door, o = this.out; if (!d || this.place !== G.cur.id || !this.sky()) return null; const pane = [d.x - DEN.w / 2, d.x + DEN.w / 2, d.z], k = o?.p.g && o.since < G.time ? strike((G.time - o.since) * 0.8) : 0; if (!o || !k) return { pane, l: [], fog: [0, 0, 0, 0], soak: [...CLEAR], gain: 1, reflY: null, reflK: 0 };
     const [x, z] = this.from(d, q.x, q.z), [X, Z] = this.there(o.at, x * LESS, z * LESS - OUT), y = o.at.y + UP + (q.y - d.y) * LESS, [px, pz] = this.there(o.at, 0, -OUT), n = [o.at.S, -o.at.C], move: Moves = new Map([...(shifts(o.p.g!) ?? []), ...o.own.map((i): [number, null] => [i, null])]);
     return { pane, l: [{ g: o.p.g!, lamp: G.lampsOf(o.p), gain: o.gain * k, pose: { ...q, x: X, y, z: Z, yaw: wrapPi(q.yaw - d.a + o.at.a) }, free: o.p.free, vis: o.vis, folk: this.folk(), move, cut: [n[0], 0, n[1], -(n[0] * px + n[1] * pz)] }], fog: o.fog, soak: o.soak, gain: o.gain * k, reflY: o.reflY, reflK: 0.8 };
   }
