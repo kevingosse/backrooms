@@ -11,7 +11,7 @@ const FLUSH = 0.05;
 const LOW = 0.56;
 
 export function hung(s: Sheet, m: MeshResult): Col[] {
-  const u = s.upside; if (!u) return []; const H = u.ceil / 100, low = H - BODY - 0.05, o: Col[] = [], halls = new Set(s.rooms.filter((R) => R.hall || R.kind === 'hall').map((R) => R.id)), own = new Map<number, Col[]>();
+  const u = s.upside; if (!u) return []; const H = u.ceil / 100, low = H - BODY - 0.05, o: Col[] = [], halls = new Set(s.rooms.filter((R) => R.hall || R.kind === 'hall' || R.kind === 'stairs' /* down to a part of it that lies lower */).map((R) => R.id)), own = new Map<number, Col[]>();
   m.col.forEach((c, i) => { const k = m.colOf[i]; if (c.y1 > low + 0.1) own.set(k, [...(own.get(k) ?? []), c]); });
   for (const q of m.propMeshes) {
     const p = s.props[q.prop]; if (!q.cells.some((c) => halls.has(s.room[c])) || twistAt(u, p.x, p.z)) continue; const a = (p.yaw * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), at = (x: number, z: number): [number, number] => [(x - p.x) * cs + (z - p.z) * sn, -(x - p.x) * sn + (z - p.z) * cs];
