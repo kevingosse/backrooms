@@ -100,7 +100,9 @@ export function buildFaces(s: Sheet): Face[] {
     if (!s.open[c] || (H && H[c] !== c)) continue;
     const X = x * C, Z = z * C, tl = s.tilt[c], n = tl ? slopeSteps(tl) : 0, fl = [0, 1, 2, 3].map((i) => floorC(s, c, i) / 100), ce = [0, 1, 2, 3].map((i) => ceilC(s, c, i) / 100);
     const kind = [0, 1, 2, 3].map((d) => sideKind(s, x, z, d)), rs = s.spiral && inShaft(s, c) ? s.spiral : null, slab = rs && around(x - rs.x, z - rs.z, !rs.up); // the round staircase goes through its ceiling or its floor
-    const ins = kind.map((k) => (k === E_OPEN ? 0 : h + 0.015)), rise = tl && n ? slopeRise(tl) / 100 / n : 0;
+    /** is it higher on that side (or does the ceiling come down there)? Then no light point may be in the plane of that step: which side of it it is on would be left to chance, and to how all of this is turned */
+    const step = (d: number, lid = false): boolean => { if (kind[d] !== E_OPEN) return false; const o = (z + DZ[d]) * s.w + x + DX[d], t = (d + 1) & 3, l = (d + 3) & 3, r = (d + 2) & 3; return lid ? ceilC(s, o, l) / 100 < ce[d] - 0.001 || ceilC(s, o, r) / 100 < ce[t] - 0.001 : floorC(s, o, l) / 100 > fl[d] + 0.001 || floorC(s, o, r) / 100 > fl[t] + 0.001; };
+    const away = (lid: boolean): number[] => kind.map((k, d) => (k !== E_OPEN ? h + 0.015 : step(d, lid) ? 0.015 : 0)), ins = away(false), lid = away(true), rise = tl && n ? slopeRise(tl) / 100 / n : 0;
     const unit = (a: number, b: number, q: number): V3 => { const l = q / Math.hypot(a, 1, b); return [-a * l, l, -b * l]; };
     if (rs && !rs.up) { if (slab) add({ cell: c, key: K_FLOOR * 4, o: [X, rs.rim / 100, Z + C], u: [C, 0, 0], v: [0, 0, -C], n: [0, 1, 0], nu: 9, nv: 9, iu0: 0, iu1: 0, iv0: 0, iv1: 0, mat: s.fMat[c], hf0: 0, hf1: 0, hc0: 9, hc1: 9, cut: slab }); }
     else if (!n) add({ cell: c, key: K_FLOOR * 4, o: [X, fl[3], Z + C], u: [C, fl[2] - fl[3], 0], v: [0, fl[0] - fl[3], -C], n: tl ? unit((fl[1] - fl[0]) / C, (fl[3] - fl[0]) / C, 1) : [0, 1, 0], nu: MATS[s.fMat[c]].hidden ? 2 : 9, nv: MATS[s.fMat[c]].hidden ? 2 : 9, iu0: ins[3], iu1: ins[1], iv0: ins[2], iv1: ins[0], mat: s.fMat[c], hf0: 0, hf1: 0, hc0: 9, hc1: 9 });
@@ -113,7 +115,7 @@ export function buildFaces(s: Sheet): Face[] {
       }
     }
     if (rs && rs.up) { if (slab) add({ cell: c, key: K_CEIL * 4, o: [X, rs.rim / 100, Z], u: [C, 0, 0], v: [0, 0, C], n: [0, -1, 0], nu: 5, nv: 5, iu0: 0, iu1: 0, iv0: 0, iv1: 0, mat: s.cMat[c], hf0: 9, hf1: 9, hc0: 0, hc1: 0, cut: slab }); }
-    else add({ cell: c, key: K_CEIL * 4, o: [X, ce[0], Z], u: [C, ce[1] - ce[0], 0], v: [0, ce[3] - ce[0], C], n: tl ? unit((ce[1] - ce[0]) / C, (ce[3] - ce[0]) / C, -1) : [0, -1, 0], nu: MATS[s.cMat[c]].glow ? 2 : twisted.has(s.room[c]) ? 9 : 5, nv: MATS[s.cMat[c]].glow ? 2 : twisted.has(s.room[c]) ? 9 : 5, iu0: ins[3], iu1: ins[1], iv0: ins[0], iv1: ins[2], mat: s.cMat[c], hf0: 9, hf1: 9, hc0: 0, hc1: 0 });
+    else add({ cell: c, key: K_CEIL * 4, o: [X, ce[0], Z], u: [C, ce[1] - ce[0], 0], v: [0, ce[3] - ce[0], C], n: tl ? unit((ce[1] - ce[0]) / C, (ce[3] - ce[0]) / C, -1) : [0, -1, 0], nu: MATS[s.cMat[c]].glow ? 2 : twisted.has(s.room[c]) ? 9 : 5, nv: MATS[s.cMat[c]].glow ? 2 : twisted.has(s.room[c]) ? 9 : 5, iu0: lid[3], iu1: lid[1], iv0: lid[0], iv1: lid[2], mat: s.cMat[c], hf0: 9, hf1: 9, hc0: 0, hc1: 0 });
 
     for (let d = 0; d < 4; d++) {
       const L: V3 = [X + cornerX[d] * C, 0, Z + cornerZ[d] * C];
@@ -136,7 +138,7 @@ export function buildFaces(s: Sheet): Face[] {
       const pl = postAt(s, x + cornerX[d], z + cornerZ[d]), pr = postAt(s, x + cornerX[t], z + cornerZ[t]), top = (q: number, i: number): number => (q > 1 ? Math.min(ce[i], postTop(q)) : ce[i]), flat = (y: number) => (): number => y;
       if (pl > 1 && top(pl, d) < ce[d]) add({ cell: c, key: K_CAP * 4 + d, o: [L[0] + nx * h, top(pl, d), L[2] + nz * h], u: [tx * h, 0, tz * h], v: [-nx * h, 0, -nz * h], n: [0, 1, 0], nu: 2, nv: 2, iu0: 0, iu1: 0, iv0: 0, iv1: 0, mat: MATS[s.wMat[c]].cap || s.wMat[c], hf0: 1, hf1: 1, hc0: 1, hc1: 1 });
       if (kind[d] === E_WALL) {
-        const D = slopeDir(tl), a = wl ? h : 0, b = wr ? C - h : C, ia = wl ? 0.015 : 0, ib = wr ? 0.015 : 0, q = rise && slopeTop(tl) && (D ^ d) & 1 ? C / n : 0, level = (): number => fl[D];
+        const D = slopeDir(tl), a = wl ? h : 0, b = wr ? C - h : C, ia = wl || ins[(d + 3) & 3] === 0.015 ? 0.015 : 0, ib = wr || ins[t] === 0.015 ? 0.015 : 0, q = rise && slopeTop(tl) && (D ^ d) & 1 ? C / n : 0, level = (): number => fl[D];
         if (!q) strip(K_WALL, a, b, floor, ceil, h, ia, ib); // beside the uppermost step the skirting is level again
         else if (D === t) { strip(K_WALL, a, C - q, floor, ceil, h, ia, 0); strip(K_WALL + K_RIGHT, C - q, b, floor, ceil, h, 0, ib, s.wMat[c], level); } else { strip(K_WALL, q, b, floor, ceil, h, 0, ib); strip(K_WALL + K_LEFT, a, q, floor, ceil, h, ia, 0, s.wMat[c], level); }
         continue;
@@ -149,10 +151,10 @@ export function buildFaces(s: Sheet): Face[] {
       if (kind[d] === E_OPEN) {
         if (rs) continue; // what is above or below the slab is round
         if (over(fo, floor)) {
-          if (m && (slopeDir(ot) ^ d) & 1) for (let i = 0; i < m; i++) { const q = slopeDir(ot) === t ? i : m - 1 - i, y = s.floorH[o] / 100 + (slopeRise(ot) / 100 / m) * (i + 1); strip(K_ZIG + i, (C * q) / m, (C * (q + 1)) / m, floor, flat(y), 0, 0, 0); } // a stair, seen from beside it
-          else strip(K_RISER, 0, C, floor, fo, 0, 0, 0, MATS[s.fMat[c]].riser || s.wMat[c]);
+          if (m && (slopeDir(ot) ^ d) & 1) for (let i = 0; i < m; i++) { const q = slopeDir(ot) === t ? i : m - 1 - i, y = s.floorH[o] / 100 + (slopeRise(ot) / 100 / m) * (i + 1); strip(K_ZIG + i, (C * q) / m, (C * (q + 1)) / m, floor, flat(y), 0, q ? 0 : ins[(d + 3) & 3], q === m - 1 ? ins[t] : 0); } // a stair, seen from beside it
+          else strip(K_RISER, 0, C, floor, fo, 0, ins[(d + 3) & 3], ins[t], MATS[s.fMat[c]].riser || s.wMat[c]);
         }
-        if (over(ceil, co)) strip(K_HEADER, 0, C, (a) => Math.min(co(a), ceil(a)), ceil, 0, 0, 0);
+        if (over(ceil, co)) strip(K_HEADER, 0, C, (a) => Math.min(co(a), ceil(a)), ceil, 0, lid[(d + 3) & 3], lid[t]);
         continue;
       }
       const sp = edgeSpan(s, x, z, d), lo = line(sp[0] / 100, sp[2] / 100), hi = line(sp[1] / 100, sp[3] / 100), parts = [[h, C - h, 0]]; if (!pl) parts.push([0, h, K_LEFT]); if (!pr) parts.push([C - h, C, K_RIGHT]);

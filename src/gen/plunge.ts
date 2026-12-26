@@ -36,11 +36,11 @@ export function layPlunge(g: Gen, biome: number, want?: string[]): Plunge | null
 }
 /** a, b: where it stands, y: how high (m), face: which way it looks: 0 down the steps, 1 to the right for whoever goes down them, 2 towards whoever does, 3 to the left. Always the same seed, for it is always the same one */
 function furnish(g: Gen, P: Plunge): void {
-  let n = 0; const s = g.s, put = (type: string, a: number, b: number, y: number, face: number, p: PropParams = {}): void => { const [x, z] = pointOf(P, a, b); addProp(s, type, x, y, z, (((P.d + face) * 90) % 360 + 360) % 360, p, { seed: 4100 + n++ }); }, low = -DEEP / 100, wall = 0.005 / CELL;
+  let n = 0; const s = g.s, put = (type: string, a: number, b: number, y: number, face: number, p: PropParams = {}): void => { const [x, z] = pointOf(P, a, b); addProp(s, type, x, y, z, (((P.d + face) * 90) % 360 + 360) % 360, p, { seed: 4100 + n++ }); }, low = -DEEP / 100, wall = 0.01 / CELL; /* whole centimetres: anything else is rounded, and not the same way in every direction */
   put('deeprim', 0, WIDE / 2, 0, 0); for (const b of [1.5, WIDE - 1.5]) put('deeprail', 0, b, 0, 0); put('deepline', 0, WIDE / 2, low, 0);
   for (const a of [STEPS + 1.5, STEPS + 5]) { put('deeplamp', a, wall, low + 2.3, 1); put('deeplamp', a, WIDE - wall, low + 2.3, 3); }
   // somebody lives here, or has a place to sit when they are waiting for something
-  put('rug', 12.35, 3.5, low, 0, { w: 2.6, l: 1.9, c: 0x9a8f6a, c2: 0x5d7a78 }); put('sofa', 13, 3.62, low, 2, { n: 1, c: 0xc7a24e }); put('floorlamp', 12.95, 4.55, low, 2, { i: 95, up: 1, r: 9 }); put('table', 12.55, 2.55, low, 2, { w: 0.5, l: 0.5, h: 0.52, c: 0xc9a26c }); put('phone', 12.55, 2.55, low + 0.52, 2.1);
+  put('rug', 12.35, 3.5, low, 0, { w: 2.6, l: 1.9, c: 0x9a8f6a, c2: 0x5d7a78 }); put('sofa', 13.034, 3.612, low, 2, { n: 1, c: 0xc7a24e }); /* 4 cm further back than a round number: otherwise one of its sides would be exactly where the light is measured, and look different in every other place */ put('floorlamp', 12.95, 4.55, low, 2, { i: 95, up: 1, r: 9 }); put('table', 12.55, 2.55, low, 2, { w: 0.5, l: 0.5, h: 0.52, c: 0xc9a26c }); put('phone', 12.55, 2.55, low + 0.52, 2.1);
 }
 /** The room's own lamps, over the water. They hang where they would if there were a floor below them */
 export function overhead(g: Gen, P: Plunge): void {
