@@ -96,8 +96,9 @@ export class Den {
   private set(p: Place, at: At): void {
     const G = this.G, s = p.s!, V = new VisibleSet(), cells = new Set<number>(); for (const [X, f] of [[0, 0.12], [-0.5, 0.1], [0.5, 0.1]]) { V.compute360(s, ...this.there(at, X, -OUT - f), 60); for (let i = 0; i < V.n; i++) cells.add(V.list[i]); }
     const [x, z] = this.there(at, 0, -OUT - 0.9), c = Math.floor(z / CELL) * s.w + Math.floor(x / CELL), R = s.rooms.find((q) => q.id === s.room[c]), B = BIOMES[R?.biome ?? p.spec.biome], m = moodOf(R), F = m?.fog ?? B.fog, l = [0.9, 1.9, 3].map((f) => { const [a, b] = this.there(at, 0, -OUT - f), q = Math.floor(b / CELL) * s.w + Math.floor(a / CELL); return s.open[q] ? lightIn(G, p, a, b) : [0, 0, 0]; }), sum = [0, 1, 2].map((k) => l.reduce((a, q) => a + q[k], 0)), top = Math.max(...sum, 1e-3);
+    const ready = this.stay + this.gone < 0.3; if (ready) this.lit = 1; // it is there already when they come. Otherwise somebody has to switch the light on
     // it is as bright in here as it is out there, within reason, and the air there is as thick as it has to be if somebody is so small
-    this.out = { p, at, vis: new VisibleSet().only(s, [...cells]), fog: [F[0], F[1], F[2], F[3] * 1.9], soak: [...(m?.water ?? B.water ?? CLEAR)], gain: clamp((m?.bright ?? B.bright) / G.bright, 0.6, 1.7), tint: sum.map((v) => (v / top) * clamp(top * 0.55, 0.3, 1)), reflY: s.gloss[c] & 1 ? floorAt(s, c, x, z) / 100 : null, since: G.time + 0.4,
+    this.out = { p, at, vis: new VisibleSet().only(s, [...cells]), fog: [F[0], F[1], F[2], F[3] * 1.9], soak: [...(m?.water ?? B.water ?? CLEAR)], gain: clamp((m?.bright ?? B.bright) / G.bright, 0.6, 1.7), tint: sum.map((v) => (v / top) * clamp(top * 0.55, 0.3, 1)), reflY: s.gloss[c] & 1 ? floorAt(s, c, x, z) / 100 : null, since: ready ? G.time - 9 : G.time + 0.4,
       own: p.g!.b.propMeshes.flatMap((e, i) => { const q = s.props[e.prop]; return (q.type === 'loudbox' || q.type.startsWith('band')) && Math.hypot(q.x - at.x, q.z - at.z) < 0.05 ? [i] : []; }) };
   }
   private fetch(): void {
