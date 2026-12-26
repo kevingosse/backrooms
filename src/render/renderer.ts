@@ -26,6 +26,7 @@ import { DIM, DIP, type Dive, FS_LID, SIDES, THICK, VS_LID, WIDER, poolOf } from
 import { FS_FRAME } from './frames.ts';
 import { FS_TUB, FS_YARD } from './yard.ts';
 import { surf } from '../world/surf.ts';
+import { within } from '../world/plunge.ts';
 import { twists } from '../world/upside.ts';
 import { FS_SOLE, VS_SOLE, solesVao } from './soles.ts';
 import { type Cloudy, filmed } from '../world/cloud.ts';
@@ -66,7 +67,7 @@ type Item = [number, number, PropMesh[], Turn?];
 /** somebody who is not part of the place, see game/others.ts */
 export interface Body {
   x: number; y: number; z: number; yaw: number; size: number; /** where in the step they are: half a turn for every foot. And how far the legs go */ phase: number; step: number; /** how far up they look */ nod?: number; /** they have raised one hand, 0..1. Below 0: the other one */ arm?: number;
-  /** how far they have sat down, 0..1. How far round they look */ sit?: number; turn?: number; /** both hands hold a broom up, 0..1, and beyond that they push with it */ tool?: number; /** what they wear over it: which one of COATS, 0 is none */ coat?: number; /** they stand on the ceiling: y is how high that is */ hang?: boolean; /** the light they stand in comes from below */ low?: boolean; /** they lie on their back, x and z is where their hips are, and they face away from where their head is: how far their arms and legs are spread (rad) */ lie?: [number, number]; /** what they have on, from 1. 0: what everybody has on */ dress?: number;
+  /** how far they have sat down, 0..1. How far round they look */ sit?: number; turn?: number; /** both hands hold a broom up, 0..1, and beyond that they push with it */ tool?: number; /** what they wear over it: which one of COATS, 0 is none */ coat?: number; /** they stand on the ceiling: y is how high that is */ hang?: boolean; /** the light they stand in comes from below */ low?: boolean; /** there is no floor below them for their shadow */ bare?: boolean; /** they lie on their back, x and z is where their hips are, and they face away from where their head is: how far their arms and legs are spread (rad) */ lie?: [number, number]; /** what they have on, from 1. 0: what everybody has on */ dress?: number;
   /** how much of them there is, 0..1 */ veil: number; light: number[]; /** 1: they are there. 2: they are in what floors and water show */ on: number;
 }
 
@@ -413,9 +414,9 @@ export class Renderer {
   }
   private people(g: GpuSheet, l: Body[] | undefined, pass: number): void {
     const gl = this.gl, p = this.main, q = this.man; if (!q || !l || !l.some((b) => b.on & pass)) return; const m = q.b.propMeshes[0], o = q.b.sheet.props[0]; gl.bindVertexArray(q.vao); p.f2('uShift', -o.x, -o.z);
-    const all = pass === 1 || !!g.b.sheet.sun; for (const shade of all ? [false, true] : [false]) {
+    const all = pass === 1 || !!g.b.sheet.sun, D = g.b.sheet.plunge; for (const shade of all ? [false, true] : [false]) {
       if (shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); }
-      for (const b of l) if (b.on & pass) { p.f4('uManA', b.x, b.y, b.z, 1).f4('uManB', Math.sin(b.yaw), Math.cos(b.yaw), b.size, (b.turn ?? 0) * (b.hang ? -1 : 1)).f4('uManD', b.lie ? -1 : b.sit ?? 0, b.tool ?? 0, b.hang ? -1 : 1, b.low ? -1 : 1).f4('uManC', b.lie ? b.lie[0] : b.phase, b.lie ? b.lie[1] : b.step, Math.max(-0.8, Math.min(0.75, b.nod ?? 0)), b.arm ?? 0).f4('uManL', b.light[0], b.light[1], b.light[2], b.coat || -(b.dress ?? 0)).f('uVeil', b.veil < 1 ? b.veil : 2); /* one number in 65536 is exactly 1 */ const n = shade ? m.pCount : m.iCount; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, (shade ? m.pStart : m.iStart) * 4); this.stats.draws++; this.stats.tris += n / 3; }
+      for (const b of l) if (b.on & pass && !(shade && b.bare)) { p.f4('uManA', b.x, b.y, b.z, D && b.y < -0.02 && within(D, b.x, b.z, 0.6) ? 2 : 1).f4('uManB', Math.sin(b.yaw), Math.cos(b.yaw), b.size, (b.turn ?? 0) * (b.hang ? -1 : 1)).f4('uManD', b.lie ? -1 : b.sit ?? 0, b.tool ?? 0, b.hang ? -1 : 1, b.low ? -1 : 1).f4('uManC', b.lie ? b.lie[0] : b.phase, b.lie ? b.lie[1] : b.step, Math.max(-0.8, Math.min(0.75, b.nod ?? 0)), b.arm ?? 0).f4('uManL', b.light[0], b.light[1], b.light[2], b.coat || -(b.dress ?? 0)).f('uVeil', b.veil < 1 ? b.veil : 2); /* one number in 65536 is exactly 1 */ const n = shade ? m.pCount : m.iCount; gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, (shade ? m.pStart : m.iStart) * 4); this.stats.draws++; this.stats.tris += n / 3; }
       if (shade) { gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); }
     }
     p.f4('uManA', 0, 0, 0, 0).f('uVeil', 1).f2('uShift', 0, 0); gl.bindVertexArray(g.vao);

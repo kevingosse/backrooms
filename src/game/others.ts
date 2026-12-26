@@ -106,7 +106,7 @@ export class Others {
 
   /** the player has been put somewhere else */
   moved(kind: string, T: Iso, from: Place, to: Place): void {
-    if (kind === 'loop') { this.laps++; this.z += T.tz * CELL; } if (from !== to) { this.laps = 0; this.gap = 0; }
+    if (kind === 'plunge') this.list = []; /* nobody of those up there is in view */ if (kind === 'loop') { this.laps++; this.z += T.tz * CELL; } if (from !== to) { this.laps = 0; this.gap = 0; }
     for (const o of this.list) { const x = isoPX(T, o.x / CELL, o.z / CELL) * CELL, z = isoPZ(T, o.x / CELL, o.z / CELL) * CELL; o.x = x; o.z = z; o.y += (T.ty ?? 0) / 100; o.yaw = wrapPi(o.yaw + (T.k * Math.PI) / 2); }
     if (from !== to) this.list = this.list.filter((o) => { const c = this.at(o.x, o.z); return o.who === 'water' && c >= 0 && to.s!.open[c]; });
   }

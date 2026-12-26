@@ -122,7 +122,7 @@ export class Shade {
       this.slow += dt; this.lag = clamp(this.lag + (this.slow < 45 ? 0.11 : -0.11) * dt, 0, 1.15); if (b && me && this.lag > 0.55 && !dark && P.speed > 0.35 && this.shown(b, me)) this.met.late += dt; if (this.slow > 46 && !this.lag) { this.slow = -1; this.due = Math.max(this.due, G.time + 12); }
     }
     const g = this.guest, m = this.gone; if (g) { if (g.tale === 'front') this.before(g, dt, dark); else this.play(g, dt, b && me && like(b, g.b) ? me : null, dark, part); } if (m) this.without(m, dt, b && me && like(b, m.b) ? me : null, dark); if (g || m) return;
-    if (P.size < 0.9 || G.upside.on || G.across.on || G.peep.k || G.lift.folk().length || G.others.list.some((q) => q.veil > 0)) return;
+    if (P.size < 0.9 || G.upside.on || G.plunge.on || G.across.on || G.peep.k || G.lift.folk().length || G.others.list.some((q) => q.veil > 0)) return;
     // while it is dark between who made it and the end of it
     const n = Math.floor(G.time / SHOW); if (b && me && T > LIGHT - 0.5 && T < LIGHT - 0.1 && this.show !== n) { this.show = n; if (this.met.own > 2 && this.slow < 0 && (!this.told.light || (G.time > this.due && this.r.chance(0.6))) && this.begin('light')) return; }
     if ((this.check -= dt) > 0) return; this.check = 0.25; if (G.time < this.due) return;

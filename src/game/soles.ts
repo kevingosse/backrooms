@@ -28,7 +28,7 @@ const SAND = 0, WET = 1, CRUMBS = 2, SNOW = 3, SLUSH = 4, DIRT = 5;
 interface Sole {
   x: number; z: number; /** where the toes point */ yaw: number; /** 1 the right one, -1 the left one */ side: number; bare: number; on: number; size: number; deep: number; seed: number;
   /** how high the floor is at the four corners (m) */ y: number[]; t: number; /** how far out it is, and which way the sea is. On a ceiling: 1 if that is dark and it shows as something lighter */ d: number; sx: number; sz: number; /** how far up the water has come since */ top: number; light: number[];
-  /** 0 the player's, 1 somebody else's, 5 it has been there all the time, 6 whoever has been standing in the snow, 7 the player's, on a ceiling, 8 those of whoever was up there before */ who: number; /** the how manieth */ n: number;
+  /** 0 the player's, 1 somebody else's, 5 it has been there all the time, 6 whoever has been standing in the snow, 7 the player's, on a ceiling, 8 those of whoever was up there before, 9 those of whoever has sat at the edge of a pool */ who: number; /** the how manieth */ n: number;
 }
 /** somebody nobody sees. stage: 0 they walk along beside the player, 1 there is only one of them left, 2 that has been seen as well */
 interface Other { stage: number; /** how far they have come along their way (m) */ at: number; side: number; /** sea side of the player: 1 on the right */ left: number; /** where they came out of the water */ from: [number, number]; /** where on the player's way they joined it */ join: number; seen: number; /** since when nobody has looked, in steps */ mark: number; next: number; rest: boolean }
@@ -90,6 +90,7 @@ export class Soles {
   }
   /** are any of theirs in view there, on the floor? */
   tell(there: (x: number, z: number) => boolean): boolean { return this.list().some((q) => q.on !== DIRT && there(q.x, q.z) && this.seen(q.x, q.z, q.y[0])); }
+  /** somebody has stood there with wet shoes */ leave(x: number, z: number, yaw: number, side: number, deep: number): void { if (this.ground(x, z) === WET) this.put(x, z, yaw, side, WET, { who: 9, size: 1.02, deep }); }
   /** and now there are none */
   wipe(there: (x: number, z: number) => boolean): void { const l = this.list(); for (let i = l.length - 1; i >= 0; i--) if (l[i].on !== DIRT && there(l[i].x, l[i].z)) l.splice(i, 1); }
 

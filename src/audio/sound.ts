@@ -263,7 +263,7 @@ export class Sound {
   /** the things that were made from what somebody was told about them */
   private ownState = { d: 9, k: 0, v: 0 };
   private things(t: number): void {
-    const G = this.G, s = G.cur.s!, S = this.S, X = G.P.x, Z = G.P.z, here = s.room[G.cell], far = (p: PropInst): number => Math.hypot(p.x - X, p.z - Z, G.upside.on ? p.y + 0.9 - G.P.eye : 0), room = (p: PropInst): number => { const a = (p.yaw * Math.PI) / 180; return s.room[Math.floor((p.z - Math.cos(a) * 0.3) / CELL) * s.w + Math.floor((p.x + Math.sin(a) * 0.3) / CELL)]; }; let b: PropInst | null = null, bd = 1, ear = 9;
+    const G = this.G, s = G.cur.s!, S = this.S, X = G.P.x, Z = G.P.z, here = s.room[G.cell], far = (p: PropInst): number => Math.hypot(p.x - X, p.z - Z, G.upside.on || G.plunge.on ? p.y + 0.9 - G.P.eye : 0), room = (p: PropInst): number => { const a = (p.yaw * Math.PI) / 180; return s.room[Math.floor((p.z - Math.cos(a) * 0.3) / CELL) * s.w + Math.floor((p.x + Math.sin(a) * 0.3) / CELL)]; }; let b: PropInst | null = null, bd = 1, ear = 9;
     for (const p of s.props) {
       if (p.type === 'ear') { if (room(p) === here) ear = Math.min(ear, far(p)); continue; }
       if (p.type === 'piano') { const d = far(p), id = `${G.cur.spec.seed} ${p.x} ${p.z}`, k = this.keys.get(id) ?? 0; if (k === 0 && d < 2.4 && room(p) === here) this.keys.set(id, 1); else if (k === 1 && d > 5 && d < 17 && Math.abs(wrapPi(Math.atan2(p.x - X, -(p.z - Z)) - G.P.yaw)) > 1.35) { this.keys.set(id, 2); this.key(p, t, d); } continue; } // one of them, once, when nobody is looking

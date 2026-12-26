@@ -72,7 +72,7 @@ void main(){
 #ifdef BELT
   if(aM.w>32.5){ vL.rgb = passed(vP,vN,aM.y); vM.yw = vec2(0.); } else if(uCab[0].w>.5&&(int(aM.z+.5)&1)!=0) vL.rgb = aboard(vP,vN);
 #endif
-  vClip = vec2(dot(vec4(vP,1.),uClip), max(aN.w,0.));
+  vClip = vec2(dot(vec4(vP,1.),uClip), max(max(aN.w,uManA.w-1.),0.)); /* y: what of it is below the surface is in the water, and not only below its level */
   gl_Position = uVP*vec4(vP,1.);
 #ifdef TWIST
   vEye = uEye; vAt = vP.xz+vN.xz*step(abs(vN.y),.5)*.1; if((int(aM.z+.5)&128)!=0){ /* the upper half of a corridor that is the same upside down is the lower half, seen from where they would be if they were turned over */
