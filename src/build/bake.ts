@@ -18,7 +18,7 @@ import { CORE, HOLE, RISE, STEPS, THICK, TREAD, inShaft, FIRST } from '../world/
 import { LONG, WIDE, cellOf } from '../world/plunge.ts';
 import { CELL, E_OPEN, E_WALL, HALF, Sheet, WATER, ceilC, edgeSpan, floorC, homes, sideKind, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 import { ATLAS_W, Face, K_CEIL, K_EDGE, K_FLOOR, K_FRONT, K_LIP, K_TREAD, K_ZIG, MeshResult } from './mesher.ts';
-import { FILM, LightDef, Occ, SENSE, yawSC } from './mb.ts';
+import { FILM, LightDef, Occ, SENSE, reach, yawSC } from './mb.ts';
 
 /** albedo as seen by bounced light. Saturated walls would otherwise dye whole rooms; a camera white-balances that away. */
 function bounce(id: number, dye = 0): [number, number, number] { const a = washed(matAvg(id), dye), l = a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11, k = 0.48; return [l + (a[0] - l) * k, l + (a[1] - l) * k, l + (a[2] - l) * k]; }
@@ -31,7 +31,7 @@ let blk = new Uint8Array(0), elo = new Float32Array(0), ehi = new Float32Array(0
 let inc = new Uint8Array(0), gra = new Float32Array(0), elo2 = new Float32Array(0), ehi2 = new Float32Array(0);
 const fAt = (c: number, x: number, z: number): number => (inc[c] ? flo[c] + gra[c * 4] * (x - (c % W) * CELL) + gra[c * 4 + 1] * (z - ((c / W) | 0) * CELL) : flo[c]);
 const cAt = (c: number, x: number, z: number): number => (inc[c] ? cei[c] + gra[c * 4 + 2] * (x - (c % W) * CELL) + gra[c * 4 + 3] * (z - ((c / W) | 0) * CELL) : cei[c]);
-let occStart = new Int32Array(0), occList = new Int32Array(0), P = new Float32Array(0), PT = new Uint8Array(0);
+let occStart = new Int32Array(0), occList = new Int32Array(0), P = new Float32Array(0), PT = new Uint8Array(0), /** and which way round those are that are not upright */ PM = new Float32Array(0);
 /** how high and how low the things in a cell reach: most rays pass over all of them */
 let occTop = new Float32Array(0), occBot = new Float32Array(0);
 let hitCell = 0, hitSide = 0, hitT = 0; // side 0-3 walls, 4 floor, 5 ceiling, 6 occluder, 7 the wall of the round shaft
@@ -118,19 +118,19 @@ function setupScene(s: Sheet, m: MeshResult): void {
   occStart[n] = tot;
   occList = new Int32Array(tot);
   for (let c = 0, q = 0; c < n; c++) for (const o of m.occCell[c]) occList[q++] = o;
-  P = new Float32Array(m.occ.length * 11); PT = new Uint8Array(m.occ.length);
+  P = new Float32Array(m.occ.length * 11); PT = new Uint8Array(m.occ.length); PM = new Float32Array(m.occ.some((o) => o.m) ? m.occ.length * 9 : 0);
   m.occ.forEach((o: Occ, i) => {
     const [sy, cy] = yawSC(o.yaw);
-    P.set([o.x, o.y, o.z, o.hx, o.hy, o.hz, cy, sy, o.ox ?? 0, o.oy ?? 0, (o.r ?? 0) ** 2], i * 11); PT[i] = o.t;
+    P.set([o.x, o.y, o.z, o.hx, o.hy, o.hz, cy, sy, o.ox ?? 0, o.oy ?? 0, (o.r ?? 0) ** 2], i * 11); PT[i] = o.t; if (o.m) { PT[i] += 4; PM.set(o.m, i * 9); }
   });
   occTop = new Float32Array(n).fill(-INF); occBot = new Float32Array(n).fill(INF);
-  for (let c = 0; c < n; c++) for (const i of m.occCell[c]) { const o = m.occ[i]; occTop[c] = Math.max(occTop[c], o.y + o.hy + 1e-3); occBot[c] = Math.min(occBot[c], o.y - o.hy - 1e-3); }
+  for (let c = 0; c < n; c++) for (const i of m.occCell[c]) { const o = m.occ[i], h = reach(o)[1]; occTop[c] = Math.max(occTop[c], o.y + h + 1e-3); occBot[c] = Math.min(occBot[c], o.y - h - 1e-3); }
 }
 
 /** distance to primitive i or INF. Rays that start inside a primitive ignore it. */
 function hitPrim(i: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
-  const b = i * 11, px = ox - P[b], py = oy - P[b + 1], pz = oz - P[b + 2], hx = P[b + 3], hy = P[b + 4], hz = P[b + 5], cy = P[b + 6], sy = P[b + 7];
-  const t = PT[i];
+  const b = i * 11, hx = P[b + 3], hy = P[b + 4], hz = P[b + 5]; let px = ox - P[b], py = oy - P[b + 1], pz = oz - P[b + 2], cy = P[b + 6], sy = P[b + 7], t = PT[i];
+  if (t > 3) { const q = i * 9, x = px, y = py, z = pz, a = dx, e = dy, f = dz; px = x * PM[q] + y * PM[q + 1] + z * PM[q + 2]; py = x * PM[q + 3] + y * PM[q + 4] + z * PM[q + 5]; pz = x * PM[q + 6] + y * PM[q + 7] + z * PM[q + 8]; dx = a * PM[q] + e * PM[q + 1] + f * PM[q + 2]; dy = a * PM[q + 3] + e * PM[q + 4] + f * PM[q + 5]; dz = a * PM[q + 6] + e * PM[q + 7] + f * PM[q + 8]; t -= 4; cy = 1; sy = 0; } // it has fallen over
   if (t === 1) {
     const a = dx * dx + dz * dz, c = px * px + pz * pz - hx * hx;
     let t0 = -INF, t1 = INF;

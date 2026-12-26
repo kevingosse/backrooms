@@ -6,6 +6,7 @@ import { M, X_ATLAS, X_SHADE } from '../world/mats.ts';
 import { uvOf } from '../world/atlas.ts';
 import { DEEP, drape } from './drape.ts';
 import { LINEN, cover } from './dust.ts';
+import { tip } from './tip.ts';
 
 export type PropParams = Record<string, number | string>;
 export type PropDef = (b: MB, p: PropParams, r: RNG) => void;
@@ -35,6 +36,7 @@ const vnoise = (seed: number) => { const g = (x: number, y: number, z: number) =
  *  qn lumps (m)   qx stretch along x   qz stretch along z   qy stretch in height   qm sag 0..1   qt twist deg/m
  *  qk made of material id   qg unfinished: bare clay   qd fused with a second attempt, offset (m)   qw how far behind it there is a wall (m)
  *  qu 1 = upside down   ql lean in degrees   qr 1 = the other half of something that has been turned over: upside down, and it looks exactly the way that one does (world/upside.ts)
+ *  qo it has fallen over, by so many degrees, qa towards which side of it: 0 its front, 90 its +x (gen/tip.ts)
  *  br it hangs on a wall that breathes, which comes out so far there (cm)
  *  cab it is in a cabin that never stops, 1 going up or 2 going down: it has no place of its own, gives no light and nothing can be bumped into (game/belt.ts)
  *  qs 1 = it has snowed on it   2 = and that is all that is left of it   qsd how deep it lies (m)   qsy how far the thing itself stands in the snow on the floor (m)   qsr 1 or more: how coarse
@@ -87,6 +89,7 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   if (qr) for (let i = 0; i < now; i++) b.m[i * 4 + 2] |= F_TURNED;
   const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < now; i++) b.m[i * 4 + 2] |= dye * F_DYE;
   if (clay) for (let i = 0; i < now; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }
+  if (p.qo) tip(b, num(p, 'qa', 0), num(p, 'qo', 90));
 }
 /** keep hard edges: every vertex blends the face normals it already roughly agrees with */
 function recomputeNormals(b: MB): void {

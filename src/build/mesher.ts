@@ -14,7 +14,7 @@ import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, fl
 import { HOLE, RING, SEAM, inShaft } from '../world/spiral.ts';
 import { middle } from '../world/upside.ts';
 import { lungOf, skin, type Skin } from './lung.ts';
-import { BLOWS, BREATHES, Col, F_ART, F_DYE, F_LIVE, F_STATIC, F_TURNED, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
+import { BLOWS, BREATHES, Col, F_ART, F_DYE, F_LIVE, F_STATIC, F_TURNED, F_VLIT, LightDef, MB, Occ, reach, yawSC } from './mb.ts';
 import { buildProp } from '../gen/props.ts';
 import { M, MATS, X_WATER, X_WORD, isInk, isRare, isSight, noseOf } from '../world/mats.ts';
 
@@ -243,8 +243,8 @@ export function buildMesh(s: Sheet): MeshResult {
     const mb = mbs[pi], nv = mb.verts, { sy, cy, X, Z } = place(p);
     if (p.ident) for (const c of p.cells) s.ident[c] = 1;
     for (const o of mb.occ) for (const [ox, oz] of copies) {
-      const q: Occ = { ...o, x: X(o.x, o.z) + ox, y: o.y + p.y, z: Z(o.x, o.z) + oz, yaw: o.yaw + p.yaw };
-      const [qs, qc] = yawSC(q.yaw), ex = Math.abs(q.hx * qc) + Math.abs(q.hz * qs), ez = Math.abs(q.hx * qs) + Math.abs(q.hz * qc);
+      const q: Occ = { ...o, x: X(o.x, o.z) + ox, y: o.y + p.y, z: Z(o.x, o.z) + oz, yaw: o.yaw + p.yaw }; if (o.m) { q.yaw = 0; q.m = [0, 3, 6].flatMap((i) => [o.m![i] * cy - o.m![i + 2] * sy, o.m![i + 1], o.m![i] * sy + o.m![i + 2] * cy]); }
+      const [ex, , ez] = reach(q);
       const id = occ.push(q) - 1;
       markBox(q.x - ex, q.z - ez, q.x + ex, q.z + ez, (c) => occCell[c].push(id));
     }
