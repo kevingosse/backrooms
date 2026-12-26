@@ -31,6 +31,7 @@ import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { shaft } from './shaft.ts';
 import { layStop } from './stops.ts';
 import { fallen, inFrontOf, landing, layUpside, lintels } from './upside.ts';
+import { layPlunge, overhead } from './plunge.ts';
 import { RISE, UNDER } from '../world/ride.ts';
 import { BEFORE } from './props_ride.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
@@ -89,6 +90,8 @@ export interface SheetSpec {
   belt?: number;
   /** there is a hall on whose ceiling one can walk, and one comes in where that begins */
   upside?: boolean;
+  /** the pool that is the same one everywhere is in one of its rooms, see plunge.ts */
+  plunge?: boolean;
   /** the same corridor, but it goes up (sign 1) or down all the way: so many cm per cell, in so many steps (0: a ramp) */
   climb?: { steps: number; rise: number; sign: number; /** and it goes by itself, see world/ride.ts */ run?: number };
   /** so many more holes in the walls that only something low fits through */
@@ -193,7 +196,7 @@ function cutRoom(l: Lift): KinSpec[] {
   if (l.whole) { const a = all(); if (a.length) return a; }
   // an ordinary room has nothing in it that gives it away. What matters is the rest of it, so look away from the middle
   const behind = new Set(s.props.filter((p) => p.type === 'frosted' || p.p.glim).flatMap((p) => p.cells)); // there is somebody there, or there will be. That cannot be copied
-  let from = s.anchors; if (!landmark) { const mark = new Uint8Array(s.open.length), near = own.filter((c) => !apart(s.fMat[c])).sort((a, b) => off(a) - off(b)); for (const c of near.slice(0, 4)) mark[c] = 1; if (s.upside) { const no = new Set(s.upside.ways.map((q) => q.room)); /* what is behind those openings cannot be anywhere else */ for (let c = 0; c < mark.length; c++) if (s.open[c] && no.has(s.room[c])) mark[c] = 1; } from = computeAnchors(s, room, mark); }
+  let from = s.anchors; if (!landmark) { const mark = new Uint8Array(s.open.length), near = own.filter((c) => !apart(s.fMat[c])).sort((a, b) => off(a) - off(b)); for (const c of near.slice(0, 4)) mark[c] = 1; if (s.upside) { const no = new Set(s.upside.ways.map((q) => q.room)); /* what is behind those openings cannot be anywhere else */ for (let c = 0; c < mark.length; c++) if (s.open[c] && no.has(s.room[c])) mark[c] = 1; } if (s.plunge) for (let c = 0; c < mark.length; c++) if (s.open[c] && s.room[c] === s.plunge.room) mark[c] = 1; /* there is only one of those */ from = computeAnchors(s, room, mark); }
   if (l.tight) { // short pieces, without anything behind the one who looks at them
     const o = from.map((a, i) => { const fx = Math.sin(a.yaw), fz = -Math.cos(a.yaw), X = a.x / CELL, Z = a.z / CELL, cells = a.cells.filter((c) => ((c % s.w) + 0.5 - X) * fx + (((c / s.w) | 0) + 0.5 - Z) * fz > -0.95), st = extractStamp(s, cells, room), u = st.cells.map((c) => c.x), v = st.cells.map((c) => c.z), w = Math.max(...u) - Math.min(...u) + 1, h = Math.max(...v) - Math.min(...v) + 1; return { a, i, cells, big: Math.max(w, h) + Math.min(w, h) * 0.5, n: st.cells.length, ok: !a.cells.some((c) => behind.has(c)) && Math.max(w, h) <= 17 && Math.min(w, h) <= 14 && st.cells.every((c) => !c.t && !c.wet && c.f === st.room!.floor) }; }).filter((q) => q.ok && q.n > 12);
     return o.sort((p, q) => anchorWeight(s, q.a) / (8 + q.big) - anchorWeight(s, p.a) / (8 + p.big)).slice(0, l.n).map((q) => part(q.cells, q.i, q.a.x, q.a.z, q.a.yaw));
@@ -221,7 +224,7 @@ function lay(spec: SheetSpec): Sheet {
 
 /** again >= 0: repeat an earlier layout up to the landmark and do the rest differently each time */
 function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): Sheet {
-  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft || spec.belt ? 60 : 0) + (spec.upside ? 240 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor || !!spec.upside, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
+  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft || spec.belt ? 60 : 0) + (spec.upside ? 240 : 0) + (spec.plunge ? 160 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor || !!spec.upside || !!spec.plunge, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
   const g = new Gen(W, H, seed); g.guests = spec.guests ?? []; const s = g.s, r = g.r, B = BIOMES[spec.biome];
   s.tags.biome = spec.biome; s.tags.seed = spec.seed; s.tags.seed0 = seed; s.tags.try0 = tryNo;
   const must: number[] = []; // rooms that have to end up reachable
@@ -236,6 +239,8 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   }
   // 1. the hinge we came through, other end open
   if (spec.entry && !over) must.push(layEntry(g, spec.entry, [2, 2, W - 3, H - 3], (x, z, d) => { const vx = W / 2 - x, vz = H / 2 - z; return DX[d] * vx + DZ[d] * vz > 4 && Math.max(Math.abs(vx) / W, Math.abs(vz) / H) > 0.22; }));
+  // a room with a pool in it that it was not built for. Everything else goes around it
+  const dip = spec.plunge ? layPlunge(g, spec.biome, spec.want) : null; if (spec.plunge) { if (!dip) throw new Retry('no space for the water'); s.plunge = dip; must.push(dip.room, dip.hall); }
   if (spec.well) { const w = layWell(g, spec.well); if (!w) throw new Retry('stairwell'); s.well = w; must.push(w.room); }
   if (spec.cabin) { const c = layCabin(g, spec.cabin, spec.biome); if (!c) throw new Retry('lift'); s.cabin = c; must.push(c.room, s.room[inFront(s, c)]); }
   if (spec.shaft) { const id = layDeck(g, spec.biome, spec.shaft); if (id === null) throw new Retry('storey of a shaft'); must.push(id); s.tags.shaft = id; }
@@ -391,7 +396,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   s.tags.rims = `${rims.length} ${corners(g, rims)}`; detour(g, must);
   // 11. anything unreachable is not a place
   const start = prune(g, must); if (over) lintels(g, over);
-  for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
+  for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R); if (dip) overhead(g, dip);
   even(g); decorate(g, spec); makeWay(g, start); if (over) fallen(g, over);
   if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; }
   for (const f of g.after) f(); if (g.rooms.some((R) => R.hall?.kind === 'sun') && !s.props.some((p) => p.type === 'bigsun')) throw new Retry('no sun'); steep(s); doze(g); glow(s); { const no = amiss(s); if (no) throw new Retry(no); }

@@ -54,4 +54,5 @@ import './props_mush.ts';
 import './props_tea.ts';
 import './props_deep.ts';
 import './props_twist.ts';
+import './props_plunge.ts';
 export { PROPS, buildProp } from './registry.ts';

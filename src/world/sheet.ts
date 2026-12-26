@@ -157,6 +157,8 @@ export interface Sheet {
   belt?: import('./belt.ts').Belt;
   /** a hall on whose ceiling one can walk, and how one gets there */
   upside?: import('./upside.ts').Upside;
+  /** the pool in the middle of a room, see plunge.ts */
+  plunge?: import('./plunge.ts').Plunge;
   /** what was cut out of the room somebody was standing in, see SheetSpec.lift */
   cut?: unknown;
   desc: Uint32Array[];
