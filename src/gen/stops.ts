@@ -49,7 +49,7 @@ const STOPS: Record<number, Kind> = {
   // boarding goes on
   [AIRPORT]: { m: M.airWall, f: [1, 0xb9bfc2, 0x1f2f45], put(D) { D.front(2.5, 0, 'gateseats', { n: 4, miss: 2 }); D.front(1.5, 1.1, 'suitcase', { c: 0x9c2f2a }, { turn: 8 }); D.front(1.55, 0.55, 'suitcase', { h: 0.52, c: 0x2f4a63, up: 0 }, { turn: -14 }); D.beside(-1, 'gatesign', { i: 1, d: 0.5 }, 2.75); } },
   // mind the gap
-  [METRO]: { m: M.metroW, f: [1, 0xd9d9d2, 0x2a2f2c], put(D) { for (const t of [-2.4, 0, 2.4]) D.front(0.72, t, 'edging', { l: 2.4, t: t ? 0 : 1 }, { turn: -90 }); D.beside(1, 'nameplate', {}, 1.7, 0); D.front(2.9, 0, 'gallerybench', { w: 1.8, c: 0x7a4a2a }); D.wall('adframe', { i: 2, w: 2.2 }, 1.7, 2); } },
+  [METRO]: { m: M.metroW, f: [1, 0xd9d9d2, 0x2a2f2c], put(D) { for (const t of [-2.4, 0, 2.4]) D.front(0.72, t, 'edging', { l: 2.4, t: t ? 0 : 1 }, { turn: -90 }); D.beside(1, 'nameplate', {}, 1.7, 0); D.front(2.9, 0, 'gallerybench', { w: 1.8, c: 0x7a4a2a }); D.wall('adframe', { i: 2, w: 2 }, 1.7, 2); } },
   // nobody has got up for the end
   [CINEMA]: { m: M.cineRed, f: [0, 0x5a3322, 0x5a1216], put(D) { D.front(2.0, 0, 'cineseats', { n: 4, c: 0x7c1f24, down: 2, still: 1 }); D.front(3.05, 0, 'cineseats', { n: 4, c: 0x7c1f24, still: 1 }); D.front(1.9, 1.5, 'aislelight', {}); D.beside(1, 'sconce', { c: 3, i: 46, on: 1, s: 1 }, 1.9); D.beside(-1, 'sconce', { c: 3, i: 46, on: 1, s: 1 }, 1.9); } },
   // once more, please

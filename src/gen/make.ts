@@ -246,11 +246,11 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   /** give a fragment of a landmark room (or all of it, without the thing) a room of its own in this sheet */
   const share = (k: KinSpec, greet: Job[], guard: Job[]): void => {
     const st = k.stamp, F = st.room!, up = -F.floor; if (g.stage && !k.gone && Stage.suits(st) && put(k, g.stage)) return; const R = g.room('kin', F.biome, { ...F, floor: 0, light: null, hall: null }); // it may come from another level, but here it is at the bottom of things
-    const real = walkIn(st), ends = openEnds(st).filter((e) => real.has(e.o)), door = ends.some((e) => e.o), job = enclosed(F.hall) ? null /* one gets there from behind, wherever that is */ : greet.length && ends.some((e) => !e.o) ? greet.shift()! : door && guard.length ? guard.shift()! : null; let hit: { x: number; z: number; o: number } | null = null;
+    const real = walkIn(st), ends = openEnds(st).filter((e) => real.has(e.o) && Math.abs(e.f + up) <= 32 /* nobody gets from a corridor into what lies lower or higher, wherever one can walk down to it */), door = ends.some((e) => e.o), job = enclosed(F.hall) ? null /* one gets there from behind, wherever that is */ : greet.length && ends.some((e) => !e.o) ? greet.shift()! : door && guard.length ? guard.shift()! : null; let hit: { x: number; z: number; o: number } | null = null;
     const near = (T: Iso): boolean => {
       hit = null; const ox = g.X(job!.c), oz = g.Z(job!.c); let bd = 1e9;
       for (const e of ends) { if (!e.o !== job!.greet) continue; const x = isoCX(T, e.x, e.z), z = isoCZ(T, e.x, e.z), vx = x - ox, vz = z - oz, a = Math.abs(vx) + Math.abs(vz); if (Math.max(Math.abs(vx), Math.abs(vz)) > (job!.greet ? 6 : 5) || vx * DX[job!.d] + vz * DZ[job!.d] < (job!.greet ? 1 : 0) || a >= bd) continue; bd = a; hit = { x, z, o: e.o }; }
-      if (!hit) return false; const hx = (hit as { x: number }).x - ox, hz = (hit as { z: number }).z - oz; // nothing of the fragment may stand between the corridor and the open side
+      if (!hit) return false; const hx = (hit as { x: number }).x - ox, hz = (hit as { z: number }).z - oz; for (let j = Math.min(0, hz); j <= Math.max(0, hz); j++) for (let i = Math.min(0, hx); i <= Math.max(0, hx); i++) if (!g.free(ox + i, oz + j)) return false; // some corridors wind round their own mouth. And nothing of the fragment may stand between that and the open side
       return !st.cells.some((c) => { const x = isoCX(T, c.x, c.z) - ox, z = isoCZ(T, c.x, c.z) - oz; return Math.abs(x) + Math.abs(z) < (x * DX[job!.d] + z * DZ[job!.d] > 0 ? 2 : 1) || (x >= Math.min(0, hx) && x <= Math.max(0, hx) && z >= Math.min(0, hz) && z <= Math.max(0, hz)); });
     };
     // do not wait for luck: put one of its open sides in front of the corridor, then see whether the rest fits
@@ -469,17 +469,19 @@ export function corners(g: Gen, rims: [number, number, number][]): number {
 function step(a: Stamp['cells'][number], b: Stamp['cells'][number], d: number): number {
   const at = (c: Stamp['cells'][number], i: number): number => c.f + (c.t && (i === slopeDir(c.t) || i === ((slopeDir(c.t) + 1) & 3)) ? slopeRise(c.t) : 0), l = at(b, (d + 3) & 3) - at(a, d), r = at(b, (d + 2) & 3) - at(a, (d + 1) & 3); return Math.abs(l) > Math.abs(r) ? l : r;
 }
-/** which of the rooms a fragment shows can be walked into without leaving it? 0, its own, and those next door that are not just behind a window or two doors down */
+/** which of the rooms a fragment shows can be walked into without leaving it? 0, its own, and those next door that are not just behind a window, two doors down, or a shop with its counter in the doorway */
+const walked = new WeakMap<Stamp, Set<number>>();
 function walkIn(st: Stamp): Set<number> {
-  const at = new Map(st.cells.map((c) => [c.x * 4096 + c.z, c])), q = st.cells.filter((c) => !c.o), seen = new Set(q);
-  while (q.length) { const c = q.pop()!; for (let d = 0; d < 4; d++) { const n = at.get((c.x + DX[d]) * 4096 + c.z + DZ[d]); if (n && !seen.has(n) && onFoot(c.e[d]) && Math.abs(step(c, n, d)) <= 32) { seen.add(n); q.push(n); } } }
-  return new Set([0, ...[...seen].map((c) => c.o)]);
+  const known = walked.get(st); if (known) return known; const w = Math.max(...st.cells.map((c) => c.x)) + 2, h = Math.max(...st.cells.map((c) => c.z)) + 2, s = { w, h, open: new Uint8Array(w * h), floorH: new Int16Array(w * h), tilt: new Int32Array(w * h) } as unknown as Sheet; for (const c of st.cells) { const i = c.z * w + c.x; s.open[i] = 1; s.floorH[i] = c.f; s.tilt[i] = c.t; }
+  const bl = solid(s, st.props), at = new Map(st.cells.map((c) => [c.z * w + c.x, c])), q = [...at.keys()].filter((i) => !at.get(i)!.o && !(bl[i] & 1)), seen = new Set(q);
+  while (q.length) { const i = q.pop()!, c = at.get(i)!; for (let d = 0; d < 4; d++) { const k = i + DX[d] + DZ[d] * w, n = at.get(k); if (n && !seen.has(k) && Math.abs(n.x - c.x) < 2 && onFoot(c.e[d]) && Math.abs(step(c, n, d)) <= 32 && !barred(bl, i, d, k)) { seen.add(k); q.push(k); } } }
+  const o = new Set([0, ...[...seen].map((i) => at.get(i)!.o)]); walked.set(st, o); return o;
 }
 
-/** where a fragment goes on: cells just outside its open sides, in its own coordinates. o as in StampCell */
-function openEnds(st: Stamp): { x: number; z: number; o: number }[] {
-  const own = new Set(st.cells.map((c) => c.x * 4096 + c.z)), o: { x: number; z: number; o: number }[] = [];
-  for (const c of st.cells) for (let d = 0; d < 4; d++) if (c.e[d] !== E_WALL && !own.has((c.x + DX[d]) * 4096 + c.z + DZ[d])) o.push({ x: c.x + DX[d], z: c.z + DZ[d], o: c.o }); return o;
+/** where a fragment goes on: cells just outside its open sides, in its own coordinates. o as in StampCell, f: how high the floor will be there, see nextDoor (no number: beside a slope) */
+function openEnds(st: Stamp): { x: number; z: number; o: number; f: number }[] {
+  const own = new Set(st.cells.map((c) => c.x * 4096 + c.z)), o: { x: number; z: number; o: number; f: number }[] = [];
+  for (const c of st.cells) for (let d = 0; d < 4; d++) if (c.e[d] !== E_WALL && !own.has((c.x + DX[d]) * 4096 + c.z + DZ[d])) o.push({ x: c.x + DX[d], z: c.z + DZ[d], o: c.o, f: !c.t ? (c.o ? st.next[c.o] : st.room!).floor : (slopeDir(c.t) ^ d) & 1 ? NaN : c.f + (slopeDir(c.t) === d ? slopeRise(c.t) : 0) }); return o;
 }
 
 /** lay the hinge the player will arrive through */
