@@ -159,7 +159,7 @@ export class Den {
     if (on > 0.02) for (const [k, i] of l.loose.entries()) { const y = 0.011 * on * Math.abs(Math.sin(e * (31 + (k % 5) * 3) + k)); if (y > 2e-4) m.set(i, { pin: [0, 0, 0], axis: [0, 1, 0], hop: [0, y, 0], a: [0], all: true } satisfies Turn); } return m.size ? m : undefined;
   }
   private step(X: number, Z: number): void {
-    const f = Math.max(0, -Z - OUT), v = 1 / (1 + f * 0.55), [x, y, z] = this.here(clamp(X, -0.9, 0.9), 0.4, Math.max(Z, -OUT - 0.75)); if (this.heard.length < 12) this.heard.push({ k: 'step', x, y, z, v }); if (v < 0.12) return; this.shook = this.G.time; this.force = v; for (let k = 0; k < 3; k++) this.sv[k] += v * (0.055 + 0.02 * k) * (this.sv[k] >= 0 ? 1 : -1);
+    const f = Math.max(0, -Z - OUT), v = 1 / (1 + f * 0.55), [x, y, z] = this.here(clamp(X, -0.9, 0.9), 0.4, Math.max(Z, -OUT - 0.75)); if (this.heard.length < 12) this.heard.push({ k: 'step', x, y, z, v: this.rev === 3 ? v * 0.66 : v }); if (v < 0.12) return; this.shook = this.G.time; this.force = v; for (let k = 0; k < 3; k++) this.sv[k] += v * (0.055 + 0.02 * k) * (this.sv[k] >= 0 ? 1 : -1) * clamp(1.6 - Math.abs(this.sv[k]) * 2.2, 0, 1);
   }
 
   update(dt: number): void {
@@ -171,12 +171,12 @@ export class Den {
     if (rev === 4) { // it is them, and it is now
       const b = o && inside ? this.from(o.at, P.x, P.z) : null, e = Math.floor(P.gait / Math.PI); if (b && e !== this.foot) this.step(...b); this.foot = e; if (b && shown && -b[1] - OUT < 2.6 && Math.abs(b[0]) < 1.6) this.met.live += dt; this.cover(dt, on, b ? [b] : []); return;
     }
-    if (o && !this.all.length && !this.todo.length && this.had < (rev === 1 ? 5 : 1) && (rev === 2 || (on && inside && this.stay > this.due && this.look > 1.6))) { this.plan(o); if (!this.all.length && !this.todo.length) { this.had++; this.rest(20); } else { G.wait(25); if (this.bare && rev !== 2) o.since = G.time; } }
+    if (o && !this.all.length && !this.todo.length && this.had < (rev === 1 ? 5 : 1) && (rev === 2 || (on && inside && this.stay > this.due && this.look > 1.6))) { this.plan(o); if (!this.all.length && !this.todo.length) { this.had++; this.rest(20); } else { G.wait(rev === 3 ? 50 : 25); if (this.bare && rev !== 2) o.since = G.time; } }
     if (o && this.todo.length) this.next(o);
     if (rev === 3 && o) { // they have come to hear something, and there is somebody at the front
       const M0 = SEATS[LEAD], [x, z] = this.from(this.door, P.x, P.z), d = Math.hypot(x - M0.x, z - M0.z), many = this.all.filter((q) => q.body && 'stay' in q.acts[0]).length; if (this.bow > 0) { this.bow -= dt; if (shown) this.met.nod += dt; } else if (many > 2 && inside) { if (shown) this.met.wait += dt; if (d < 0.75) this.stage += dt; else if (d > 1.1 && this.stage > 3) { this.bow = 3; this.stage = -1e9; for (const [i, q] of this.all.entries()) if ('stay' in q.acts[0]) q.acts[0].sec = q.acts[0].t + 3.2 + i * 0.9; } }
     }
-    const l: [number, number][] = []; if (o) { this.air -= dt; for (const [i, q] of this.all.entries()) { const b = this.live(q, o, dt, shown, i); if (b) l.push(b); } this.keep(l); if (this.all.length && !this.todo.length && this.all.every((q) => !q.acts.length)) { this.had++; if (rev !== 1 || this.had > 1) this.done.add(rev); this.rest(rev === 1 ? 13 : 60); } else if (this.all.length && this.gone > 30 && rev !== 2) this.rest(6); }
+    const l: [number, number][] = []; if (o) { this.air -= dt; for (const [i, q] of this.all.entries()) { const b = this.live(q, o, dt, shown, i); if (b) l.push(b); } this.keep(l); if (this.all.length && !this.todo.length && this.all.every((q) => !q.acts.length)) { this.had++; if (rev !== 1 || this.had > 1) this.done.add(rev); this.rest(rev === 1 ? 13 : 60); } else if (this.all.length && this.gone > 30 && !this.open && rev !== 2) this.rest(6); }
     this.cover(dt, on, l);
   }
   /** one of them, for as long as that takes. Where they are, as the box sees it */

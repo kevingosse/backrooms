@@ -142,7 +142,7 @@ export class Band {
   /** they have been moved, and it is there as well, in exactly the same spot: then it is the same one, and goes on as if nothing had happened */
   moved(T: Iso, _a: Place, b: Place): void {
     const p = this.at, t = b.s!.tile; if (!p) return; const x = isoPX(T, p.x / CELL, p.z / CELL) * CELL, z = isoPZ(T, p.x / CELL, p.z / CELL) * CELL;
-    for (const o of this.list(b.g!)) { const m = this.point(o, 0, DEN.h / 2, 0); let dx = x - m[0], dz = z - m[2]; if (t) { dx -= Math.round(dx / (t.w * CELL)) * t.w * CELL; dz -= Math.round(dz / (t.h * CELL)) * t.h * CELL; } if (Math.hypot(dx, dz) < 0.05) { this.place = b.id; this.box = o; this.at = { x, y: m[1], z, d: p.d }; return; } }
+    for (const o of this.list(b.g!)) { const m = this.point(o, 0, DEN.h / 2, 0); let dx = x - m[0], dz = z - m[2]; if (t) { dx -= Math.round(dx / (t.w * CELL)) * t.w * CELL; dz -= Math.round(dz / (t.h * CELL)) * t.h * CELL; } if (Math.hypot(dx, dz) < 0.05) { this.place = b.id; this.box = o; this.at = { x, y: m[1], z, d: p.d }; if (this.act === 3 && this.self) this.mirror(o, 0, false, false); return; } }
   }
   /** they are somewhere else now, or it has been quiet for long enough */
   private next(): void {
