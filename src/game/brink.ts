@@ -46,16 +46,17 @@ export class Brink {
   /** they may stand on this very floor */
   inTheWay(): boolean { const q = this.who; return !!q && q.p === this.G.cur && sees(this.G, q.x, q.z, 0.4); }
 
+  /** where they come to stand: out of sight, but if possible where one sees them from here if one looks there */
   private stand(): Who | null {
-    const G = this.G, r = this.r, P = G.P, l = [...new Set([...this.chain.down.slice(0, 2), ...this.chain.up.slice(0, 2)].map((q) => q.p))].filter((p) => p !== G.cur && this.chain.bright(p) > LIGHT).map((p) => [p, r.next() + (Math.abs(this.to(p)!.n) > 1 ? 0.35 : 0)] as const).sort((a, b) => b[1] - a[1]);
+    let spare: Who | null = null; const G = this.G, r = this.r, P = G.P, l = [...new Set([...this.chain.down.slice(0, 2), ...this.chain.up.slice(0, 2)].map((q) => q.p))].filter((p) => p !== G.cur && this.chain.bright(p) > LIGHT).map((p) => [p, r.next() + (Math.abs(this.to(p)!.n) > 1 ? 0.35 : 0)] as const).sort((a, b) => b[1] - a[1]);
     for (const [p] of l) {
       const o = this.mouth(p), at = this.to(p); if (!o || !at) continue; const [a, b, c, d] = o.box, mx = (a + c) / 2, mz = (b + d) / 2, X = isoPX(at.T, P.x / CELL, P.z / CELL) * CELL - mx, Z = isoPZ(at.T, P.x / CELL, P.z / CELL) * CELL - mz;
       for (const k of [0, 1, 2, 3].sort((e, f) => DX[e] * X + DZ[e] * Z - DX[f] * X - DZ[f] * Z).slice(0, 3)) for (let i = 0; i < 4; i++) { // not on the side on which they are themselves: that one is under their feet
         const t = r.range(-0.75, 0.75), ux = DX[k], uz = DZ[k], x = mx + ux * ((c - a) / 2 + EDGE) + uz * t, z = mz + uz * ((d - b) / 2 + EDGE) + ux * t; let back = 0; while (back < BACK && free(p, x + ux * back, z + uz * back)) back += 0.1; if (back < 1.1) continue;
-        const q: Who = { p, x, z, ux, uz, out: 0, back: back - 0.1, how: 0, t: 0, seen: 0, off: 0, still: 0, look: 0, v: 0, phase: 0, step: 0, light: lightIn(G, p, x, z), coat: r.chance(0.6) ? 1 + r.int(COATS.length) : 0 }; if (q.light[0] + q.light[1] + q.light[2] < 0.1 || this.any(q)) continue; return q;
+        const q: Who = { p, x, z, ux, uz, out: 0, back: back - 0.1, how: 0, t: 0, seen: 0, off: 0, still: 0, look: 0, v: 0, phase: 0, step: 0, light: lightIn(G, p, x, z), coat: r.chance(0.6) ? 1 + r.int(COATS.length) : 0 }; if (q.light[0] + q.light[1] + q.light[2] < 0.1 || this.any(q)) continue; if (this.chain.line(at, x, z, 1.62)) return q; spare ??= q;
       }
     }
-    return null;
+    return spare;
   }
   /** they have gone somewhere else. So nobody is there when they come back */
   leave(): void { if (this.who) this.gone(60); }
@@ -67,7 +68,7 @@ export class Brink {
 
   update(dt: number, open: boolean, falls: boolean): void {
     const G = this.G, q = this.who; if (this.place !== G.cur.id) { this.place = G.cur.id; if (this.due < 0 && open) this.due = G.time + lerp(50, 14, this.dial); }
-    if (!q) { if (this.due < 0) { if (open) this.due = G.time + lerp(50, 14, this.dial); return; } if (G.time < this.due || falls || !this.chain.down.length) return; this.due = G.time + 0.5; if (G.others.list.some((o) => o.veil > 0) || G.lift.folk().length) return; this.who = this.stand(); return; }
+    if (!q) { if (this.due < 0) { if (open) this.due = G.time + lerp(50, 14, this.dial); return; } if (G.time < this.due || falls || !this.chain.down.length) return; this.due = G.time + 0.5; if (G.others.list.some((o) => o.veil > 0 && o.who !== 'water') || G.lift.folk().length) return; /* whoever is only in the water is in another room */ this.who = this.stand(); return; }
     if (!this.to(q.p)) return this.gone(120); // it is dark there by now
     const here = q.p === G.cur, any = this.any(q), face = this.face(q); q.t += dt; q.off = any ? 0 : q.off + dt; q.seen = face ? q.seen + dt : Math.max(0, q.seen - dt * 0.5); q.look = clamp(q.look + (q.how ? dt : -dt) / (falls ? 0.25 : 0.7), 0, 1);
     if (q.how === 3 || (here && !falls)) { if (!any || (q.how === 3 && (this.chain.dark(q.p) || q.t > 0.3))) this.gone(here ? 200 : 150); else if (q.how !== 3) this.out(q); return; }
