@@ -64,7 +64,7 @@ export class Snow {
   }
   /** whatever they walk into */
   private touch(): void {
-    const G = this.G, g = G.cur.g!, s = G.cur.s!, P = G.P, F = g.b.falls; if (!F?.length) return; const l = this.list(g), t = s.tile, w = t ? t.w * CELL : 0, h = t ? t.h * CELL : 0, near = 0.2 * P.size + 0.13;
+    const G = this.G, g = G.cur.g!, s = G.cur.s!, P = G.P, F = g.b.falls; if (!F?.length || P.head < 0) return; const l = this.list(g), t = s.tile, w = t ? t.w * CELL : 0, h = t ? t.h * CELL : 0, near = 0.2 * P.size + 0.13;
     for (let k = 0; k < F.length; k += 4) {
       let dx = F[k + 1] - P.x, dz = F[k + 2] - P.z; if (t) { dx -= Math.round(dx / w) * w; dz -= Math.round(dz / h) * h; } if (Math.abs(dx) > near || Math.abs(dz) > near || Math.hypot(dx, dz) > near || F[k + 3] > 1.8 * P.size || l.has(F[k])) continue;
       const o = this.who; if (o && o.i === F[k]) { if (!o.at) this.shake(o); continue; } this.fall(F[k], P.x + dx * 0.6, P.z + dz * 0.6); this.met.touch++; G.wait(9);

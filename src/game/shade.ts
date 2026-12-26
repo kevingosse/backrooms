@@ -24,7 +24,7 @@ import type { Place } from './world.ts';
 /** a screen with a lamp in front of it: its middle, which way it faces, its lower edge, how large it is, how far away and how high the lamp is */
 interface Beam { x: number; z: number; nx: number; nz: number; yaw: number; y: number; w: number; h: number; D: number; top: number; stand: boolean; room: number }
 /** somebody in the light. psi: how far round they have turned from the screen, to the right */
-interface One { u: number; d: number; psi: number; phase: number; step: number; nod: number; v: number; arm: number; turn: number }
+interface One { u: number; d: number; psi: number; phase: number; step: number; nod: number; v: number; arm: number; turn: number; /** they hang from a ceiling that is so high (m), see upside.ts */ hang?: number }
 export type Tale = 'comes' | 'light' | 'late' | 'leaves' | 'front';
 interface Guest extends One { tale: Tale; b: Beam; side: number; state: number; t: number; age: number; seen: number; /** for how long they have looked at the picture, and away from it, and whether they have looked long enough for the next time to count */ look: number; away: number; ready: boolean }
 
@@ -41,8 +41,8 @@ const to = (b: Beam, u: number, d: number): [number, number] => [b.x + b.nz * u 
 const turnTo = (a: number, t: number, k: number, dt: number): number => wrapPi(a + wrapPi(t - a) * (1 - Math.exp(-k * dt)));
 
 export class Shade {
-  /** for how many seconds they have seen: themselves in the picture, somebody else, a hand on their shoulder, that they are late, that they go without themselves, and somebody in front of a screen they are behind */
-  met = { own: 0, beside: 0, hand: 0, late: 0, left: 0, front: 0 }; dial = 0.5;
+  /** for how many seconds they have seen: themselves in the picture, somebody else, a hand on their shoulder, that they are late, that they go without themselves, somebody in front of a screen they are behind, and themselves from above */
+  met = { own: 0, beside: 0, hand: 0, late: 0, left: 0, front: 0, above: 0 }; dial = 0.5;
   /** steps, for those who listen */ heard: { x: number; y: number; z: number }[] = [];
   guest: Guest | null = null; /** their own, when it does what it wants */ gone: Guest | null = null; /** for how long it has been late, and by how much */ slow = -1; lag = 0;
   /** when it may go on */ due = 0; private r: RNG; private on: Beam | null = null; private tape: (One & { t: number })[] = []; private here = 0; private still = 0; private blind = 0; private check = 0; private told: Record<Tale, number> = { comes: 0, light: 0, late: 0, leaves: 0, front: 0 }; private show = -1; private known = new WeakMap<Sheet, Beam[]>();
@@ -60,11 +60,12 @@ export class Shade {
     const G = this.G, s = G.cur.s!, l = this.all(s); if (!l.length) return null; const room = s.room[G.cell]; let best: Beam | null = null, bd = 1e9;
     for (const b of l) { if (b.room !== room) continue; const [u, d] = from(b, G.P.x, G.P.z); if (behind ? !b.stand || d > -0.35 || d < -9 || Math.abs(u) > b.w / 2 + 2.2 : d < 0.1 || d > b.D - 0.3 || Math.abs(u) > ((b.w / 2) * (b.D - d)) / b.D + 0.7) continue; if (Math.abs(d) < bd) { bd = Math.abs(d); best = b; } } return best;
   }
-  private mine(b: Beam): One { const P = this.G.P, y = this.G.others.you(), [u, d] = from(b, P.x, P.z); return { u, d, psi: wrapPi(P.yaw - b.yaw - Math.PI), phase: y.phase, step: y.step, nod: y.nod ?? 0, v: P.speed, arm: 0, turn: 0 }; }
+  private mine(b: Beam): One { const P = this.G.P, y = this.G.others.you(), [u, d] = from(b, P.x, P.z); return { u, d, psi: wrapPi(P.yaw - b.yaw - Math.PI), phase: y.phase, step: y.step, nod: y.nod ?? 0, v: P.speed, arm: 0, turn: 0, hang: P.head < 0 ? P.y : undefined }; }
   /** what they looked like so many seconds ago */
   private then(sec: number): One | null { const l = this.tape, t = this.G.time - sec; for (let i = l.length - 1; i >= 0; i--) if (l[i].t <= t) return l[i]; return l[0] ?? null; }
   private floor(x: number, z: number): number { const s = this.G.cur.s!, X = Math.floor(x / CELL), Z = Math.floor(z / CELL), c = Z * s.w + X; return X < 0 || Z < 0 || X >= s.w || Z >= s.h || !s.open[c] ? this.G.P.y : floorAt(s, c, x, z) / 100; }
-  private body(b: Beam, o: One): Body { const [x, z] = to(b, o.u, o.d); return { x, y: this.floor(x, z), z, yaw: b.yaw + Math.PI + o.psi, size: 1, phase: o.phase, step: o.step, nod: o.nod, arm: o.arm, turn: o.turn, veil: 1, light: [0, 0, 0], on: 2 }; }
+  /** how high that part of them is which is h above their feet */ private high(b: Beam, o: One, h: number): number { const [x, z] = to(b, o.u, o.d); return o.hang === undefined ? this.floor(x, z) + h : o.hang - h; }
+  private body(b: Beam, o: One): Body { const [x, z] = to(b, o.u, o.d); return { x, y: this.high(b, o, 0), hang: o.hang !== undefined, z, yaw: b.yaw + Math.PI + o.psi, size: 1, phase: o.phase, step: o.step, nod: o.nod, arm: o.arm, turn: o.turn, veil: 1, light: [0, 0, 0], on: 2 }; }
 
   /** is that point of the picture in view? */
   private sees(b: Beam, U: number, Y: number): boolean {
@@ -72,11 +73,11 @@ export class Shade {
     const dx = x - P.camX, dz = z - P.camZ, l = Math.hypot(dx, dz); return Math.abs(wrapPi(Math.atan2(dx, -dz) - P.yaw)) < Math.atan(G.tanV * G.aspect) * 0.94 && Math.abs(Math.atan2(Y - P.eyeY, l) - P.pitch) < Math.atan(G.tanV) * 1.1;
   }
   /** are they looking at where that one's head is in the picture, or would be? */
-  private looks(b: Beam, o: One): boolean { const M = b.D / Math.max(0.3, b.D - o.d), [x, z] = to(b, o.u, o.d); return this.sees(b, clamp(o.u * M, -b.w / 2 + 0.2, b.w / 2 - 0.2), clamp(b.top + (this.floor(x, z) + 1.45 - b.top) * M, b.y + 0.2, b.y + b.h - 0.3)); }
+  private looks(b: Beam, o: One): boolean { const M = b.D / Math.max(0.3, b.D - o.d); return this.sees(b, clamp(o.u * M, -b.w / 2 + 0.2, b.w / 2 - 0.2), clamp(b.top + (this.high(b, o, 1.45) - b.top) * M, b.y + 0.2, b.y + b.h - 0.3)); }
   /** and is there anything of them in it? */
   private shown(b: Beam, o: One): boolean {
-    if (o.d > b.D - 0.25) return false; const M = b.D / (b.D - o.d), [x, z] = to(b, o.u, o.d), f = this.floor(x, z);
-    return Math.abs(o.u * M) < b.w / 2 && [1.62, 1.3, 1].some((h) => { const Y = b.top + (f + h - b.top) * M; return Y > b.y + 0.12 && Y < b.y + b.h && this.sees(b, o.u * M, Y); });
+    if (o.d > b.D - 0.25) return false; const M = b.D / (b.D - o.d);
+    return Math.abs(o.u * M) < b.w / 2 && [1.62, 1.3, 1].some((h) => { const Y = b.top + (this.high(b, o, h) - b.top) * M; return Y > b.y + 0.12 && Y < b.y + b.h && this.sees(b, o.u * M, Y); });
   }
   /** nobody is moved while there is somebody in the picture who would have to vanish for it */
   inTheWay(): boolean { const g = this.guest ?? this.gone; return !!g && this.looks(g.b, g); }
@@ -116,12 +117,12 @@ export class Shade {
   update(dt: number): void {
     const G = this.G, P = G.P, b = this.find(), T = ((G.time % SHOW) + SHOW) % SHOW, [part] = reel(G.time), dark = part === 3 || part === 4 || part === 6; this.still = P.speed < 0.07 ? this.still + dt : 0;
     if (b && (!this.on || !like(this.on, b))) { this.tape = []; this.lag = this.here = 0; this.slow = -1; } this.on = b ?? (this.guest || this.gone ? this.on : null); const me = b ? this.mine(b) : null;
-    if (b && me) { this.tape.push({ t: G.time, ...me }); while (this.tape.length > 2 && this.tape[1].t < G.time - 2.2) this.tape.shift(); if (!dark && this.shown(b, me) && !this.gone) { this.met.own += dt; this.here += dt; } } else this.here = 0;
+    if (b && me) { this.tape.push({ t: G.time, ...me }); while (this.tape.length > 2 && this.tape[1].t < G.time - 2.2) this.tape.shift(); if (!dark && this.shown(b, me) && !this.gone) { this.met.own += dt; this.here += dt; if (me.hang !== undefined) this.met.above += dt; } } else this.here = 0;
     if (this.slow >= 0) { // a little later every second, so that nobody sees it begin
       this.slow += dt; this.lag = clamp(this.lag + (this.slow < 45 ? 0.11 : -0.11) * dt, 0, 1.15); if (b && me && this.lag > 0.55 && !dark && P.speed > 0.35 && this.shown(b, me)) this.met.late += dt; if (this.slow > 46 && !this.lag) { this.slow = -1; this.due = Math.max(this.due, G.time + 12); }
     }
     const g = this.guest, m = this.gone; if (g) { if (g.tale === 'front') this.before(g, dt, dark); else this.play(g, dt, b && me && like(b, g.b) ? me : null, dark, part); } if (m) this.without(m, dt, b && me && like(b, m.b) ? me : null, dark); if (g || m) return;
-    if (P.size < 0.9 || G.across.on || G.peep.k || G.lift.folk().length || G.others.list.some((q) => q.veil > 0)) return;
+    if (P.size < 0.9 || G.upside.on || G.across.on || G.peep.k || G.lift.folk().length || G.others.list.some((q) => q.veil > 0)) return;
     // while it is dark between who made it and the end of it
     const n = Math.floor(G.time / SHOW); if (b && me && T > LIGHT - 0.5 && T < LIGHT - 0.1 && this.show !== n) { this.show = n; if (this.met.own > 2 && this.slow < 0 && (!this.told.light || (G.time > this.due && this.r.chance(0.6))) && this.begin('light')) return; }
     if ((this.check -= dt) > 0) return; this.check = 0.25; if (G.time < this.due) return;

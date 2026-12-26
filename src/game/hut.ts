@@ -50,7 +50,7 @@ export class Hut {
     } else if (o.at === 1) { // two steps, backwards
       const was = o.phase, v = 0.62 * clamp(o.next / 0.3, 0.1, 1); o.next += dt; o.deep += v * dt; o.phase -= v * dt * 5.4; o.step += (0.55 - o.step) * (1 - Math.exp(-dt * 6)); if (Math.floor(o.phase / Math.PI) !== Math.floor(was / Math.PI)) foot(); if (d > 0) this.met.back += dt; if (o.deep > 1.32) o.at = 2;
     } else { // nobody
-      const P = G.P, [x, z] = this.front(o.p), close = Math.hypot(P.x - x, P.z - z) < 1.7 && d > 0 && P.speed < 0.3; o.wait = close ? o.wait + dt : Math.max(0, o.wait - dt); if (!o.knocked && o.wait > 4.5) { o.knocked = true; this.met.knock++; this.heard.push({ k: 'knock', x, y: o.p.y + 1.2, z }); }
+      const P = G.P, [x, z] = this.front(o.p), close = Math.hypot(P.x - x, P.z - z) < 1.7 && Math.abs(P.y - o.p.y) < 1 && d > 0 && P.speed < 0.3; o.wait = close ? o.wait + dt : Math.max(0, o.wait - dt); if (!o.knocked && o.wait > 4.5) { o.knocked = true; this.met.knock++; this.heard.push({ k: 'knock', x, y: o.p.y + 1.2, z }); }
     }
     if (o.at < 2) { const k = 1 - Math.exp(-dt * 4), l = this.lit(o); o.light = o.light.map((v, i) => v + (l[i] - v) * k); } if (this.heard.length > 8) this.heard.shift();
   }

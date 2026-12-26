@@ -84,7 +84,7 @@ export class Wake {
     const all: [string, Body][] = [['', { x: P.x, y: P.y, z: P.z, yaw: P.yaw, size: P.size, phase: P.gait, step: P.stride, nod: 0, veil: 1, light: [], on: 3 }]]; for (const q of G.others.list) if (q.veil > 0.3 && q.on & 1) all.push([q.who + q.key, q]);
     const now = new Set<string>(); for (const [key, q] of all) { now.add(key); const n = Math.floor(q.phase / Math.PI), was = this.feet.get(key); this.feet.set(key, n); if (was !== undefined && was !== n && (this.depth(q.x, q.z) > 0 || this.film(q.x, q.z))) this.step(q.x, q.z, q.yaw, q.phase, q.size, clamp(0.55 + q.step * 0.9, 0.5, 1.1) * Math.sqrt(q.size)); }
     for (const k of this.feet.keys()) if (!now.has(k)) this.feet.delete(k);
-    const wade = this.depth(P.x, P.z) > 0; if (wade && !this.wet) this.add(P.x, P.z, 1.5); this.wet = wade; // somebody has stepped in
+    const wade = P.head > 0 && this.depth(P.x, P.z) > 0; if (wade && !this.wet) this.add(P.x, P.z, 1.5); this.wet = wade; // somebody has stepped in
     const o = this.who; if (!o) {
       if (P.wade < 0.03 || P.wade > SHALLOW / 100) return; this.stay += dt; if (this.stay < this.due || (this.scan -= dt) > 0) return; this.scan = 0.6; if (G.showsElsewhere() || G.others.list.some((q) => q.veil > 0) || P.size < 0.9 || s.tags.loop) return; const l = this.here(); if (!l) return;
       this.who = { w: start(l, Math.atan2(l[1][0] - l[0][0], -(l[1][1] - l[0][1])), this.r.next() * 6), at: 0, t: 0, seen: 0, light: G.others.light(l[0][0], l[0][1]), veil: 0, next: 0 }; G.wait(18); return;

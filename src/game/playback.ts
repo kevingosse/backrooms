@@ -34,7 +34,7 @@ export class Playback {
   }
   /** from behind whoever looks at it, as far away as there is room for that. When they turn round, there is nothing there */
   private behind(o: PropInst): Pose | null {
-    const P = this.G.P, s = this.G.cur.s!, dx = P.x - o.x, dz = P.z - o.z, l = Math.hypot(dx, dz) || 1; let best = 0;
+    if (this.G.P.head < 0) return null; const P = this.G.P, s = this.G.cur.s!, dx = P.x - o.x, dz = P.z - o.z, l = Math.hypot(dx, dz) || 1; let best = 0;
     for (const turn of o.type === 'photolive' ? [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5, 2, -2] : [0, 0.35, -0.35, 0.7, -0.7]) { const ux = (dx * Math.cos(turn) - dz * Math.sin(turn)) / l, uz = (dx * Math.sin(turn) + dz * Math.cos(turn)) / l; let cx = Math.floor(P.x / CELL), cz = Math.floor(P.z / CELL), d = 0.3, free = 0; const wall = 0.3;
       for (; d < 2.5; d += 0.1) { const x = Math.floor((P.x + ux * (d + wall)) / CELL), z = Math.floor((P.z + uz * (d + wall)) / CELL); if (x !== cx && z !== cz) { if (getEdge(s, cx, cz, x > cx ? 1 : 3) || getEdge(s, x, cz, z > cz ? 2 : 0) || !isOpen(s, x, cz)) break; } else if (x !== cx) { if (getEdge(s, cx, cz, x > cx ? 1 : 3)) break; } else if (z !== cz) { if (getEdge(s, cx, cz, z > cz ? 2 : 0)) break; } if (!isOpen(s, x, z) || s.ceilH[z * s.w + x] - s.floorH[z * s.w + x] < 230) break; cx = x; cz = z; if (!s.props.some((q) => q.y < 2.6 && Math.hypot(q.x - P.x - ux * d, q.z - P.z - uz * d) < 0.75)) free = d; }
       if (free > Math.max(o.type === 'photolive' ? 1.2 : 1.5, best + 0.5)) { best = free; this.cam = { x: P.x + ux * free, y: P.y + 2.02 * P.size, z: P.z + uz * free, yaw: Math.atan2(-ux, uz), pitch: -Math.atan2(0.68 * P.size, free), roll: 0 }; } }
