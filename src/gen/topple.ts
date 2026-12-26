@@ -81,6 +81,9 @@ export function rest(s: Shape, d: V3, r: RNG, over = false): V3 {
 const bulk = (s: Shape): number => (s.hi[0] - s.lo[0]) * (s.hi[1] - s.lo[1]) * (s.hi[2] - s.lo[2]);
 
 /** the things from number `from` on, which all stand in this room, w by h cells with its corner at x0, z0. side: which way it has been tipped */
+/** it lies where it has fallen, and does not slide */
+const HEAVY = new Set(['vendcase']);
+const INSIDE = new Set(['vendbox', 'vendcoil', 'vendcode']);
 export const stands = (p: PropInst, y: number): boolean => FIXED.has(p.type) || NAILED.has(p.type) || y > 1.4;
 export function topple(g: Gen, R: Room, from: number, x0: number, z0: number, w: number, h: number, side: number, r: RNG): void {
   const s = g.s, tx = DX[side], tz = DZ[side], lx = -tz, lz = tx, X0 = x0 * CELL, Z0 = z0 * CELL, inR = new Set(R.cells), floor = R.floor / 100;
@@ -104,6 +107,7 @@ export function topple(g: Gen, R: Room, from: number, x0: number, z0: number, w:
   /** does what is under it hold it? Not if all of that is at one end */
   const held = (q: Print, u: number, v: number, y: number): boolean => { if (!y) return true; let n = 0, a = 0, b = 0, m = 0, c = 0, d = 0; over(q, u, v, (k, e) => { const i = Math.floor(e / q.n), j = e % q.n; m++; c += i; d += j; if (k >= 0 && heap[k] - q.lo[e] > y - 0.05) { n++; a += i; b += j; } }); return Math.abs(a / n - c / m) < 0.16 * q.m + 1 && Math.abs(b / n - d / m) < 0.16 * q.n + 1; };
   const mark = (q: Print, u: number, v: number): void => { over(q, u, v, (k) => { if (k < 0) return; const [x, z] = back(Math.floor(k / nv) + 0.5, (k % nv) + 0.5), c = g.c(x0 + Math.floor(x / CELL), z0 + Math.floor(z / CELL)); if (inR.has(c)) s.ident[c] = 1; }); };
+  /* what is inside of something cannot be seen any more */ s.props = s.props.filter((p, i) => i < from || !INSIDE.has(p.type));
   interface Loose { p: PropInst; s: Shape; /** where the middle of it was, on the plan */ u: number; v: number; size: number }
   const loose: Loose[] = [];
   for (const p of s.props.slice(from)) {
@@ -121,8 +125,8 @@ export function topple(g: Gen, R: Room, from: number, x0: number, z0: number, w:
     const most = o.size < 0.03 ? 1.3 : o.size < 0.3 ? (r.chance(0.4) ? 0.7 : 0.12) : 0.06, short = o.size < 0.3 && r.chance(0.2) ? r.range(0.4, 1) : 1;
     let best: { q: Print; u: number; v: number; y: number; yaw: number } | null = null;
     for (let i = 0; i < 9 && !best; i++) {
-      const yaw = p.yaw + Math.round(r.range(-1, 1) * (o.size > 2 ? 5 : 13)), q = print(o.s, yaw, tipping(a, o1)), v = Math.round(o.v - q.b - q.n / 2 + r.range(-1, 1) * (4 + i * 7)); let u = Math.round(o.u - q.a - q.m / 2), back = 0; while (back < 90 && high(q, u, v, most) > most) { u--; back++; } if (back >= 90) continue;
-      const from = u; while (high(q, u + 1, v, most) <= most) u++; u = Math.round(from + (u - from) * short); let y = high(q, u, v, most); const good = (): boolean => y <= most && y + q.top < R.ceil / 100 - 0.03 && !over(q, u, v, (k) => k >= 0 && !!keep[k]) && held(q, u, v, y); while (u > from && !good()) y = high(q, --u, v, most); if (!good()) continue; best = { q, u, v, y, yaw };
+      const yaw = p.yaw + Math.round(r.range(-1, 1) * (o.size > 2 ? 5 : 13)), q = print(o.s, yaw, tipping(a, o1)), v = Math.round(o.v - q.b - q.n / 2 + r.range(-1, 1) * (4 + i * 7)); const u0 = Math.round(o.u - q.a - q.m / 2), fits = (u: number): boolean => high(q, u, v, most) <= most; let k = 0; /* what stood against the wall behind it is longer now than it was deep, and comes to lie further away from that */ while (k < 90 && !fits(u0 + k) && !fits(u0 - k)) k++; if (k >= 90) continue; let u = fits(u0 + k) ? u0 + k : u0 - k;
+      const from = u; if (!HEAVY.has(p.type)) while (fits(u + 1)) u++; u = Math.round(from + (u - from) * short); let y = high(q, u, v, most); const good = (): boolean => y <= most && y + q.top < R.ceil / 100 - 0.03 && !over(q, u, v, (k) => k >= 0 && !!keep[k]) && held(q, u, v, y); while (u > from && !good()) y = high(q, --u, v, most); if (!good()) continue; best = { q, u, v, y, yaw };
     }
     if (!best) continue; const { q, u, v, y, yaw } = best, [x, z] = back(u, v), more: PropParams = o1 ? { ...THEN[p.type]?.(a, o1), qo: o1, qa: a } : {};
     over(q, u, v, (k, e) => { if (k >= 0) heap[k] = Math.max(heap[k], y + q.hi[e]); }); mark(q, u, v); p.x = Math.round((X0 + Math.round(x * 100) / 100) * 100) / 100; p.z = Math.round((Z0 + Math.round(z * 100) / 100) * 100) / 100; p.y = Math.round((floor + y) * 100) / 100; p.yaw = ((yaw % 360) + 360) % 360; p.p = { ...p.p, ...more }; p.id = propHash(p.type, p.seed, p.p); p.ident = true;

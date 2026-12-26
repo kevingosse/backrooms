@@ -9,7 +9,7 @@ import { NIGHT } from './biomes.ts';
 import { DIM } from './gen.ts';
 import type { PropParams } from './registry.ts';
 import { AttractorDef, Opt, Site } from './site.ts';
-import { WARES } from './wares.ts';
+import { NEW, WARES, plain } from './wares.ts';
 
 /** how large this room is, for the one in there that is this one: cells, and how high (cm) */
 export const SELF: [number, number, number] = [11, 9, 420];
@@ -26,7 +26,7 @@ export const MACHINE: AttractorDef[] = [
       S.port(0, 1, 3, 0, 2).port(10, 6, 1, 0, 2).port(1, 8, 2, 0, 2);
       S.each(0, 0, 11, 1, (c) => { s.wMat[c] = M.nightWall; }).each(0, 2, 11, 4, (c) => { s.fMat[c] = M.roadWet; s.floorH[c] = -12; }); S.lights(DIM.type, 6, 6, 1, 1, 0.3); R.light!.col = DIM.col;
       const put = (type: string, p: PropParams, o?: Opt): PropInst => S.wall(AT, 0, 0, type, p, 0, 0, { out: 0.01, ...o }); put('vendcase', {});
-      for (let i = 0; i < SLOTS; i++) { for (const e of [1, -1]) put('vendcoil', { i, s: e }); const id = l[i]; if (!id) continue; const own = id === 'vend', w = WARES[id], [a, b, c] = own ? SELF : w.size, t = own ? OWN : w.t; put('vendbox', { i, of: id, ...packed(a, b, c), t: t[0], u: t[1], c: own ? 0x23262c : w.c }); }
+      for (let i = 0; i < SLOTS; i++) { for (const e of [1, -1]) put('vendcoil', { i, s: e }); const id = plain(l[i] ?? ''); if (!id) continue; const own = id === 'vend', w = WARES[id], [a, b, c] = own ? SELF : w.size, t = own ? OWN : w.t; put('vendbox', { i, of: id, ...packed(a, b, c), t: t[0], u: t[1], c: own ? 0x23262c : w.c, ...(l[i].endsWith(NEW) ? { n: 1 } : {}) }); }
       for (const t of ['CHOOSE', 'THANK YOU', ...Array.from({ length: SLOTS }, (_, i) => code(i))]) put('vendcode', { t });
       S.at('lamppost', 8.6, 1.62, 180, { on: 0, h: 3.6, arm: 0.8 }, { ident: false }); S.at('bench', AT + 0.5, 7.6, 0, { l: 1.7, c: 0x4a4e4a }, { ident: false }); S.wall(7, 0, 0, 'bin', { c: 0x3c4a42 }, 0, 0.1, { ident: false }); void v;
     },

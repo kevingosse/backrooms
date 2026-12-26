@@ -1,6 +1,9 @@
 /** Which rooms can be in the machine, see stock.ts, props_vend.ts and game/vend.ts */
 import type { SheetSpec } from './make.ts';
 
+/** they have never been in this one: that is put behind its name. And the name without it */
+export const NEW = '*';
+export const plain = (id: string): string => (id.endsWith(NEW) ? id.slice(0, -1) : id);
 /** a landmark room, as Director knows it */
 export type Ware = NonNullable<SheetSpec['attractor']> & { seed: number };
 /**

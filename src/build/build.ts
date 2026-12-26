@@ -5,7 +5,7 @@ import { overturn, through } from '../world/overturn.ts';
 import { CELL, computeDescriptors, Sheet } from '../world/sheet.ts';
 import { BIOMES } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
-import { MATS, shines } from '../world/mats.ts';
+import { M, MATS, shines } from '../world/mats.ts';
 import { bake } from './bake.ts';
 import { Built } from './built.ts';
 import { drops, wetted } from './drops.ts';
@@ -40,7 +40,8 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   const n = s.w * s.h; let [col, colStart, colList] = shapes(m, () => true, n); const above = s.upside && hung(s, m);
   const up = above && overturn({ sheet: s, col, colStart, colList }, above); if (up && !s.tags.drift && !through(up)) throw new Error('no way across the ceiling'); const old = up ? track(up) : undefined;
   if ((globalThis as unknown as { NOBAKE?: boolean }).NOBAKE) return { sheet: s, col, colStart, colList, hung: above, track: old } as Built; // tools that only care about geometry
-  const way = flood({ sheet: s, col, colStart, colList }, s.hinges.flatMap((h) => h.cells.map((c): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL])), true);
+  /* there is no way out of the place with the rooms in the machine: there it counts who gets to the black cloth behind one of the doors */ const out = s.tags.stock ? [...s.open.keys()].filter((c) => s.open[c] && s.fMat[c] === M.blackout) : s.hinges.flatMap((h) => h.cells);
+  const way = flood({ sheet: s, col, colStart, colList }, out.map((c): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL]), true);
   if (s.tile) { const t = s.tile; [col, colStart, colList] = shapes(m, (c) => { const x = c % s.w, z = (c / s.w) | 0; return x > t.x - 4 && z > t.z - 4 && x < t.x + t.w + 3 && z < t.z + t.h + 3; }, n); } // nobody gets any further than that
   const b = bake(s, m), rain = drops(s, m); if (rain) wetted(s, m, rain);
   const far = s.tags.run === 1; if (s.tile || far) { // what is too far away to be seen has the colour of a wall in this light

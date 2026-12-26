@@ -89,7 +89,7 @@ export function buildProp(b: MB, type: string, p: PropParams, seed: number): voi
   if (qr) for (let i = 0; i < now; i++) b.m[i * 4 + 2] |= F_TURNED;
   const dye = num(p, 'dye', 0); if (dye) for (let i = 0; i < now; i++) b.m[i * 4 + 2] |= dye * F_DYE;
   if (clay) for (let i = 0; i < now; i++) if (b.m[i * 4] !== 200 && b.m[i * 4] !== 201) { b.m[i * 4] = M.pPaint; b.c[i * 4] = 214; b.c[i * 4 + 1] = 209; b.c[i * 4 + 2] = 196; }
-  if (p.qo) tip(b, num(p, 'qa', 0), num(p, 'qo', 90));
+  if (p.qo) tip(b, type, num(p, 'qa', 0), num(p, 'qo', 90));
 }
 /** keep hard edges: every vertex blends the face normals it already roughly agrees with */
 function recomputeNormals(b: MB): void {

@@ -10,12 +10,13 @@ import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { RNG, hashInts } from '../core/rng.ts';
 import { ATTRACTORS, ATTRACTOR_IDS } from '../gen/attractors.ts';
 import { Held, oclock } from '../gen/keep.ts';
-import { AIRPORT, BIOMES, HOTEL, MALL, NEIGHBOURS, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
+import { AIRPORT, BIOMES, HOTEL, MALL, NEIGHBOURS, NIGHT, POOLS, STORAGE, STUDIO } from '../gen/biomes.ts';
 import { DECKS } from '../gen/deck.ts';
 import type { DriftSpec } from '../gen/drift.ts';
 import { enclosed, endless } from '../gen/halls.ts';
 import { KinSpec, STRAIGHT, SheetSpec, anchorWeight, bound, cutDoor, cutKept, pastOf, runs, straight, vacate } from '../gen/make.ts';
 import { fits } from '../gen/store.ts';
+import { NEW, WARES, type Ware, plain } from '../gen/wares.ts';
 import { OVER } from '../gen/upside.ts';
 import { DIPS } from '../gen/plunge.ts';
 import { FLOORS } from '../gen/tiers.ts';
@@ -29,9 +30,11 @@ import { glasses } from '../world/glass.ts';
 import { blind, turns, wind } from '../world/spiral.ts';
 import { reached } from '../world/flood.ts';
 import { within } from '../world/plunge.ts';
+import { SLOTS } from '../world/vend.ts';
 import { VisibleSet } from '../world/visible.ts';
 import type { Left } from './coat.ts';
 import type { Tub } from './laundry.ts';
+import { type Fate, SELF, type Stock } from './vend.ts';
 import type { Game, SwapRecord } from './game.ts';
 import type { Pose } from '../render/renderer.ts';
 import { Hole, NEXT, Other } from './peep.ts';
@@ -76,7 +79,7 @@ export class Director {
 
   /** ever: what is already on their list, from this walk or an earlier one */
   constructor(private G: Game, public seed: number, private ever: { has(id: string): boolean; missing(start: string): string[] } = { has: () => false, missing: () => [] }) {
-    this.no = 2 + (hashInts(seed, 95) % 8); this.r = new RNG(hashInts(seed, 99)); this.order = this.r.shuffle(ATTRACTOR_IDS.filter((i) => i !== 'dog')); G.W.told = () => this.ever.missing('made-'); G.W.away = () => (this.marks.get('parts')?.rev ?? 0) > 3; const holes = new RNG(hashInts(seed, 98)); G.W.plan = (from, h) => (holes.chance(0.3) ? { ...this.plan(from, h), low: 1 } : this.plan(from, h)); G.think = (dt) => this.think(dt); G.wait = (sec) => { const t = this.t + sec; this.nextPull = Math.max(this.nextPull, t); this.nextLead = Math.max(this.nextLead, t); this.nextDrift = Math.max(this.nextDrift, t); }; G.onSwap = (r, a, b) => this.swapped(r, a, b); G.sunk = (a, b, n) => this.sunk(a, b, n); G.climbed = (a, b, up) => this.gotOff(a, b, up); G.off = (a, b, n) => this.off(a, b, n); G.W.onReady = (p) => this.ready(p); G.behindDoor = (h) => this.behindDoor(h); G.glass = () => { const g = this.glasses.get(G.cur.id); return g && g.g ? g : null; }; G.feed = (p) => this.feed(p); G.known = () => [...this.marks.values()].filter((l) => l.first >= 0 && l.place.g).map((l) => ({ id: l.id, p: l.place })); G.eye = (p) => this.eye(p); G.unseen = () => this.promise(); G.tub = (rev, done) => this.tub(rev, done);
+    this.no = 2 + (hashInts(seed, 95) % 8); this.r = new RNG(hashInts(seed, 99)); this.order = this.r.shuffle(ATTRACTOR_IDS.filter((i) => i !== 'dog')); G.W.told = () => this.ever.missing('made-'); G.W.away = () => (this.marks.get('parts')?.rev ?? 0) > 3; const holes = new RNG(hashInts(seed, 98)); G.W.plan = (from, h) => (holes.chance(0.3) ? { ...this.plan(from, h), low: 1 } : this.plan(from, h)); G.think = (dt) => this.think(dt); G.wait = (sec) => { const t = this.t + sec; this.nextPull = Math.max(this.nextPull, t); this.nextLead = Math.max(this.nextLead, t); this.nextDrift = Math.max(this.nextDrift, t); }; G.onSwap = (r, a, b) => this.swapped(r, a, b); G.sunk = (a, b, n) => this.sunk(a, b, n); G.climbed = (a, b, up) => this.gotOff(a, b, up); G.off = (a, b, n) => this.off(a, b, n); G.W.onReady = (p) => this.ready(p); G.behindDoor = (h) => this.behindDoor(h); G.glass = () => { const g = this.glasses.get(G.cur.id); return g && g.g ? g : null; }; G.feed = (p) => this.feed(p); G.known = () => [...this.marks.values()].filter((l) => l.first >= 0 && l.place.g).map((l) => ({ id: l.id, p: l.place })); G.eye = (p) => this.eye(p); G.unseen = () => this.promise(); G.tub = (rev, done) => this.tub(rev, done); G.stock = (p) => this.stock(p); G.sold = (p, id) => this.sold(p, id);
   }
   say(what: string): void { this.log.push({ t: this.G.time, what }); if (this.log.length > 200) this.log.shift(); }
   get t(): number { return this.G.time; }
@@ -122,21 +125,21 @@ export class Director {
   private area(from: number, old: number): number { return this.r.weighted(BIOMES.map((_, b) => [b, (NEIGHBOURS[from].find((q) => q[0] === b)?.[1] ?? 0.8) * Math.pow(this.worth(b), 1 + old)] as const)); }
   /** landmarks to put into a new place. One they have walked past without noticing is as good as new */
   /** a room they have not been to, for somebody to show it to them. It is the one they will come to next. If there is none left: one of those they know, as it will be when they are there again */
-  private promised = ''; /** never seen before. If they have been shown it, it is exactly that one */ private newly(id: string): { id: string; rev: number; seed?: number; held?: Held } { return { id, rev: 0, ...(id === this.promised ? { seed: hashInts(this.seed, 96) } : {}), ...this.held(id) }; }
+  private promised = ''; /** never seen before. If they have been shown it, it is exactly that one */ private newly(id: string): NonNullable<SheetSpec['attractor']> { return { id, rev: 0, ...(id === this.promised || this.shown.has(id) ? { seed: hashInts(this.seed, 96) } : {}), ...this.held(id, 0) }; }
   /** what is kept for them where things are kept, see gen/keep.ts: what they have come across, and when, and what is next: that is what is behind some door already, and then all the others in their order */
-  private held(id: string): { held?: Held } {
-    if (id !== 'stored') return {}; const G = this.G, now = G.late() / 1000, had = [...this.marks.values()].filter((l) => l.first >= 0 && l.id !== id).sort((a, b) => a.first - b.first).map((l): [string, string] => [l.id, oclock(now + l.first - this.t)]);
+  private held(id: string, rev: number): { held?: Held; stock?: string[]; fell?: number } {
+    const side = this.fallen.get(id), fell = side === undefined ? {} : { fell: side }; if (id === 'vend') return { ...fell, stock: this.wares(rev) }; if (id !== 'stored') return fell; const G = this.G, now = G.late() / 1000, had = [...this.marks.values()].filter((l) => l.first >= 0 && l.id !== id).sort((a, b) => a.first - b.first).map((l): [string, string] => [l.id, oclock(now + l.first - this.t)]);
     const old = this.order.filter((q) => q !== id && this.ever.has('mark-' + q) && !had.some((h) => h[0] === q)).slice(0, Math.max(0, 4 - had.length)).map((q): [string, string] => [q, 'BEFORE']), near = [...G.W.places.values()].filter((p) => !p.visited && !p.failed && p.spec.attractor && this.unseen(p.spec.attractor.id)).sort((a, b) => a.id - b.id).map((p) => p.spec.attractor!.id);
     return { held: { had: [...old, ...had], next: [...new Set([...near, ...(G.W.places.size ? this.left(G.cur) : [])])].filter((q) => q !== id && !old.some((h) => h[0] === q)).slice(0, 2), now: oclock(now), soon: oclock(now + this.r.irange(150, 330)), ...(G.kept.stood ? { stood: G.kept.stood } : {}) } };
   }
   /** they have come across something else since it was put together */
   private behind(l: Landmark): boolean { const h = l.place.spec.attractor!.held; if (l.id !== 'stored' || !h || l.rev > 3) return false; let n = 0; for (const q of this.marks.values()) if (q.first >= 0 && q !== l) n++; return n > h.had.filter((q) => q[1] !== 'BEFORE').length; }
   private promise(): { id: string; p: Place } | null {
-    const W = this.G.W, /* one of them is nothing without what is outside of it, and no camera shows that */ id = this.left(this.G.cur).filter((q) => q !== 'stored' && q !== 'den')[0], l = id ? null : this.r.pick([...this.marks.values()].filter((q) => q.first >= 0 && q.id !== 'control' && q.id !== 'den' && q.place.s) as (Landmark | null)[]); if (!id && !l) return null; const p = W.request(l ? { ...l.place.spec, own: l.place.s!.twins as KinSpec[] | undefined, attractor: { ...l.place.spec.attractor!, rev: l.rev + 1 } } : { seed: hashInts(this.seed, 96), biome: ATTRACTORS[id].biome, exits: 3, weird: 0.5, attractor: { id, rev: 0, seed: hashInts(this.seed, 96) } }, 5);
+    const W = this.G.W, /* one of them is nothing without what is outside of it, and no camera shows that */ id = this.left(this.G.cur).filter((q) => q !== 'stored' && q !== 'den' && q !== 'vend')[0], l = id ? null : this.r.pick([...this.marks.values()].filter((q) => q.first >= 0 && q.id !== 'control' && q.id !== 'den' && q.place.s) as (Landmark | null)[]); if (!id && !l) return null; const p = W.request(l ? { ...l.place.spec, own: l.place.s!.twins as KinSpec[] | undefined, attractor: { ...l.place.spec.attractor!, rev: l.rev + 1 } } : { seed: hashInts(this.seed, 96), biome: ATTRACTORS[id].biome, exits: 3, weird: 0.5, attractor: { id, rev: 0, seed: hashInts(this.seed, 96) } }, 5);
     p.visited = true; p.used = performance.now(); if (id) this.promised = id; return { id: id ?? l!.id, p }; // nobody will ever be in there, so it does not wait for them
   }
-  /** which of those rooms they have not seen. One of them is not for those who have never looked into what it is */
-  private left(here: Place): string[] { const w = new Set<string>(); for (const q of this.G.W.places.values()) if (q.spec.attractor && (!q.visited || q === here)) w.add(q.spec.attractor.id); const l = this.order.filter((id) => !w.has(id) && this.unseen(id) && (id !== 'den' || this.G.den.known || this.ever.has('band-look'))), old = l.filter((id) => this.ever.has('mark-' + id)); return [...l.filter((id) => !old.includes(id)), ...old].sort((a, b) => +(b === this.promised) - +(a === this.promised)); }
+  /** which of those rooms they have not seen. One of them is not for those who have never looked into what it is, and one only for those who know a few of the others */
+  private left(here: Place): string[] { const w = new Set<string>(); for (const q of this.G.W.places.values()) if (q.spec.attractor && (!q.visited || q === here)) w.add(q.spec.attractor.id); const l = this.order.filter((id) => !w.has(id) && this.unseen(id) && (id !== 'den' || this.G.den.known || this.ever.has('band-look')) && (id !== 'vend' || [...this.marks.values()].filter((q) => q.first >= 0 && WARES[q.id]).length > 2)), old = l.filter((id) => this.ever.has('mark-' + id)); return [...l.filter((id) => !old.includes(id)), ...old].sort((a, b) => +(b === this.promised) - +(a === this.promised)); }
 
   /** the opposite of being put back: they look at nothing but the room they are in, and when they walk out of it they are where they have never been */
   private lead(): boolean {
@@ -204,7 +207,7 @@ export class Director {
   /** the first room: you start in front of a description, with the thing behind you */
   begin(was?: { id: string; rev: number } | null): Place {
     const id = was && ATTRACTORS[was.id] && was.id !== 'spiral' ? was.id : 'dog', A = ATTRACTORS[id], rev = was ? Math.min(Math.max(0, was.rev) + 1, A.revs - 1) : 0; if (id !== 'dog') this.order = this.r.shuffle([...this.order.filter((i) => i !== id), 'dog']);
-    const p = this.G.W.request({ seed: hashInts(this.seed, 1), biome: A.biome, exits: 3, weird: 0.45, start: true, twins: 2, attractor: { id, rev, ...this.held(id) } }, 10); p.keep = true; this.add(id, p).rev = rev; return p;
+    const p = this.G.W.request({ seed: hashInts(this.seed, 1), biome: A.biome, exits: 3, weird: 0.45, start: true, twins: 2, attractor: { id, rev, ...this.held(id, rev) } }, 10); p.keep = true; this.add(id, p).rev = rev; return p;
   }
   /** what they saw last of the places that keep happening */
   get latest(): Landmark | null { let b: Landmark | null = null; for (const l of this.marks.values()) if (l.sight >= 0 && (!b || l.sight > b.sight)) b = l; return b; }
@@ -222,6 +225,8 @@ export class Director {
     const known = this.found(from), mins = this.t / 60, cast = 3 + Math.floor(mins / 1.8), old = this.stale(60); // it will take them about a minute to get there
     let biome = this.area(from.spec.biome, old); for (let i = 0; i < 6 && head && biome === POOLS; i++) biome = this.area(from.spec.biome, old); // anywhere but where they come from
     const spec: SheetSpec = { seed, biome, exits: 3, weird: clamp(0.35 + mins * 0.015 + c * 0.15 + r.range(-0.1, 0.2), 0.2, 1) }; this.wish(spec);
+    // what has fallen out of the machine is what there is now, whichever way they go
+    if (here?.id === 'vend' && this.bought.length && !well && !head && !cabin && !rotor) { const id = this.bought[this.sent++ % this.bought.length]; spec.biome = this.area(ATTRACTORS[id].biome, old); this.wish(spec); spec.attractor = this.again(id); spec.twins = 2; this.share(spec, known.filter((l) => l.id !== id), 2); return spec; }
     // now and then a corridor that does not end
     const ride = runs(biome) && this.ever.missing('loop-ride').length > 0; // they have not been on one of those yet
     if (!well && !head && !cabin && !rotor && this.enabled.loop && !still(from) && this.n > 5 && this.loops * 9 < this.n && r.chance((STRAIGHT[biome][0] ? 0.3 : 0.18) + (this.loops ? 0 : 0.4 * old) + (ride ? 0.3 : 0))) { this.loops++; return { ...spec, loop: true, climb: straight(biome, r, ride ? 3 : 1) }; }
@@ -379,7 +384,7 @@ export class Director {
     const at = p.spec.attractor; if (at && at.rev < 1000) {
       let on = false; for (let i = 0; i < G.vis.n && !on; i++) if (s.ident[G.vis.list[i]] && s.room[G.vis.list[i]] === s.tags.attractorRoom) on = true;
       // having stood in its room is enough to come back to it, whether they turned round or not
-      if (on || (s.room[c] === s.tags.attractorRoom && this.roomT > 1.5)) { const L = this.marks.get(at.id) ?? this.add(at.id, p); if (L.first < 0) { L.first = t; L.visits = 1; L.place = p; p.keep = true; if (L.id === 'mirror') L.odd = !!at.turned !== G.flip; this.fresh(L.id); this.glaze(p); this.rethink(p); } else if (L.place !== p && L.next !== p) { L.place.keep = false; L.place = p; p.keep = true; } L.seen = t; if (on) L.sight = t; }
+      if (on || (s.room[c] === s.tags.attractorRoom && this.roomT > 1.5)) { const L = this.marks.get(at.id) ?? this.add(at.id, p); if (L.first < 0) { L.first = t; L.visits = 1; L.place = p; p.keep = true; if (L.id === 'mirror') L.odd = !!at.turned !== G.flip; this.fresh(L.id); this.glaze(p); this.rethink(p); } else if (L.place !== p && L.next !== p) this.found2(L, p); L.seen = t; if (on) L.sight = t; }
     }
     this.stare(dt); if (this.loop() || this.stairs() || this.turn() || this.lifted() || this.revolve() || this.dark()) return;
     if (this.shelve() || this.lead() || this.pull() || this.push()) return;
@@ -553,7 +558,7 @@ export class Director {
 
   /** a returning player should find that somebody has been working on it, or that it is somewhere else now */
   private revise(): void {
-    const G = this.G, W = G.W; for (const l of this.marks.values()) {
+    const G = this.G, W = G.W; if (this.shop && this.t - this.shop.t > 40) this.closed(); for (const l of this.marks.values()) {
       const old = l.place; if (l.next && (l.next.failed || !W.get(l.next.id))) { l.next = null; l.moves = false; }
       if (l.next) {
         if (!l.next.g || old === G.cur) continue; if (l.moves) { if (!W.around(G.cur).has(old.id)) this.arrive(l); continue; } // as long as you could walk back, it is still there
@@ -562,7 +567,7 @@ export class Director {
       }
       if (l.first < 0 || old === G.cur || !old.s || !old.g || this.t - l.seen < 14 || (l.visits <= l.done && !this.behind(l))) continue; const again = l.visits <= l.done; l.done = l.visits;
       const rev = again ? l.rev : Math.min(l.rev + 1, ATTRACTORS[l.id].revs - 1); l.moves = !again && (rev === l.rev || this.r.chance(l.pulls ? lerp(0.7, 0.9, this.cursor) : 0.5));
-      l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}), ...this.hung(l, rev), ...this.held(l.id) } }, 0); l.next.keep = true;
+      l.next = l.moves ? this.relocate(l, rev) : W.request({ ...old.spec, own: old.s.twins as KinSpec[] | undefined, attractor: { ...old.spec.attractor!, rev, ...(l.id === 'mirror' ? { turned: +(G.flip !== !!l.odd) } : {}), ...this.hung(l, rev), ...this.held(l.id, rev) } }, 0); l.next.keep = true;
     }
   }
   /** what is in the machine that is for rooms, by its version. out: it is done, and may be put back */
@@ -575,6 +580,37 @@ export class Director {
     }
     if (done) q.out = true; return q.l.place.g ? { id: q.l.id, p: q.l.place, dye: q.dye } : null;
   }
+  /**
+   * THE MACHINE (gen/machine.ts, game/vend.ts). What is in which slot of it, for the rest of the walk: rooms they know come first, for one has to know what one is looking at, and then some that they have never been in. What has fallen
+   * out of it is not in there any more. When they are there for the second time one of them is the room that they are standing in, then all of them are, and in the end there is only that one left
+   */
+  private goods: string[] | null = null; /** what has fallen, and on which of its sides it lies now. And in which order, the last one first */ private fallen = new Map<string, number>(); private bought: string[] = []; private sent = 0; /** they have seen it in there, and have never been in it: then it is exactly that one they come to */ private shown = new Set<string>();
+  private wares(rev: number): string[] {
+    if (!this.goods) { const had = [...this.marks.values()].filter((l) => l.first >= 0 && WARES[l.id]).sort((a, b) => b.visits - a.visits || a.first - b.first).map((l) => l.id).slice(0, 8), more = [...this.order, 'dog'].filter((q) => WARES[q] && !had.includes(q)); this.goods = new RNG(hashInts(this.seed, 94)).shuffle([...had, ...more].slice(0, SLOTS)); }
+    const l = this.goods.map((q) => (q && this.unseen(q) && !this.ever.has('mark-' + q) ? q + NEW : q)); if (rev === 1) { const e = l.indexOf(''); l[e < 0 ? 6 : e] = 'vend'; } if (rev === 2) l.fill('vend'); if (rev > 2) { l.fill(''); l[5] = 'vend'; } return l;
+  }
+  /** one of the rooms as it is at the moment, wherever that may be. If they have not been in it: as it is going to be */
+  private again(id: string): Ware { const l = this.marks.get(id), W = this.G.W, q = l && l.first >= 0 ? l.place : [...W.places.values()].find((p) => !p.failed && p.spec.attractor?.id === id && p.spec.attractor.rev < 1000), a = q?.spec.attractor; if (!a) this.shown.add(id); const o = a ? { ...a, seed: a.seed ?? q!.spec.seed } : { seed: hashInts(this.seed, 96), ...this.newly(id) }; return { ...o, ...this.held(id, o.rev) }; }
+  /** the place that all of them are in, for as long as they are near the machine */
+  private shop: Stock & { key: string; t: number } | null = null;
+  private stock(p: Place): Stock | null {
+    const W = this.G.W, l = p.spec.attractor?.id === 'vend' && p.spec.attractor.stock; if (!l) return null; const key = l.join(); let o = this.shop; if (o && (o.key !== key || !(o.p === p || W.get(o.p.id) === o.p))) { this.closed(); o = null; }
+    if (!o) { const ids = [...new Set(l.map(plain).filter((q) => q && q !== 'vend'))]; let q = p; if (ids.length) { q = W.request({ seed: hashInts(this.seed, 94), biome: NIGHT, exits: 0, weird: 0, stock: ids.map((i) => this.again(i)) }, 8); q.keep = true; } o = this.shop = { key, t: 0, p: q, at: l.map((e) => (plain(e) === 'vend' ? SELF : ids.indexOf(plain(e)))) }; }
+    o.t = this.t; return o.p.failed ? null : o;
+  }
+  private closed(): void { const o = this.shop; this.shop = null; if (o && !o.p.visited && this.G.W.get(o.p.id) === o.p) this.G.W.drop(o.p); }
+  /** This one it is. Nobody can go back to it as it was: where it is it lies on its side from now on, and all ways out of here lead to another one like that. If it is this very room, then what is about to happen to it is known now */
+  private sold(p: Place, id: string): Fate | null {
+    const W = this.G.W; this.G.wait(20);
+    if (id === 'vend') { this.fallen.set(id, 2); const q = W.request({ ...p.spec, own: p.s!.twins as KinSpec[] | undefined, attractor: { ...p.spec.attractor!, fell: 2 } }, 9); q.keep = true; return { p: q, go: (to) => { if (this.G.cur !== p || !q.g) return; const l = this.marks.get(id); if (l?.next) { W.drop(l.next); l.next = null; l.moves = false; } this.over = q; W.replace(p, q, true); this.G.appear(q, to, id); if (W.get(p.id) === p) W.drop(p); this.say('all of it has come down'); } }; }
+    if (this.bought.includes(id)) return null; this.bought.unshift(id); this.sent = 0; this.fallen.set(id, WARES[id].fell); if (this.goods) this.goods = this.goods.map((q) => (q === id ? '' : q)); this.say(`${id} has fallen out of the machine`);
+    const l = this.marks.get(id); if (l && l.first >= 0 && l.place !== p && l.place.s && W.get(l.place.id) === l.place) { if (l.next) W.drop(l.next); l.moves = false; l.done = l.visits; l.next = W.request({ ...l.place.spec, own: undefined, attractor: this.again(id) }, 2); l.next.keep = true; }
+    for (const h of p.s!.hinges) { const q = W.get(p.links.get(h.key)?.to ?? -1); if (!h.innerOpen || !q) continue; if (q.visited || q.keep) p.links.delete(h.key); else W.drop(q); } W.expand(p, 6); return null;
+  }
+  /** this very place, after that */ private over: Place | null = null;
+  /** it has turned up somewhere else, and that is where it is from now on */
+  private found2(l: Landmark, p: Place): void { const old = l.place; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; } if (old.s && old.s.tags.ax !== undefined && this.fallen.has(l.id)) this.heir.set(old.id, { to: p.id, by: this.shift(old.s, p.s!) }); old.keep = false; l.place = p; l.rev = p.spec.attractor!.rev; p.keep = true; }
+
   /** a piece of the room that has been washed last hangs on the line there */
   private hung(l: Landmark, rev: number): { hung?: number } { const s = l.id === 'laundry' ? this.tubs.get(Math.min(rev, 2) - 1)?.l.place.s : null, R = s?.rooms.find((o) => o.id === s.tags.attractorRoom); return R ? { hung: R.wm } : {}; }
   /** the same room again with everything outside it replaced */
@@ -582,7 +618,7 @@ export class Director {
     const G = this.G, O = l.place, s = O.s!, c = this.cursor, near = G.W.around(G.cur), cut: { stamp: Stamp; tx: number; tz: number }[] = []; let room = 150;
     // rooms made from it that are still out there may show what is behind its doors; the nearest ones matter most
     for (const p of [...G.W.places.values()].sort((a, b) => +(b === G.cur) - +(a === G.cur) || +near.has(b.id) - +near.has(a.id) || b.used - a.used)) for (const k of p.spec.kin ?? []) { if (k.lead) continue; const q = this.trace(k.target), n = k.stamp.cells.reduce((a, c) => a + +!!c.o, 0); if (q.p !== O || !n || n > room) continue; room -= n; cut.push({ stamp: k.stamp, tx: q.by.tx, tz: q.by.tz }); }
-    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...this.hung(l, rev), ...this.held(l.id), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
+    const def = ATTRACTORS[l.id], a = O.spec.attractor!, b = this.area(def.biome, this.stale(60)), spec: SheetSpec = { seed: hashInts(this.seed, ++this.n, 7), biome: b, exits: 4,  weird: clamp(0.4 + (this.t / 60) * 0.015 + c * 0.15 + this.r.range(-0.1, 0.2), 0.2, 1), attractor: { id: l.id, rev, seed: a.seed ?? O.spec.seed, ...(a.dye ? { dye: a.dye } : {}), ...this.hung(l, rev), ...this.held(l.id, rev), ...(l.id === 'mirror' ? { turned: +(this.G.flip !== !!l.odd) } : {}) }, past: pastOf(s, cut) };
     this.share(spec, this.found().filter((q) => q !== l)); spec.twins = l.pulls > 2 ? 0 : spec.kin && spec.kin.length > 1 ? 1 : 2; return G.W.request(spec, 0);
   }
   /** from now on it is there and not here */
@@ -652,6 +688,6 @@ export class Director {
     if (rec.kind === 'round') { this.halls = this.halls.filter((q) => q !== b); b.keep = false; if (_a === b) return; this.say('the round door'); }
     if (rec.kind === 'lift') { this.deck = null; this.say(`the lift: ${rec.note}`); }
     if (rec.kind === 'plunge') { const t = this.t; b.keep = false; if (!this.met.some((m) => m.what === 'the deep end')) this.fresh('the deep end'); this.say(`under water: ${BIOMES[b.spec.biome].name}${rec.note ? ' again' : ''}`); this.nextPull = Math.max(this.nextPull, t + 30); this.nextLead = Math.max(this.nextLead, t + 35); this.nextDrift = Math.max(this.nextDrift, t + 20); }
-    if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint' || rec.kind === 'deep' || rec.kind === 'upside') { /* they will be off the stairs in two seconds */ if (rec.kind === 'deep' && b.s!.deep?.tier && _a !== b) this.G.W.expand(b); return; } if (rec.kind === 'belt') { if (_a !== b) this.G.W.evict(b, 22); return; } if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop'; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.heir.set(_a.id, { to: b.id, by: IDENT }); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
+    if (rec.kind === 'glass') { this.crossed(_a, b); return; } if (rec.kind === 'loop' || rec.kind === 'seam' || rec.kind === 'paint' || rec.kind === 'deep' || rec.kind === 'upside') { /* they will be off the stairs in two seconds */ if (rec.kind === 'deep' && b.s!.deep?.tier && _a !== b) this.G.W.expand(b); return; } if (rec.kind === 'belt') { if (_a !== b) this.G.W.evict(b, 22); return; } if (b.spec.field) { if (!this.wide.has(b.spec.biome)) this.fresh('endless ' + BIOMES[b.spec.biome].name); this.wide.set(b.spec.biome, this.t); } const same = rec.kind === 'drift' || rec.kind === 'stop' || b === this.over; if (!same && !(rec.kind === 'turn' && _a === b)) this.reroute(b, _a); const L = this.markOf(b); if ((rec.kind === 'hinge' || (rec.kind === 'turn' && _a !== b)) && L && L.first >= 0) { L.visits++; } if (same) { this.knownPlace = b.id; this.heir.set(_a.id, { to: b.id, by: IDENT }); const g = this.glasses.get(_a.id); if (g) { this.glasses.delete(_a.id); this.glasses.set(b.id, g); } const l = this.markOf(b); if (l) { l.place = b; b.keep = true; if (l.next && !l.moves) { this.G.W.drop(l.next); l.next = null; l.done = l.visits - 1; } } }
   }
 }

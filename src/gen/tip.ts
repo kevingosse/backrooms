@@ -1,7 +1,7 @@
 /** Over it goes. The last thing that can be done to an object, see buildProp: it lies on whichever side it has come to rest on, and that is on the floor */
 import { MB } from '../build/mb.ts';
 import { V3 } from '../core/math.ts';
-import { X_SHADE } from '../world/mats.ts';
+import { X_SHADE, isInk } from '../world/mats.ts';
 
 /** towards which side: 0 its front (-z), 90 its +x. And what is up goes that way, by o degrees */
 export function tipping(a: number, o: number): (x: number, y: number, z: number) => V3 {
@@ -11,7 +11,17 @@ export function tipping(a: number, o: number): (x: number, y: number, z: number)
 /** its shadow on the floor stays behind */
 const flat = (b: MB, i: number): boolean => b.m[i * 4] === X_SHADE && b.p[i * 3 + 1] < 0.02;
 
-export function tip(b: MB, a: number, o: number): void {
+/** Nobody was ever going to see these from below, or from behind, and so there is nothing there. When they lie, one sees the inside of the rest of them, and not whatever is behind them. (test/topple.test.ts finds those that are missing) */
+export const HOLLOW = new Set(['table', 'plate', 'showcase', 'wchairs', 'boardtable', 'jug', 'booth', 'hydrant', 'chest', 'mug', 'bin', 'lamp', 'oddments', 'bodytable', 'footlamp', 'elephant', 'lamppost', 'house', 'tree', 'mailbox', 'placard', 'vendcase', 'paper', 'setting', 'plinth', 'partyhat', 'candle', 'plant']);
+function lined(b: MB): void {
+  const to = new Map<number, number>(), l = b.idx, n = l.length, at = (i: number): number => {
+    let k = to.get(i); if (k === undefined) { k = b.verts; to.set(i, k); for (const [q, m] of [[b.p, 3], [b.n, 3], [b.ln, 3], [b.uv, 2], [b.c, 4], [b.m, 4]] as [number[], number][]) for (let e = 0; e < m; e++) q.push(q === b.n || q === b.ln ? -q[i * m + e] : q[i * m + e]); } return k;
+  };
+  for (let i = 0; i < n; i += 3) if (!isInk(b.m[l[i] * 4])) l.push(at(l[i]), at(l[i + 2]), at(l[i + 1]));
+}
+
+export function tip(b: MB, type: string, a: number, o: number): void {
+  if (HOLLOW.has(type)) lined(b);
   const f = tipping(a, o), P = b.p, A = (a * Math.PI) / 180, tx = Math.sin(A), tz = -Math.cos(A), idx = b.idx; let n = 0;
   for (let i = 0; i < idx.length; i += 3) if (!(flat(b, idx[i]) && flat(b, idx[i + 1]) && flat(b, idx[i + 2]))) { idx[n++] = idx[i]; idx[n++] = idx[i + 1]; idx[n++] = idx[i + 2]; } idx.length = n;
   for (const l of [P, b.n, b.ln]) for (let i = 0; i < l.length; i += 3) [l[i], l[i + 1], l[i + 2]] = f(l[i], l[i + 1], l[i + 2]);
