@@ -6,7 +6,7 @@ import { IDENT, Iso, isoInv, isoMul } from '../core/iso.ts';
 import { M } from './mats.ts';
 import type { Sheet } from './sheet.ts';
 
-export interface Deep { /** for whoever is one storey further down: where that is up here. Half a turn about the middle of the opening, and up */ T: Iso; /** from one floor to the next, and how thick a floor is (m) */ high: number; thick: number; /** the middle of the opening (m) */ x: number; z: number; /** what is above and below is not this place but another one, and another one after that (gen/deck.ts). As long as there is none, it is dark there */ chain?: boolean }
+export interface Deep { /** for whoever is one storey further down: where that is up here. Half a turn about the middle of the opening, and up */ T: Iso; /** from one floor to the next, and how thick a floor is (m) */ high: number; thick: number; /** the middle of the opening (m) */ x: number; z: number; /** what is above and below is not this place but another one, and another one after that (gen/deck.ts). As long as there is none, it is dark there */ chain?: boolean; /** and there are stairs in it (gen/tiers.ts) */ tier?: boolean }
 
 /** nothing below, nothing above: here one storey goes on in the next */
 export const hollow = (s: Sheet, c: number): boolean => (!!s.deep || !!s.belt) && s.fMat[c] === M.nothing && s.cMat[c] === M.nothing;

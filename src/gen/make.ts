@@ -26,6 +26,7 @@ import { RotorStyle, keep, layRotor } from './rotor.ts';
 import { WellStyle, layWell } from './well.ts';
 import { layHead } from './wind.ts';
 import { layDeck } from './deck.ts';
+import { layTier } from './tiers.ts';
 import { EYE as SENSOR, doze } from './doze.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { shaft } from './shaft.ts';
@@ -86,6 +87,8 @@ export interface SheetSpec {
   head?: boolean;
   /** a storey of a shaft is in it (deck.ts), and this is written on its wall */
   shaft?: number;
+  /** a storey is in it that one can go up and down from (tiers.ts), and this is written on its wall */
+  tier?: number;
   /** cabins that never stop go past behind one of its walls (stops.ts), and this is written next to them */
   belt?: number;
   /** there is a hall on whose ceiling one can walk, and one comes in where that begins */
@@ -224,7 +227,7 @@ function lay(spec: SheetSpec): Sheet {
 
 /** again >= 0: repeat an earlier layout up to the landmark and do the rest differently each time */
 function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): Sheet {
-  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft || spec.belt ? 60 : 0) + (spec.upside ? 240 : 0) + (spec.plunge ? 160 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor || !!spec.upside || !!spec.plunge, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
+  const pre = new RNG(hashInts(seed, 1)), load = [...(spec.kin ?? []), ...(spec.past ? [spec.past] : [])].reduce((a, k) => a + k.stamp.cells.length, 0) + (spec.twins ?? 0) * 125 + (spec.attractor ? 90 : 0) + (spec.well ? 120 : 0) + (spec.cabin ? 60 : 0) + (spec.rotor ? 40 : 0) + (spec.head ? 110 : 0) + (spec.shaft || spec.belt ? 60 : 0) + (spec.upside ? 240 : 0) + (spec.plunge ? 160 : 0) + (spec.tier ? 200 : 0), more = Math.min(24, Math.round(load / 30)) + (tryNo > 6 ? 5 : 0) + (tryNo > 16 ? 5 : 0), lead = !!spec.kin?.some((k) => k.lead), vast = pre.chance(BIOMES[spec.biome].vast) || (lead && spec.biome === STUDIO) || !!spec.rotor || !!spec.upside || !!spec.plunge || !!spec.tier, W = spec.w ?? pre.irange(35, 43) + more + (vast ? 9 : 0), H = spec.h ?? pre.irange(35, 43) + more + (vast ? 9 : 0);
   const g = new Gen(W, H, seed); g.guests = spec.guests ?? []; const s = g.s, r = g.r, B = BIOMES[spec.biome];
   s.tags.biome = spec.biome; s.tags.seed = spec.seed; s.tags.seed0 = seed; s.tags.try0 = tryNo;
   const must: number[] = []; // rooms that have to end up reachable
@@ -244,6 +247,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   if (spec.well) { const w = layWell(g, spec.well); if (!w) throw new Retry('stairwell'); s.well = w; must.push(w.room); }
   if (spec.cabin) { const c = layCabin(g, spec.cabin, spec.biome); if (!c) throw new Retry('lift'); s.cabin = c; must.push(c.room, s.room[inFront(s, c)]); }
   if (spec.shaft) { const id = layDeck(g, spec.biome, spec.shaft); if (id === null) throw new Retry('storey of a shaft'); must.push(id); s.tags.shaft = id; }
+  if (spec.tier) { const id = layTier(g, spec.biome, spec.tier); if (id === null) throw new Retry('no space for the stairs'); must.push(id); s.tags.tier = id; }
   if (spec.belt) { const id = layStop(g, spec.biome, spec.belt); if (id === null) throw new Retry('cabins'); must.push(id); s.tags.belt = id; }
   if (spec.head) { const id = layHead(g, spec.biome); if (id === null) throw new Retry('spiral stairs'); must.push(id); s.tags.head = id; }
   interface Job { greet: boolean; c: number; d: number }

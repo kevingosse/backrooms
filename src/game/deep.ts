@@ -26,6 +26,8 @@ import type { Place } from './world.ts';
 const MOST = 22, PEOPLE = 9;
 /** how far something may stick out of the ceiling before there is anything else to be seen up there (m) */
 const OUT = 0.6;
+/** how far above or below the edge of a floor one is on the other side of it (m) */
+const PAST = 0.1;
 const G0 = 9.8, /** the middle of a chair above its feet, how large it is for whoever walks into it, and how fast it can be pushed */ CHAIR = 0.45, WIDE = 0.21, SLIDES = 0.95;
 interface Shaft extends Mouth { /** what is loose in here */ ball: Loose | null; chair: Loose | null; rev: number }
 interface Loose { /** which of the meshes, and which of them is its shadow */ i: number; shade: number; p: PropInst; R: number }
@@ -86,14 +88,16 @@ export class Deep {
     return l;
   }
 
+  /** On the stairs (world/tier.ts): whoever has their eyes above the next floor, or below this one, is in there already. A little further than that, or it would go back and forth for whoever stops there */
+  private climb(): void { const G = this.G, P = G.P; for (let i = 0; i < 3 && hollow(G.cur.s!, G.cell); i++) { const way = P.eye < -PAST ? 1 : P.eye > G.cur.s!.deep!.high + PAST ? -1 : 0; if (!way) return; G.see(); const q = this.chain.first(way); G.swap(q.p, q.T, 'deep'); } }
   /** right after they have moved: whoever has fallen so far that their eyes are below the floor is up here again */
   fall(): void {
-    const G = this.G, P = G.P; let D = G.cur.s!.deep; if (this.place !== G.cur.id) { this.place = G.cur.id; this.storey = this.run = 0; } if (!D) return; if (P.grounded) { if (this.run) { this.met.out++; const a = this.from; if (a && a !== G.cur) { this.met.sunk++; G.sunk(a, G.cur, this.run); } } this.run = 0; }
+    const G = this.G, P = G.P; let D = G.cur.s!.deep; if (this.place !== G.cur.id) { this.place = G.cur.id; this.storey = this.run = 0; } if (!D) return; if (D.tier) { this.climb(); return; } if (P.grounded) { if (this.run) { this.met.out++; const a = this.from; if (a && a !== G.cur) { this.met.sunk++; G.sunk(a, G.cur, this.run); } } this.run = 0; }
     while (P.y < 0 && P.eye < 0 && hollow(G.cur.s!, G.cell)) { G.see(); const q = D!.chain ? this.chain.first() : null; G.swap(q?.p ?? G.cur, q?.T ?? D!.T, 'deep'); D = G.cur.s!.deep; }
   }
   /** that was one more. left: what was not in its place where they come from */
   next(a: Place, b: Place, T: Iso, left?: Moves): void {
-    this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
+    if (b.s!.deep?.tier) { this.chain.next(a, b, T, left); this.place = b.id; return; } this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
     this.chain.next(a, b, T, left); this.place = b.id; if (b === this.from && this.past1.size > 2) this.met.round++; this.past1.add(b.id); this.met.floors = Math.max(this.met.floors, this.past1.size); const o = b.g ? this.shaft(b.g) : null, c = o ? o.cells[0] - 1 : -1; if (c >= 0 && isDay(s.cMat[c])) this.met.sky++;
   }
   /** nothing holds them */ get falls(): boolean { const G = this.G, g = G.cur.g, o = g ? this.shaft(g) : null; return !!o && !G.P.grounded && (this.run > 0 || this.over(o, G.P.x, G.P.z) > 0); }
@@ -206,7 +210,7 @@ export class Deep {
   }
 
   update(dt: number): void {
-    const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null, falls = this.falls; this.shine = clamp(this.shine + (falls ? -dt / 0.3 : dt / 0.9), 0, 1); if (!o) { this.at = null; this.brink.leave(); return; } if (G.cur.s!.deep!.chain) { this.at = null; this.chain.fill(this.open, falls); this.brink.dial = this.dial; this.brink.update(dt, this.open, falls); return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
+    const G = this.G, P = G.P, g = G.cur.g, o = g ? this.shaft(g) : null, falls = this.falls || (!!G.cur.s!.deep?.tier && hollow(G.cur.s!, G.cell)); this.shine = clamp(this.shine + (falls ? -dt / 0.3 : dt / 0.9), 0, 1); if (!o) { this.at = null; this.brink.leave(); return; } if (G.cur.s!.deep!.tier) { this.at = null; this.brink.leave(); this.chain.fill(this.open, false); return; } if (G.cur.s!.deep!.chain) { this.at = null; this.chain.fill(this.open, falls); this.brink.dial = this.dial; this.brink.update(dt, this.open, falls); return; } let q = this.here(); if (!q) q = this.at = this.begin(o);
     if (q.ball) this.ball(o, q.ball, q.chair, dt); if (q.chair) { this.chair(o, q, q.chair, dt); if (q.chair.how === 2) { if (this.open) this.met.falls += dt; if (!P.grounded && this.run > 1) this.met.beside += dt; } } if (o.rev === 2) this.who(o, q, dt);
   }
 }

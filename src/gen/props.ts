@@ -55,4 +55,5 @@ import './props_tea.ts';
 import './props_deep.ts';
 import './props_twist.ts';
 import './props_plunge.ts';
+import './props_tier.ts';
 export { PROPS, buildProp } from './registry.ts';

@@ -11,8 +11,9 @@ export interface Through { /** the cells of the opening, its corners, and where 
 export function through(s: Sheet): Through | null {
   if (!s.deep) return null; const cells: number[] = []; let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1; for (let c = 0; c < s.open.length; c++) if (s.open[c] && hollow(s, c)) { cells.push(c); const x = c % s.w, z = (c / s.w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1); }
   if (!cells.length) return null; const box: Through['box'] = [x0 * CELL, z0 * CELL, x1 * CELL, z1 * CELL], [a, b, c, d] = box, e = 0.06, wide = new VisibleSet(), rim: [number, number][] = [[a, b], [a, d], [c, b], [c, d]];
-  [[(a + c) / 2 + 0.01, (b + d) / 2 + 0.01], [a + e, b + e], [c - e, b + e], [a + e, d - e], [c - e, d - e]].forEach(([x, z], i) => wide.compute360(s, x, z, s.far, 720, i > 0));
-  const by = (q: number): number => { const x = (q % s.w) + 0.5, z = ((q / s.w) | 0) + 0.5; return Math.max(x0 - x, x - x1, z0 - z, z - z1); }; return { cells, rim, box, wide, near: new VisibleSet().only(s, [...wide.list.subarray(0, wide.n)].filter((q) => by(q) < 4)) };
+  const from: [number, number][] = [[(a + c) / 2 + 0.01, (b + d) / 2 + 0.01], [a + e, b + e], [c - e, b + e], [a + e, d - e], [c - e, d - e]]; if (s.deep.tier) for (let i = 1; i < (x1 - x0) * 2; i++) from.push([a + (i * CELL) / 2, b + e], [a + (i * CELL) / 2, d - e]); if (s.deep.tier) for (let i = 1; i < (z1 - z0) * 2; i++) from.push([a + e, b + (i * CELL) / 2], [c - e, b + (i * CELL) / 2]); // the wider it is, the more there is that can only be seen from one end of it
+  from.forEach(([x, z], i) => wide.compute360(s, x, z, s.far, 720, i > 0));
+  const by = (q: number): number => { const x = (q % s.w) + 0.5, z = ((q / s.w) | 0) + 0.5; return Math.max(x0 - x, x - x1, z0 - z, z - z1); }; return { cells, rim, box, wide, near: new VisibleSet().only(s, [...wide.list.subarray(0, wide.n)].filter((q) => by(q) < (s.deep!.tier ? 6 : 4))) };
 }
 
 /** what is made anew for every picture, and only for the place they are in: everything that shows something else than itself, lamps that go on for whoever is there, and light under a door */

@@ -84,9 +84,10 @@ export class Player {
   }
 
   /** on steps? And on those that go round? */
-  stair = false; winding = false;
+  stair = false; winding = false; /** the ones between two storeys, see world/tier.ts */ ramp: Col | null = null;
   /** how fast one gets on, compared to a level floor, going towards x,z. Up a flight of stairs is slowest */
   private uphill(s: Sheet, x: number, z: number): number {
+    if (this.ramp) { const o = this.ramp, a = (o.yaw * Math.PI) / 180, g = ((o.y1 - o.y0) / (2 * o.hz)) * (x * Math.sin(a) - z * Math.cos(a)); this.stair = true; return 1 - Math.min(0.45, Math.abs(g) * (g > 0 ? 0.76 : 0.56)); }
     if (this.lane) { this.stair = true; const a = (this.lane.yaw * Math.PI) / 180, L = this.lane.lane!.L, g = this.laneAt > 0 && this.laneAt < 2 * ARC + L ? SLOPE * (z * Math.cos(a) - x * Math.sin(a)) : 0; return 1 - Math.abs(g) * (g > 0 ? 0.62 : 0.4); }
     const X = Math.floor(this.x / CELL), Z = Math.floor(this.z / CELL), t = isOpen(s, X, Z) ? s.tilt[Z * s.w + X] : 0; this.stair = t !== 0 && slopeSteps(t) > 0; if (this.winding && s.spiral) { this.stair = true; const w = roundUp(s.spiral, this.x, this.z), g = x * w[0] + z * w[1]; return 1 - (g > 0 ? 0.34 : 0.22) * Math.abs(g); } if (!t) return 1;
     const g = (slopeRise(t) / 100 / CELL) * (x * DX[slopeDir(t)] + z * DZ[slopeDir(t)]); return 1 - Math.min(0.45, Math.abs(g) * (this.stair ? (g > 0 ? 0.76 : 0.56) : 0.6));
@@ -120,7 +121,7 @@ export class Player {
     for (const [x, z, R, gx = 0, gz = 0] of this.round) { const dx = this.x - x, dz = this.z - z, d = Math.hypot(dx, dz), r = R + rad; if (d < r && d > 1e-5) { const k = Math.min(r - d, 0.09); this.x += (dx / d) * k; this.z += (dz / d) * k; this.vx -= gx; this.vz -= gz; this.slide(dx / d, dz / d); this.vx += gx; this.vz += gz; } }
     const c = cz * s.w + cx; if (c < 0 || c >= b.colStart.length - 1) return;
     for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
-      const o = b.col[b.colList[i]]; if (o.lane || o.y0 >= this.y + body || (o.y1 <= this.y + STEP && o.y1 + body <= ceilAt(s, c, this.x, this.z) / 100)) continue; /* a step that leads into the ceiling is a wall */ if (this.pane && this.beyond(o.x, o.z)) continue;
+      const o = b.col[b.colList[i]]; if (o.ramp !== undefined) { this.rail(o, rad, body); continue; } if (o.lane || o.y0 >= this.y + body || (o.y1 <= this.y + STEP && o.y1 + body <= ceilAt(s, c, this.x, this.z) / 100)) continue; /* a step that leads into the ceiling is a wall */ if (this.pane && this.beyond(o.x, o.z)) continue;
       if (o.t === 1) { const dx = this.x - o.x, dz = this.z - o.z, d = Math.hypot(dx, dz), r = o.hx + rad; if (d < r && d > 1e-5) { this.x = o.x + (dx / d) * r; this.z = o.z + (dz / d) * r; this.slide(dx / d, dz / d); } continue; }
       const a = (o.yaw * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), rx = this.x - o.x, rz = this.z - o.z, lx = rx * cs + rz * sn, lz = -rx * sn + rz * cs;
       const qx = clamp(lx, -o.hx, o.hx), qz = clamp(lz, -o.hz, o.hz); let dx = lx - qx, dz = lz - qz; const d = Math.hypot(dx, dz); if (d >= rad) continue;
@@ -130,6 +131,13 @@ export class Player {
     }
   }
 
+  /** how high a ramp is there, or what stands along it (Col.ramp). Its sides end where they end */
+  private line(o: Col, x: number, z: number, more = 0): number { const a = (o.yaw * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), rx = x - o.x, rz = z - o.z, lz = -rx * sn + rz * cs; return Math.abs(rx * cs + rz * sn) > o.hx + more || Math.abs(lz) > o.hz + more ? NaN : o.y0 + (o.y1 - o.y0) * (0.5 - clamp(lz, -o.hz, o.hz) / (2 * o.hz)); }
+  /** nobody gets over the rail of the stairs, but whoever is above or below it does not notice it */
+  private rail(o: Col, rad: number, body: number): void {
+    if (!o.ramp) return; const y = this.line(o, this.x, this.z, rad); if (!(y - 0.3 < this.y + body && y + o.ramp > this.y + STEP)) return; const a = (o.yaw * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a), rx = this.x - o.x, rz = this.z - o.z, lx = rx * cs + rz * sn, lz = -rx * sn + rz * cs, dx = lx - clamp(lx, -o.hx, o.hx), dz = lz - clamp(lz, -o.hz, o.hz), d = Math.hypot(dx, dz); if (d >= rad) return;
+    const nx = d > 1e-5 ? dx / d : Math.sign(lx || 1), nz = d > 1e-5 ? dz / d : 0, k = d > 1e-5 ? rad - d : o.hx - Math.abs(lx) + rad, X = nx * cs - nz * sn, Z = nx * sn + nz * cs; this.x += X * k; this.z += Z * k; this.slide(X, Z);
+  }
   /** do they stand on these? Then this is how high the step is that they stand on, and they go where it goes */
   private rides(o: Col, s: Sheet, c: number, g: number): number {
     const l = o.lane!, a = (o.yaw * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a), rx = this.x - o.x, rz = this.z - o.z, lz = -rx * sn + rz * cs; if (Math.abs(rx * cs + rz * sn) > o.hx + 0.1 || Math.abs(lz) > o.hz) return -1e9;
@@ -140,9 +148,9 @@ export class Player {
   private vertical(b: Ground, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;
     for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z)) continue; if (hollow(s, q)) { const f = this.cage && s.belt ? this.cage.floor(this.x + ox, this.z + oz, this.y) : -1e9; if (f <= this.y + STEP + 0.001 && f > g) g = f; continue; } if ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
-    this.goX = this.goZ = 0; this.winding = this.plate = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
+    this.goX = this.goZ = 0; this.winding = this.plate = false; this.lane = this.ramp = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }
     if (c >= 0 && c < b.colStart.length - 1) for (let i = b.colStart[c]; i < b.colStart[c + 1]; i++) {
-      const o = b.col[b.colList[i]]; if (o.lane) { const g1 = this.rides(o, b.sheet, c, g); if (g1 > g) g = g1; continue; } if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;
+      const o = b.col[b.colList[i]]; if (o.lane) { const g1 = this.rides(o, b.sheet, c, g); if (g1 > g) g = g1; continue; } if (o.ramp !== undefined) { const y = o.ramp ? NaN : this.line(o, this.x, this.z); if (y <= this.y + STEP + 0.001 && y > g) { g = y; this.ramp = o; } continue; } if ((this.pane && this.beyond(o.x, o.z)) || o.y1 > this.y + STEP + 0.001 || o.y1 < g || o.y1 + BODY * this.size > ceilAt(s, c, this.x, this.z) / 100) continue;
       const a = (o.yaw * Math.PI) / 180, rx = this.x - o.x, rz = this.z - o.z, lx = rx * Math.cos(a) + rz * Math.sin(a), lz = -rx * Math.sin(a) + rz * Math.cos(a);
       if (o.t === 1 ? Math.hypot(rx, rz) < o.hx + 0.1 : Math.abs(lx) < o.hx + 0.1 && Math.abs(lz) < o.hz + 0.1) { g = o.y1; this.lane = null; this.goX = o.run ? Math.sin(a) * o.run : 0; this.goZ = o.run ? -Math.cos(a) * o.run : 0; }
     }

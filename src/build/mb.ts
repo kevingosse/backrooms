@@ -22,7 +22,7 @@ export const F_TURNED = 128;
 export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25, /** a step of stairs that go by themselves. See goes() */ RUNS = 26, /** what breathes, and what has a pulse: it swells. See breathes() */ BREATHES = 27, BEATS = 28, /** and what is moved by it as a whole, towards the front of the thing: north, east, south, west. See billows() */ BLOWS = 29, /** it hangs where cabins go past, and their lamps are all the light there is. See passes() */ PASSES = 33;
 
 export interface Occ { /** box, cylinder, ellipsoid, box with a round hole through it along its z */ t: 0 | 1 | 2 | 3; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; /** the hole: its middle, seen from the middle of the box, and its radius */ ox?: number; oy?: number; r?: number }
-export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number; /** it is the steps of stairs that go by themselves, see world/ride.ts: how long the straight part is, where the edges of the steps are, where it begins (along z, seen from the middle of this), and whether it goes up towards +z (1), down (-1) or stands still. y0 and y1 are how high it is where it begins */ lane?: Lane }
+export interface Col { t: 0 | 1; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; /** whoever stands on it is carried towards its front, so many metres a second */ run?: number; /** it is the steps of stairs that go by themselves, see world/ride.ts: how long the straight part is, where the edges of the steps are, where it begins (along z, seen from the middle of this), and whether it goes up towards +z (1), down (-1) or stands still. y0 and y1 are how high it is where it begins */ lane?: Lane; /** one walks up or down on it (world/tier.ts): it is as high as y0 at its back (+z) and as y1 at its front. Above 0: that is a rail along such a thing, and it stands so high above it */ ramp?: number }
 export interface Lane { L: number; off: number; z: number; way: number }
 export interface LightDef {
   kind: 0 | 1; // rect, sphere
@@ -446,6 +446,8 @@ export class MB {
     if (o.solid !== false) this.col.push({ t: 0, x: p[0], z: p[2], hx: (sx / 2) * s, hz: (sz / 2) * s, yaw, y0: p[1] - (sy / 2) * s, y1: p[1] + (sy / 2) * s, ...(o.run ? { run: o.run } : {}) });
     return this;
   }
+  /** what one walks up on: as high as y0 at +z and y1 at -z. rail: or what stands along it, so high */
+  ramp(cx: number, cz: number, sx: number, sz: number, y0: number, y1: number, rail = 0): this { const p = this.lp(cx, 0, cz); this.col.push({ t: 0, x: p[0], z: p[2], hx: sx / 2, hz: sz / 2, yaw: this.lyaw(0), y0: p[1] + y0, y1: p[1] + y1, ramp: rail }); return this; }
   occCyl(cx: number, cz: number, y0: number, y1: number, r: number, o: { solid?: boolean; light?: boolean } = {}): this {
     const p = this.lp(cx, (y0 + y1) / 2, cz), s = this.lscale();
     if (o.light !== false) this.occ.push({ t: 1, x: p[0], y: p[1], z: p[2], hx: r * s, hy: ((y1 - y0) / 2) * s, hz: r * s, yaw: 0 });

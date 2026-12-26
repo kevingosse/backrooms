@@ -89,7 +89,7 @@ defProp('chairjam', (b, p, r) => {
 });
 
 /** nothing to be seen that way. up: that is upwards */
-defProp('shaftend', (b, p) => { const w = num(p, 'w', 2.4) / 2; b.tess = 9; b.emit(X_EMIT, 0x000000, 0); if (num(p, 'up', 0)) b.quad([-w, 0, -w], [w, 0, -w], [w, 0, w], [-w, 0, w]); else b.quad([-w, 0, w], [w, 0, w], [w, 0, -w], [-w, 0, -w]); });
+defProp('shaftend', (b, p) => { const w = num(p, 'w', 2.4) / 2, l = num(p, 'l', w * 2) / 2; b.tess = 9; b.emit(X_EMIT, 0x000000, 0); if (num(p, 'up', 0)) b.quad([-w, 0, -l], [w, 0, -l], [w, 0, l], [-w, 0, l]); else b.quad([-w, 0, l], [w, 0, l], [w, 0, -l], [-w, 0, -l]); });
 
 /**
  * What has gone over the edge, and hangs down on the other side. The edge is at z 0.04, and whatever it belongs to is at +z. k: 0 a telephone, and somebody has let go of it, 1 a chain. There is a collar at the end of it, and it is shut,
