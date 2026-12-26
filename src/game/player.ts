@@ -2,14 +2,17 @@ import { DX, DZ } from '../core/iso.ts';
 import { BODY, type Ground, RAD, STEP, passable } from '../world/flood.ts';
 import { Glass, beside, faces, front, glasses, seenIn } from '../world/glass.ts';
 import { fastest, hollow } from '../world/deep.ts';
+import { within } from '../world/plunge.ts';
 import { fence, inShaft, overHole, tread, uphill as roundUp } from '../world/spiral.ts';
 import { clamp, damp, wrapPi } from '../core/math.ts';
 import { COMB, ARC, SLOPE, forward, tread as stepAt, upTo } from '../world/ride.ts';
 import type { Col } from '../build/mb.ts';
-import { CELL, EYE, E_DOOR, HALF, Sheet, ceilAt, floorAt, getEdge, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
+import { CELL, EYE, E_DOOR, HALF, Sheet, WATER, ceilAt, floorAt, getEdge, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 
 /** nobody gets closer to a mirror than this (m). They are on its other side then */
 const CLOSEST = 0.012;
+/** whoever steps off the edge into deep water: how fast they sink in the end (m/s), and how much of their weight it carries once they are all in it */
+const SINKS = 1.15, CARRIES = 0.93;
 export interface Input { fwd: number; side: number; run: boolean; dyaw: number; dpitch: number }
 
 export class Player {
@@ -63,7 +66,7 @@ export class Player {
     if (this.grounded && sp > 0.25) { const p0 = Math.floor(this.bob / Math.PI); this.bob += (sp * dt * (sp > 3 ? 3.35 : 4.15) * (this.stair ? 1.32 : 1)) / Math.sqrt(k0); if (Math.floor(this.bob / Math.PI) !== p0) this.onStep(clamp(sp / 4.3, 0.35, 1)); }
     this.dist += sp * dt; this.bobAmp = damp(this.bobAmp, clamp(sp / 2.2, 0, 1.5) * (this.stair ? 1.5 : 1), 7, dt); const s1 = Math.sin(this.yaw), c1 = Math.cos(this.yaw); this.roll = damp(this.roll, -(this.vx * c1 + this.vz * s1) * 0.0022, 6, dt);
     const ahead = this.vx * s1 - this.vz * c1; this.gait += ((ahead < -0.3 * sp ? -1 : 1) * sp * dt * (sp > 3 ? 3.35 : 4.15)) / Math.sqrt(k0); this.stride = damp(this.stride, clamp(sp / 1.8, 0, 1) * 0.42 + clamp((sp - 2.3) / 2, 0, 1) * 0.24, 9, dt);
-    this.eyeY = damp(this.eyeY, Math.max(this.y + EYE * k0, waterY != null ? waterY + 0.17 : -1e9), 14, dt); // whoever is too small to stand there swims
+    this.eyeY = damp(this.eyeY, Math.max(this.y + EYE * k0, waterY != null && !(s.plunge && within(s.plunge, this.x, this.z)) ? waterY + 0.17 : -1e9), 14, dt); // whoever is too small to stand there swims. In the one pool that goes on down nobody does
   }
 
   private facing(l: Glass[]): Glass | null { for (const g of l) { const d = front(g, this.x, this.z); if (d > -0.3 && d < 0.75 && Math.abs(beside(g, this.x, this.z)) < g.half + 0.45 && Math.abs(this.y - g.y) < 0.45) return g; } return null; }
@@ -146,7 +149,8 @@ export class Player {
     if (g < -1e8 && !(s.deep && hollow(s, c))) { this.vy = 0; return; }
     if (this.y > g + 0.002) { // falling, or stepping down a small riser without leaving the ground
       if (this.grounded && this.y - g < STEP + 0.02) { this.y = g; this.vy = 0; return; }
-      this.grounded = false; this.vy -= 9.8 * h; if (s.deep) this.vy = Math.max(this.vy, -fastest(s.deep)); this.y += this.vy * h; if (this.y <= g) { this.y = g; this.onLand(-this.vy); this.vy = 0; this.grounded = true; }
+      const wet = s.plunge && within(s.plunge, this.x, this.z) ? clamp((WATER / 100 - this.y) / (BODY * this.size), 0, 1) : 0;
+      this.grounded = false; this.vy -= 9.8 * h * (1 - CARRIES * wet); if (wet) this.vy += Math.min(-this.vy, 9.8 * (1 - CARRIES) * (this.vy / SINKS) ** 2 * wet * h); if (s.deep) this.vy = Math.max(this.vy, -fastest(s.deep)); this.y += this.vy * h; if (this.y <= g) { this.y = g; this.onLand(-this.vy); this.vy = 0; this.grounded = true; }
     } else { this.y = g; this.vy = 0; this.grounded = true; }
   }
 }

@@ -15,6 +15,8 @@ import { Place } from './game/world.ts';
 import { ATTRACTORS } from './gen/attractors.ts';
 import { OVER } from './gen/upside.ts';
 import * as twist from './world/upside.ts';
+import * as pool from './world/plunge.ts';
+import { DIPS } from './gen/plunge.ts';
 import { addProp, CELL, floorAt, getEdge, newSheet, twin } from './world/sheet.ts';
 import { M, apart } from './world/mats.ts';
 import { finishSheet } from './build/build.ts';
@@ -62,5 +64,5 @@ export function debugApi(G: Game): Record<string, unknown> {
     const s = p.s!, pr = s.props.filter((q) => q.type === it.t && Math.floor(q.z / CELL / BAY) === i).pop()!, b = p.g!.b, m = b.propMeshes.find((q) => s.props[q.prop] === pr); let R = 1; if (m) { const xs = pr.cells.map((c) => c % s.w), zs = pr.cells.map((c) => (c / s.w) | 0); R = Math.max(1, (Math.max(...xs) - Math.min(...xs)) * 0.55, (Math.max(...zs) - Math.min(...zs)) * 0.55); }
     const wall = wallKind.has(it.t), d = wall ? 1.1 + R * 1.1 : 1.3 + R * 1.15, a = 0.5, x = pr.x + Math.sin(a) * d, z = pr.z + Math.cos(a) * d; look(p, { x, z, yaw: Math.atan2(pr.x - x, -(pr.z - z)), pitch: wall ? (Math.max(0.6, (mid[it.t] ?? 0.9)) - 1.62) / d * 0.9 : -0.36 + R * 0.05 });
   };
-  return { feet, sees, holes, Prints, getEdge, between, halfway, nextFloor, wellStyle: (biome: number, seed: number) => wellStyle(biome, new RNG(seed)), cabinStyle: (seed: number) => cabinStyle(new RNG(seed)), rotorStyle: (seed: number) => rotorStyle(new RNG(seed)), flood, reachedIn, Sound, Synth, VOICES, NOISES, thunder, TOLD, G, Bot, Director, Finds, GROUPS, ATTRACTORS, OVER, twist, isoInv, isoMul, isoCX, isoCZ, findAll, matchCount, matches, VisibleSet, matchAt: (A: Sheet, C: Sheet, T: Iso, c: number) => twin(A, C, T, c) >= 0, cellOf: (T: Iso, c: number, w: number, bw: number) => isoCZ(T, c % w, (c / w) | 0) * bw + isoCX(T, c % w, (c / w) | 0), poses, look, gallery, galleryLook };
+  return { feet, sees, holes, Prints, getEdge, between, halfway, nextFloor, wellStyle: (biome: number, seed: number) => wellStyle(biome, new RNG(seed)), cabinStyle: (seed: number) => cabinStyle(new RNG(seed)), rotorStyle: (seed: number) => rotorStyle(new RNG(seed)), flood, reachedIn, Sound, Synth, VOICES, NOISES, thunder, TOLD, G, Bot, Director, Finds, GROUPS, ATTRACTORS, OVER, twist, DIPS, pool, floorAt, isoInv, isoMul, isoCX, isoCZ, findAll, matchCount, matches, VisibleSet, matchAt: (A: Sheet, C: Sheet, T: Iso, c: number) => twin(A, C, T, c) >= 0, cellOf: (T: Iso, c: number, w: number, bw: number) => isoCZ(T, c % w, (c / w) | 0) * bw + isoCX(T, c % w, (c / w) | 0), poses, look, gallery, galleryLook };
 }

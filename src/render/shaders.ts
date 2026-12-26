@@ -1,4 +1,5 @@
 import { BELT_GLSL } from './belt.ts';
+import { MURK } from './plunge.ts';
 import { SENSE_GLSL } from './sense.ts';
 import { SLANT } from './soles.ts';
 import { uvOf } from '../world/atlas.ts';
@@ -304,6 +305,11 @@ flat in vec3 vEye; in vec2 vAt;
 #define vAt (vP.xz+vN.xz*step(abs(vN.y),.5)*.1)
 #endif
 uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak, uRing[12]; /* uWater: how high it is, how many rings there are on it, -, is there any */ uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
+#ifdef DIP
+${MURK}#define AIRY (uThick.w<.5)
+#else
+#define AIRY true
+#endif
 // Patterns travel with the player from place to place (uFree). Everything made from fp repeats after 192 m, so that the offset can
 // start again there: a distance that keeps growing runs out of digits after a few hours, and the carpet begins to crumble
 #define PER(s) (floor((s)*192.+.5)/192.)
@@ -391,6 +397,9 @@ ${sea ? `      if(vC.a<.5){ /* the sea: waves come in, one after the other, get 
       if(uReflOn<.5) col = irr*vec3(.10,.26,.28); col = mix(col,irr*vec3(.80,.82,.80),foam);
 ${sea ? `      if(vC.a<.5){ vec3 c0 = texture(uScreen,q).rgb; c0 /= max(1.-max(c0.r,max(c0.g,c0.b)),.002); col = mix(c0,col,smoothstep(.02,.75,(vC.r*255.-128.)*.15)); } /* where the sand comes out of it nothing may show that they are two things */` : ''}
     }
+#ifdef DIP
+    if(!AIRY){ o0 = vec4(enc(sunk(col,uEye,-V,dist)*uGain),ink); return; } // there is water in between, and not air
+#endif
     if(id!=206 && id!=204){ float f = 1.-exp(-dist*uFog.a*(id==201||id==200?.55:1.))*(1.-smoothstep(uFar.x,uFar.y,dist)); col = mix(col,uFog.rgb,f); }
     else if(id==204) col = mix(col,uFog.rgb,smoothstep(uFar.y-9.,uFar.y,dist)); // what it shows is hazy already, but nobody may see where it ends
     col += shafts(); o0 = vec4(enc(col*uGain),ink); return;
@@ -495,11 +504,14 @@ ${snow ? '  col += irr*glint*2.6;\n' : ''}  // fibres catch light at grazing ang
     if(B.x>.68 && abs(N0.y)<.7){ float up = vP.y-uWater.x, e = .05+.13*nz2.r+.05*nz2.g; col *= mix(.56,1.,max(step(up,0.),smoothstep(e-.03,e+.02,up))); } // whatever soaks it up is darker for some way above it
     float t = uTime*.22; float c1 = texture(uNoise,vec3(fp.xz*PER(.24)+fp.y*PER(.084)+t*.05,t*.12)).r, c2 = texture(uNoise,vec3(fp.xz*PER(.35)+fp.y*PER(.1225)-t*.04,t*.10+.5)).g; float ca = pow(1.-abs(c1-c2)*2.6,9.); ca = max(ca,0.);
     float dp = uWater.x-vP.y; float under = id==${M.sand}?smoothstep(0.,.05,dp):step(0.,dp); col += col*ca*vClip.y*uSoak.w*mix(exp(-max(-dp,0.)*.8)*.16,.30,under); if(under>.5 && N0.y>.5) col *= 1.+.42*rings(vP.xz).z;
-    if(dp>0.){ float path = dp/max(V.y,.18); vec3 ab = exp(-uSoak.rgb*path*.8); if(uEye.y>uWater.x) col = col*ab+uMurk*(1.-ab)*irr; }
+    if(dp>0.){ float path = dp/max(V.y,.18); vec3 ab = exp(-uSoak.rgb*path*.8); if(AIRY && uEye.y>uWater.x) col = col*ab+uMurk*(1.-ab)*irr; }
   }
   float paint = 0.;${all ? ` if((fl&8)!=0){ vec3 pic; paint = art(pic); if(paint>0.) col = mix(col,brush(pic,irr,fp,dist),paint); }` : ''}
   // glazed walls and pillars: how strongly, and which way they face. The mirror image itself is looked up in the finished picture (FS_SHINE), so it can show nothing that is not in view
-  if(B.x<.27 && abs(N0.y)<.5 && !skirt && paint<.5){ float g = smoothstep(.55,.12,rough)*smoothstep(.984,.998,dot(N,N0))*(.035+.80*pow(1.-max(dot(V,N),0.),4.)); /* the slanted edges of tiles often find something bright on the screen where the tile itself finds nothing, and look like cracks with light behind them */ vec3 a = N.xzy/(abs(N.x)+abs(N.y)+abs(N.z)); /* folded so that the seam lies where nothing faces: straight down. On a wall it would be a scatter of bright lines */ vec2 e = a.z>=0.?a.xy:(1.-abs(a.yx))*vec2(a.x>=0.?1.:-1.,a.y>=0.?1.:-1.); o1 = vec4(e*.5+.5,g*exp(-dist*uFog.a),1.); }
+  if(AIRY && B.x<.27 && abs(N0.y)<.5 && !skirt && paint<.5){ float g = smoothstep(.55,.12,rough)*smoothstep(.984,.998,dot(N,N0))*(.035+.80*pow(1.-max(dot(V,N),0.),4.)); /* the slanted edges of tiles often find something bright on the screen where the tile itself finds nothing, and look like cracks with light behind them */ vec3 a = N.xzy/(abs(N.x)+abs(N.y)+abs(N.z)); /* folded so that the seam lies where nothing faces: straight down. On a wall it would be a scatter of bright lines */ vec2 e = a.z>=0.?a.xy:(1.-abs(a.yx))*vec2(a.x>=0.?1.:-1.,a.y>=0.?1.:-1.); o1 = vec4(e*.5+.5,g*exp(-dist*uFog.a),1.); }
+#ifdef DIP
+  if(!AIRY){ o0 = vec4(enc(sunk(col,uEye,-V,dist)*uGain),1.); return; }
+#endif
   float f = 1.-exp(-dist*uFog.a)*(1.-smoothstep(uFar.x,uFar.y,dist)); col = mix(col,uFog.rgb,f)+shafts(); // nothing beyond Sheet.far is ever compared, so nothing beyond it may be seen
   if(uSeam>0.){ // the drawing board: which cells this view shares with somewhere else, and which it does not
     float v = texelFetch(uCells,ivec2(floor(vAt/1.2)),0).r*255.; if(v>.5){ vec3 k = v<1.5?vec3(.16,1.,.42):vec3(1.,.13,.05); float l = dot(col,vec3(.3,.6,.1)); col = mix(col,(l*1.5+.012)*k,uSeam*.62);

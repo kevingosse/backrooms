@@ -15,6 +15,7 @@ import { DX, DZ, Iso, isoCX, isoCZ, isoInv, isoPX, isoPZ, rotVX, rotVZ } from '.
 import { BANDS, SHAFT as OFF, alongBelt, fromBelt, outOf } from '../world/belt.ts';
 import { hollow, storeys } from '../world/deep.ts';
 import { CORE, HOLE, RISE, STEPS, THICK, TREAD, inShaft, FIRST } from '../world/spiral.ts';
+import { LONG, WIDE, cellOf } from '../world/plunge.ts';
 import { CELL, E_OPEN, E_WALL, HALF, Sheet, WATER, ceilC, edgeSpan, floorC, homes, sideKind, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 import { ATLAS_W, Face, K_CEIL, K_EDGE, K_FLOOR, K_FRONT, K_LIP, K_TREAD, K_ZIG, MeshResult } from './mesher.ts';
 import { FILM, LightDef, Occ, SENSE, yawSC } from './mb.ts';
@@ -43,6 +44,18 @@ function through(c: number, ox: number, oy: number, oz: number, dx: number, dy: 
   const T = dy < 0 ? below! : over1!, x = (ox + dx * t) / CELL, z = (oz + dz * t) / CELL, X = isoPX(T, x, z) * CELL, Z = isoPZ(T, x, z) * CELL, Y = oy + dy * t + (T.ty ?? 0) / 100, a = rotVX(T.k, dx, dz), b = rotVZ(T.k, dx, dz);
   const r = trace(isoCZ(T, c % W, (c / W) | 0) * W + isoCX(T, c % W, (c / W) | 0), X, Y, Z, a, dy, b, tMax - t); if (r && !went) { hitX = X + a * hitT; hitY = Y + dy * hitT; hitZ = Z + b * hitT; went = true; } hitT += t; return r;
 }
+
+// --- a pool that is the same one wherever it is (world/plunge.ts), and so is the light in it: it comes from the lamps that are down there, and from its surface, which is as bright from below as it always is, whatever may be above it
+let dip: Uint8Array | null = null, dipLamps: number[] = [];
+/** as bright as that is its surface from below */
+const SHEEN: V3 = [0.15, 0.17, 0.175];
+function setupDip(s: Sheet): void { dip = null; const P = s.plunge; if (!P) return; dip = new Uint8Array(s.w * s.h); for (let a = 0; a < LONG; a++) for (let b = 0; b < WIDE; b++) { const [x, z] = cellOf(P, a, b); dip[z * s.w + x] = 1; } }
+/** is that down there? */
+const dipped = (c: number, y: number): boolean => dip !== null && dip[c] === 1 && y < 0.01;
+/** where the walls of a cell end: down there at the edge of the pool, however high the room above it is */
+const wallTop = (c: number, x: number, z: number): number => (dip !== null && dip[c] === 1 ? 0 : cAt(c, x, z));
+/** the lamps that may shine on something in cell c at the height y */
+const lamps = (c: number, y: number): number[] => (dipped(c, y) ? dipLamps : lightCell[c]);
 
 // --- the round staircase. All of it but the column is one shape, and a ray asks for it once, when it gets to one of its cells
 let round = new Uint8Array(0), RX = 0, RZ = 0, RY = 0, RIM = 0, RUP = false, RLOW = 0, RHIGH = 0, ROFF = 0, rT = 0, rSide = 0;
@@ -82,7 +95,7 @@ function roundHit(ox: number, oy: number, oz: number, dx: number, dy: number, dz
 }
 
 function setupScene(s: Sheet, m: MeshResult): void {
-  W = s.w; H = s.h; setupRound(s); setupDeep(s);
+  W = s.w; H = s.h; setupRound(s); setupDeep(s); setupDip(s);
   const n = W * H;
   blk = new Uint8Array(n * 4); elo = new Float32Array(n * 4); ehi = new Float32Array(n * 4);
   flo = new Float32Array(n); cei = new Float32Array(n); inc = new Uint8Array(n); gra = new Float32Array(s.tilt.some((t) => t) ? n * 4 : 0); elo2 = new Float32Array(gra.length); ehi2 = new Float32Array(gra.length);
@@ -222,6 +235,7 @@ function setupLights(s: Sheet, m: MeshResult): void {
       if (qx * qx + qz * qz < l.r2) lightCell[z * W + x].push(id);
     }
   }
+  dipLamps = []; if (dip) LT.forEach((l, i) => { if (dipped(cellAt(l.d.x, l.d.z, 0), l.d.y)) dipLamps.push(i); });
 }
 
 /** form factor of light l at a receiver, unoccluded, windowed to its range */
@@ -382,12 +396,13 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const t0 = Date.now(), tMark = [t0];
   setupScene(s, m); setupLights(s, m); const film = LT.some((l) => l.d.flick === FILM), sense = !film && LT.some((l) => l.d.flick === SENSE), shows = film || sense, over = film || LT.some((l) => l.d.up); setupBeams(m); setupSun(m);
   const n = W * H, SL = 32, area = new Map(s.rooms.map((r) => [r.id, r.biome])), moods = new Map(s.rooms.map((r) => [r.id, moodOf(r)])), home = homes(s);
-  const irr = new Float32Array(n * SL * 3), rad = new Float32Array(n * SL * 3), alb = new Float32Array(n * 6 * 3), radF = new Float32Array(shows ? n * SL : 1), front = new Float32Array(shows ? n : 1);
+  /** the surface of that pool from below: a patch like any other, only that nothing makes it any brighter */ const SURF = n * SL;
+  const irr = new Float32Array(n * SL * 3), rad = new Float32Array((n * SL + 1) * 3), alb = new Float32Array(n * 6 * 3), radF = new Float32Array(shows ? n * SL + 1 : 1), front = new Float32Array(shows ? n : 1); rad.set(SHEEN, SURF * 3);
   for (let c = 0; c < n; c++) {
     if (!s.open[c]) continue;
     const dye = s.dye[c], wa = bounce(s.wMat[c], dye);
     for (let d = 0; d < 4; d++) alb.set(wa, (c * 6 + d) * 3);
-    const fa = bounce(s.fMat[c], dye); if (s.wet[c]) { const mood = moods.get(s.room[c]), w = mood?.water ?? BIOMES[area.get(s.room[c]) ?? POOLS].water ?? CLEAR, deep = (WATER - s.floorH[c]) * (mood ? 0.006 : 0.016); for (let k = 0; k < 3; k++) fa[k] *= Math.exp(-w[k] * deep); } alb.set(fa, (c * 6 + 4) * 3); /* light that has been through the water */ alb.set(bounce(s.cMat[c], dye), (c * 6 + 5) * 3);
+    const fa = bounce(s.fMat[c], dye); if (s.wet[c]) { const mood = moods.get(s.room[c]), own = dip && dip[c], w = own ? CLEAR : mood?.water ?? BIOMES[area.get(s.room[c]) ?? POOLS].water ?? CLEAR, deep = own ? 0.6 : (WATER - s.floorH[c]) * (mood ? 0.006 : 0.016); for (let k = 0; k < 3; k++) fa[k] *= Math.exp(-w[k] * deep); } alb.set(fa, (c * 6 + 4) * 3); /* light that has been through the water */ alb.set(bounce(s.cMat[c], dye), (c * 6 + 5) * 3);
   }
   // --- patches: floor 0-3, ceiling 4-7, wall d: 8+d*6+row*2+col
   const patchOf = (c: number, side: number, x: number, y: number, z: number): number => {
@@ -395,7 +410,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     const fx = x / CELL - (c % W), fz = z / CELL - ((c / W) | 0);
     if (side >= 4) return c * SL + (side === 4 ? 0 : 4) + (fx > 0.5 ? 1 : 0) + (fz > 0.5 ? 2 : 0);
     const u = side === 0 ? fx : side === 1 ? fz : side === 2 ? 1 - fx : 1 - fz;
-    const f = fAt(c, x, z); let r = Math.floor(((y - f) / (cAt(c, x, z) - f)) * 3); r = r < 0 ? 0 : r > 2 ? 2 : r;
+    const f = fAt(c, x, z); let r = Math.floor(((y - f) / (wallTop(c, x, z) - f)) * 3); r = r < 0 ? 0 : r > 2 ? 2 : r;
     return c * SL + 8 + side * 6 + r * 2 + (u > 0.5 ? 1 : 0);
   };
   /** the patch the last ray has ended on */
@@ -417,7 +432,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
         const u = q ? 0.75 : 0.25;
         const x = d === 0 ? X + u * CELL : d === 1 ? X + CELL - IN : d === 2 ? X + (1 - u) * CELL : X + IN;
         const z = d === 0 ? Z + IN : d === 1 ? Z + u * CELL : d === 2 ? Z + CELL - IN : Z + (1 - u) * CELL;
-        const y0 = fAt(c, x, z), y = y0 + ((r + 0.5) / 3) * (cAt(c, x, z) - y0);
+        const y0 = fAt(c, x, z), y = y0 + ((r + 0.5) / 3) * (wallTop(c, x, z) - y0);
         pidx.push(c * SL + 8 + d * 6 + r * 2 + q); ppos.push(x, y, z); pn.push((d + 2) & 3); pcell.push(c);
       }
     }
@@ -429,17 +444,17 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const matOf = (p: number) => { const q = p % SL, c = (p / SL) | 0; return (c * 6 + (q < 4 ? 4 : q < 8 ? 5 : ((q - 8) / 6) | 0)) * 3; };
   for (let i = 0; i < np; i++) {
     const c = pcell[i], x = ppos[i * 3], y = ppos[i * 3 + 1], z = ppos[i * 3 + 2], N = NN[pn[i]];
-    for (const li of lightCell[c]) {
+    for (const li of lamps(c, y)) {
       const l = LT[li], f = form(l, x, y, z, N[0], N[1], N[2]); if (f < 2e-5) continue;
       const v = vis(l, c, x, y, z) * f; if (l.d.flick === FILM || l.d.flick === SENSE) { directF[i] += v * l.lum; continue; }
       direct[i * 3] += v * l.col[0]; direct[i * 3 + 1] += v * l.col[1]; direct[i * 3 + 2] += v * l.col[2];
     }
     if (sunAt(c, x, y, z, N, N[1] ? AX : N[0] ? AZ : AX, N[1] ? AZ : AY, 0.15, 0.15)) { direct[i * 3] += SO[0]; direct[i * 3 + 1] += SO[1]; direct[i * 3 + 2] += SO[2]; const k = sunPane * 6 + pn[i], g = glows.get(k), a = matOf(pidx[i]), o = [i, SO[0] * alb[a], SO[1] * alb[a + 1], SO[2] * alb[a + 2]]; if (g) g.push(...o); else glows.set(k, o); }
-    const D = hemi[pn[i]];
+    const D = hemi[pn[i]], low = dipped(c, y);
     for (let q = 0; q < PR; q++) {
       const dx = D[q * 3], dy = D[q * 3 + 1], dz = D[q * 3 + 2];
       let h = -1;
-      if (trace(c, x, y, z, dx, dy, dz, 60)) h = hitSide === 6 && !inside(hitCell, y + dy * hitT) ? -2 - hitCell : met(x, y, z, dx, dy, dz);
+      if (trace(c, x, y, z, dx, dy, dz, 60)) h = hitSide === 6 && !inside(hitCell, y + dy * hitT) ? -2 - hitCell : met(x, y, z, dx, dy, dz); if (low && dy > 0 && (h === -1 || y + dy * hitT > 0)) h = SURF;
       hits[i * PR + q] = h;
     }
   }
@@ -490,11 +505,11 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const known = new Map<number, number>(); let pool = new Float32Array(1 << 16), pools = 0; // neighbouring faces meet in the same points
   const gather = (c: number, x: number, y: number, z: number, ni: number, out: Float32Array, o: number) => {
     const key = ((Math.round(x * 100) * 16384 + Math.round(z * 100)) * 32768 + Math.round(y * 100) + 8192) * 6 + ni, k0 = known.get(key); if (k0 !== undefined) { out[o] = pool[k0]; out[o + 1] = pool[k0 + 1]; out[o + 2] = pool[k0 + 2]; out[o + 3] = pool[k0 + 3]; return; }
-    const D = hemi[ni]; let r = 0, g = 0, b = 0, m = 0; if (sunny) { if (spotCell[c].length) { spots(c, x, y, z, NN[ni]); r = SB[0] * HN; g = SB[1] * HN; b = SB[2] * HN; } else spotNo++; }
+    const D = hemi[ni], low = dipped(c, y); let r = 0, g = 0, b = 0, m = 0; if (sunny) { if (spotCell[c].length) { spots(c, x, y, z, NN[ni]); r = SB[0] * HN; g = SB[1] * HN; b = SB[2] * HN; } else spotNo++; }
     for (let q = 0; q < HN; q++) {
       const dx = D[q * 3], dy = D[q * 3 + 1], dz = D[q * 3 + 2];
-      if (!trace(c, x, y, z, dx, dy, dz, 60)) continue;
-      if (hitSide === 6 && !inside(hitCell, y + dy * hitT)) back(hitCell * SL, 0.6); else back(met(x, y, z, dx, dy, dz), 1);
+      const some = trace(c, x, y, z, dx, dy, dz, 60); if (low && dy > 0 && (!some || y + dy * hitT > 0)) back(SURF, 1); else if (!some) continue;
+      else if (hitSide === 6 && !inside(hitCell, y + dy * hitT)) back(hitCell * SL, 0.6); else back(met(x, y, z, dx, dy, dz), 1);
       r += RB[0]; g += RB[1]; b += RB[2]; m += RB[3];
     }
     out[o] = r / HN; out[o + 1] = g / HN; out[o + 2] = b / HN; out[o + 3] = m / HN;
@@ -524,7 +539,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     if (k0 !== K_CEIL || over) {
       at(f, 0.5, 0.5, q);
       const mc = into(f, k0, planar, q), fx = q[0], fy = q[1], fz = q[2], fr = 0.5 * Math.hypot(Math.hypot(f.u[0], f.u[1], f.u[2]), Math.hypot(f.v[0], f.v[1], f.v[2]));
-      for (const li of lightCell[mc]) {
+      for (const li of lamps(mc, fy)) {
         const l = LT[li]; if (k0 === K_CEIL && l.d.flick !== FILM && !l.d.up) continue;
         if (l.d.kind === 0 && ni === 5 && l.d.n[1] < -0.9) continue;
         const ex = l.d.x - fx, ey = l.d.y - fy, ez = l.d.z - fz; if ((ex * f.n[0] + ey * f.n[1] + ez * f.n[2]) + Math.sqrt(l.area) < 0) continue;
@@ -578,10 +593,10 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
   const probe = (ix: number, iy: number, iz: number): Float32Array | null => {
     const key = (iy + 512) * GW * GH + iz * GW + ix; let p = probes.get(key); if (p) return p;
     const c = ((iz / 3) | 0) * W + ((ix / 3) | 0); if (!s.open[c]) return null;
-    p = new Float32Array(24); let x = ix * GS + 0.2, z = iz * GS + 0.2; const w = new Float32Array(6), y = Math.min(cAt(c, x, z) - 0.05, Math.max(fAt(c, x, z) + 0.05, iy * GS + 0.1)); if (inside(c, y)) { const r = Math.hypot(x - RX, z - RZ), k = r > HOLE - 0.1 ? (HOLE - 0.1) / r : r < CORE + 0.1 && r > 1e-6 ? (CORE + 0.1) / r : 1; x = RX + (x - RX) * k; z = RZ + (z - RZ) * k; } const c1 = cellAt(x, z, c), lit = sunny && spotCell[c].length > 0; if (lit) spots(c, x, y, z, null); else spotNo++;
+    p = new Float32Array(24); let x = ix * GS + 0.2, z = iz * GS + 0.2; const w = new Float32Array(6), y = Math.min(cAt(c, x, z) - 0.05, Math.max(fAt(c, x, z) + 0.05, iy * GS + 0.1)); if (inside(c, y)) { const r = Math.hypot(x - RX, z - RZ), k = r > HOLE - 0.1 ? (HOLE - 0.1) / r : r < CORE + 0.1 && r > 1e-6 ? (CORE + 0.1) / r : 1; x = RX + (x - RX) * k; z = RZ + (z - RZ) * k; } const c1 = cellAt(x, z, c), lit = sunny && spotCell[c].length > 0; if (lit) spots(c, x, y, z, null); else spotNo++; const low = dipped(c1, y);
     for (let k = 0; k < 56; k++) {
       const dx = sphereDirs[k * 3], dy = sphereDirs[k * 3 + 1], dz = sphereDirs[k * 3 + 2]; let r = 0, g = 0, bl = 0, m = 0;
-      if (trace(c1, x, y, z, dx, dy, dz, 60)) { const oc = hitSide === 6 && !inside(hitCell, y + dy * hitT); back(oc ? hitCell * SL : met(x, y, z, dx, dy, dz), oc ? 0.5 : 1); r = RB[0]; g = RB[1]; bl = RB[2]; m = RB[3]; }
+      const some = trace(c1, x, y, z, dx, dy, dz, 60); if (low && dy > 0 && (!some || y + dy * hitT > 0)) { back(SURF, 1); r = RB[0]; g = RB[1]; bl = RB[2]; m = RB[3]; } else if (some) { const oc = hitSide === 6 && !inside(hitCell, y + dy * hitT); back(oc ? hitCell * SL : met(x, y, z, dx, dy, dz), oc ? 0.5 : 1); r = RB[0]; g = RB[1]; bl = RB[2]; m = RB[3]; }
       for (let f = 0; f < 6; f++) { const ct = (f < 2 ? dx : f < 4 ? dy : dz) * (f & 1 ? -1 : 1); if (ct <= 0) continue; w[f] += ct; p[f * 3] += r * ct; p[f * 3 + 1] += g * ct; p[f * 3 + 2] += bl * ct; p[18 + f] += m * ct; }
     }
     for (let f = 0; f < 6; f++) { p[18 + f] /= w[f] || 1; for (let q1 = 0; q1 < 3; q1++) p[f * 3 + q1] = p[f * 3 + q1] / (w[f] || 1) + (lit ? SB[f * 3 + q1] : 0); }
@@ -602,11 +617,11 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     const gx = (x + nx * 0.06 - 0.2) / GS, gy = (y + ny * 0.06 - 0.1) / GS, gz = (z + nz * 0.06 - 0.2) / GS, x0 = Math.floor(gx), y0 = Math.floor(gy), z0 = Math.floor(gz), fx = gx - x0, fy = gy - y0, fz = gz - z0;
     const cx = (c % W) * 3, cz = ((c / W) | 0) * 3, xe = x0 < cx ? blk[c * 4 + 3] === 0 : x0 + 1 > cx + 2 ? blk[c * 4 + 1] === 0 : true, ze = z0 < cz ? blk[c * 4] === 0 : z0 + 1 > cz + 2 ? blk[c * 4 + 2] === 0 : true;
     const ax = nx * nx, ay = ny * ny, az = nz * nz, f0 = nx > 0 ? 0 : 3, f1 = ny > 0 ? 6 : 9, f2 = nz > 0 ? 12 : 15;
-    let r = 0, g = 0, b = 0, w = 0, fl = 0;
+    let r = 0, g = 0, b = 0, w = 0, fl = 0; const low = dipped(c, y); // nothing from above the water reaches what is below it
     for (let k = 0; k < 8; k++) {
       let ix = x0 + (k & 1), iz = z0 + (k >> 2); const wt = (k & 1 ? fx : 1 - fx) * (k & 2 ? fy : 1 - fy) * (k & 4 ? fz : 1 - fz); if (wt < 1e-4) continue;
       if (!xe) ix = ix < cx ? cx : ix > cx + 2 ? cx + 2 : ix; if (!ze) iz = iz < cz ? cz : iz > cz + 2 ? cz + 2 : iz;
-      const p = probe(ix, y0 + ((k >> 1) & 1), iz); if (!p) continue; w += wt;
+      const iy = y0 + ((k >> 1) & 1), p = probe(ix, low && iy > -1 ? -1 : iy, iz); if (!p) continue; w += wt;
       r += wt * (p[f0] * ax + p[f1] * ay + p[f2] * az); g += wt * (p[f0 + 1] * ax + p[f1 + 1] * ay + p[f2 + 1] * az); b += wt * (p[f0 + 2] * ax + p[f1 + 2] * ay + p[f2 + 2] * az); if (shows) fl += wt * (p[18 + f0 / 3] * ax + p[18 + f1 / 3] * ay + p[18 + f2 / 3] * az);
     }
     if (w > 0) { r /= w; g /= w; b /= w; fl /= w; }
@@ -615,7 +630,7 @@ export function bake(s: Sheet, m: MeshResult, faint = FAINT): BakeResult {
     if (at0 !== undefined) { sh2[0] = dirL[at0]; sh2[1] = dirL[at0 + 1]; sh2[2] = dirL[at0 + 2]; sh2[3] = dirL[at0 + 3]; }
     else {
       sh2.fill(0);
-      for (const li of lightCell[c]) {
+      for (const li of lamps(c, y)) {
         const l = LT[li]; let v = form(l, x, y, z, nx, ny, nz); if (v < 2e-5 || v * l.lum < 1e-3) continue;
         v *= vis(l, c, x, y, z, 5);
         if (l.d.flick) sh2[3] += v * l.lum; else { sh2[0] += v * l.col[0]; sh2[1] += v * l.col[1]; sh2[2] += v * l.col[2]; }
