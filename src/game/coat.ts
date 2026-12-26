@@ -67,7 +67,7 @@ export class Coat {
     if (!rim.length) return null; const n = r.pick(rim), f = spread(p, ((n % s.w) + 0.5) * CELL, (((n / s.w) | 0) + 0.5) * CELL, 12, good), at = (k: number): number => ((((k / f.w) | 0) / 6) | 0) * s.w + (((k % f.w) / 6) | 0), ends = f.list.filter((k) => { const d = f.far[k] / 50; return d > 3.4 && d < 11 && !V.has(at(k)); }); if (!ends.length) return null;
     const roomy = new Map<number, boolean>(), stand = ends.filter((k) => { const c = at(k); let q = roomy.get(c); if (q === undefined) roomy.set(c, (q = this.room(c))); return q; }); let best: Way | null = null, most = 0; const here = G.others.light(P.x, P.z), dim = Math.max(0.24, (here[0] + here[1] + here[2]) * 0.35);
     for (let i = 0; i < 6; i++) {
-      const k = r.pick(stand.length && i < 5 ? stand : ends), l = route(p, f, k), L = long(l), e = l[l.length - 1]; if (l.length < 2 || this.any(l[0][0], l[0][1], V) || this.any(e[0], e[1], V)) continue; let seen = 0, dark = 0, near = 99;
+      const k = r.pick(stand.length && i < 5 ? stand : ends), l = route(p, f, k), L = long(l), e = l[l.length - 1]; if (l.length < 2 || [l[0], e].some((q) => this.any(q[0], q[1], V) || this.any(q[0], q[1], vis))) continue; let seen = 0, dark = 0, near = 99;
       for (let q = 0; q <= L; q += 0.3) { const [x, z] = along(l, q); near = Math.min(near, Math.hypot(x - P.x, z - P.z)); if (!this.bare(x, z)) continue; seen += 0.3; const e = G.others.light(x, z); if (e[0] + e[1] + e[2] < dim) dark += 0.3; }
       if (near > 7 && seen - dark >= 1.5 && dark < seen * 0.5 && Math.min(seen, 6) + (i < 5 ? 2 : 0) > most) { most = Math.min(seen, 6) + (i < 5 ? 2 : 0); best = l; }
     }
@@ -76,7 +76,7 @@ export class Coat {
   /** they can still be seen where they wanted to go, so they go on to where they cannot */
   private on(o: Wearer): Way | null {
     const G = this.G, p = G.cur, s = p.s!, P = G.P, V = this.all(), f = spread(p, o.w.x, o.w.z, 16), S = 6; let b = -1, bd = 1e9;
-    for (const k of f.list) { const X = k % f.w, Z = (k / f.w) | 0; if (V.has(((Z / S) | 0) * s.w + ((X / S) | 0)) || this.any((X + 0.5) * GRAIN, (Z + 0.5) * GRAIN, V)) continue; const d = f.far[k] / 50 + Math.max(0, 5 - Math.hypot((X + 0.5) * GRAIN - P.x, (Z + 0.5) * GRAIN - P.z)) * 3; if (d < bd) { bd = d; b = k; } } if (b < 0) return null; const l = route(p, f, b); return l.length > 1 ? l : null;
+    for (const k of f.list) { const X = k % f.w, Z = (k / f.w) | 0; if (V.has(((Z / S) | 0) * s.w + ((X / S) | 0)) || [V, G.vis].some((q) => this.any((X + 0.5) * GRAIN, (Z + 0.5) * GRAIN, q))) continue; const d = f.far[k] / 50 + Math.max(0, 5 - Math.hypot((X + 0.5) * GRAIN - P.x, (Z + 0.5) * GRAIN - P.z)) * 3; if (d < bd) { bd = d; b = k; } } if (b < 0) return null; const l = route(p, f, b); return l.length > 1 ? l : null;
   }
 
   update(dt: number): void {
