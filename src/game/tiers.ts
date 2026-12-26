@@ -26,8 +26,8 @@ import type { Place } from './world.ts';
 const OFF = 0.9, BEND = 0.7, SPOTS = 72;
 /** how long it takes from one floor to the next (s), for how much longer this one stays the only one that is lit, and how long it is dark then. How far away the steps begin that are heard then, how near they come (m), and when each of them is (s) */
 const NEXT = 0.27, ALONE = 0.75, DARK = 2.75, FROM = 4.6, NEAR = 1.15, FEET = [0.55, 1.02, 1.47, 1.9, 2.36];
-/** so far around the player one of them stops in any case (m), if they have seen any */
-const CLOSE = 2.4;
+/** so far around the player one of them stops in any case (m), if they have seen any. And how far from where they stood somebody may stand afterwards (m) so that one can see them, and what that costs. Nobody knows it to the foot */
+const CLOSE = 2.4, ASIDE = [[0.6, 5], [1.2, 9]], WELL = 20;
 const ease = (k: number): number => { const q = clamp(k, 0, 1); return q * q * (3 - 2 * q); };
 
 export interface Heard { k: 'step' | 'out'; x: number; y: number; z: number; v: number; /** what they walk on */ floor?: number }
@@ -40,7 +40,7 @@ export class Tiers {
   /** for how long they have been in there, and how long it takes until somebody comes (s) */ stay = 0; due = -1; /** and not before that */ next = 0;
   private r: RNG; /** from the floor on which it has begun to the one they are on */ private F: Iso = IDENT; private way: [number, number][] = []; private L = 0;
   /** how far along the way they are, in which direction, how fast. Where that is, on the floor on which it has begun */ private at = 0; private dir: 1 | -1 = 1; private v = 0; x = 0; z = 0; private yaw = 0; private phase = 0; private step = 0; private coat = 1; private seen = 0; private lost = 0;
-  /** what goes out when, or comes on */ private plan: { p: Place; t: number; done: boolean }[] = []; private feet = 0; /** whoever is left */ private me: Body | null = null;
+  /** what goes out when, or comes on */ private plan: { p: Place; t: number; done: boolean }[] = []; private feet = 0; /** whoever is left, and whether the light is just going out where they are */ private me: Body | null = null; private out = false;
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
   /** nothing else happens while they do this */ get busy(): boolean { return this.how > 1 || (this.how === 1 && !!this.F.ty); }
@@ -74,7 +74,7 @@ export class Tiers {
   carried(T: Iso): void { if (this.how) this.F = isoMul(T, this.F); }
   /** or somewhere else altogether */
   moved(T: Iso, a: Place, b: Place): void { if (!this.how || (a !== b && !T.k && !T.tx && !T.tz && !T.ty)) return; this.drop(60); }
-  private drop(sec: number): void { const C = this.G.deep.chain; if (this.how > 3) { for (const a of C.all()) C.set(a, -9); } C.hold = false; this.how = 0; this.me = null; this.plan = []; this.heard.length = 0; this.stay = 0; this.due = -1; this.next = this.G.time + sec * lerp(1.5, 0.7, this.dial) * this.r.range(0.8, 1.25); }
+  private drop(sec: number): void { const C = this.G.deep.chain; for (const a of C.all()) if ((a.q ? a.q.lit : C.lit) > this.G.time) C.set(a, -9); /* it does not stay dark because nobody is left who would switch it on */ C.hold = this.out = false; this.how = 0; this.me = null; this.plan = []; this.heard.length = 0; this.stay = 0; this.due = -1; this.next = this.G.time + sec * lerp(1.5, 0.7, this.dial) * this.r.range(0.8, 1.25); }
   private to(how: How): void { this.how = how; this.t = 0; }
 
   /** where nobody can see that they have not been there before. And from there the way that brings them into view before they come past */
@@ -96,13 +96,14 @@ export class Tiers {
 
   /** somebody else is where they have been, and they are where that one was */
   private trade(): void {
-    const G = this.G, P = G.P, C = G.deep.chain, here = G.cur, s = here.s!; let to: At | null = null, X = 0, Z = 0, low = Infinity;
+    const G = this.G, P = G.P, C = G.deep.chain, here = G.cur, s = here.s!, up = hollow(s, G.cell); let to: At | null = null, X = 0, Z = 0, low = Infinity, mx = P.x, mz = P.z;
     // if one cannot look back from there it is a little further along the way: whoever has not seen them does not know where they were. Best from above, past everything, and down to their feet
-    for (const a of C.all()) if (a.n && Math.abs(a.n) < 4 && a.p !== here && a.p.g && G.W.get(a.p.id) === a.p) for (let i = 0; i < SPOTS; i++) { const [x, z] = this.spot(this.at + (i / SPOTS) * this.L), [u, w] = this.on(a.T, x, z), c = Math.min(i, SPOTS - i) + [0, 0, 1, 6][Math.abs(a.n)] + (a.n > 0 ? 7 : 0) + (C.line(a, u, w, 1.62, -0.1) ? 0 : 900) + 5 * C.front(a, u, w, 1.62) + [1.1, 0.4].reduce((n, h) => n + Math.min(3, C.front(a, u, w, 1.62, P.y + h)), 0) + this.r.next(); if (c < low && free(a.p, u, w)) { low = c; to = a; X = u; Z = w; } }
+    const look = (e: number, f: number, more: number, every: number): void => { C.stand = [e, P.eye, f]; for (const a of C.all()) if (a.n && Math.abs(a.n) < 4 && a.p !== here && a.p.g && G.W.get(a.p.id) === a.p) for (let i = 0; i < SPOTS; i += every) { const [x, z] = this.spot(this.at + (i / SPOTS) * this.L), [u, w] = this.on(a.T, x, z), c = more + Math.min(i, SPOTS - i) + [0, 0, 1, 6][Math.abs(a.n)] + (a.n > 0 ? 7 : 0) + (C.line(a, u, w, 1.62, -0.1) ? 0 : 900) + 5 * C.front(a, u, w, 1.62) + [[1.25, 3], [0.8, 1], [0.3, 0.5]].reduce((n, [h, k]) => n + k * Math.min(6, C.front(a, u, w, 1.62, P.y + h)), 0) + this.r.next(); if (c < low && free(a.p, u, w)) { low = c; to = a; X = u; Z = w; mx = e; mz = f; } } C.stand = null; };
+    look(P.x, P.z, 0, 1); if (!up) for (const [d, k] of ASIDE) if (low > WELL) for (const [e, f] of [[d, 0], [-d, 0], [0, d], [0, -d]]) if (free(here, P.x + e, P.z + f)) look(P.x + e, P.z + f, k, 2);
     // on the stairs it is as bright as around them, and they stand on a step there
-    const you = G.others.you(), up = hollow(s, G.cell); if (up) { const D = s.deep!, q = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => G.others.light(D.x + a * ((ACROSS * CELL) / 2 + 0.5), D.z + b * ((LONG * CELL) / 2 + 0.5))); you.light = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4); you.bare = true; const e = HIGH / STEPS; you.y = Math.ceil(P.y / e - 0.02) * e; }
+    const you = { ...G.others.you(), x: mx, z: mz, light: G.others.light(mx, mz) }; if (up) { const D = s.deep!, q = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => G.others.light(D.x + a * ((ACROSS * CELL) / 2 + 0.5), D.z + b * ((LONG * CELL) / 2 + 0.5))); you.light = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4); you.bare = true; const e = HIGH / STEPS; you.y = Math.ceil(P.y / e - 0.02) * e; }
     this.F = IDENT; this.me = to && { ...you, step: 0 }; if (!to) return; const a = to as At,
-      dx = isoPX(a.T, P.x / CELL, P.z / CELL) * CELL - X, dz = isoPZ(a.T, P.x / CELL, P.z / CELL) * CELL - Z, dy = P.y + (a.T.ty ?? 0) / 100;
+      dx = isoPX(a.T, mx / CELL, mz / CELL) * CELL - X, dz = isoPZ(a.T, mx / CELL, mz / CELL) * CELL - Z, dy = P.y + (a.T.ty ?? 0) / 100;
     G.deep.carry(a.n, X, Z, Math.atan2(dx, -dz), clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.95, 0.95)); this.met.dark++;
   }
 
@@ -132,8 +133,8 @@ export class Tiers {
     }
     for (const e of this.plan) if (!e.done && this.t >= e.t) { e.done = true; const a = C.all().find((q) => q.p === e.p); if (a && Math.abs(a.n) < 4) this.click('on', a); }
     const me = this.me; if (!me) { if (this.t > 1.5) this.drop(260); return; } const w = C.all().find((a) => Math.abs((isoMul(a.T, this.F).ty ?? 0)) < 1), see = !!w && [1.62, 1, 0.1].some((y) => this.sees(w, me.x, me.z, me.y + y)), face = !!w && this.t > 1.2 && this.face(w, me.x, me.z, me.y + 1.62); if (!w) return this.drop(260);
-    this.lost = see ? 0 : this.lost + dt; if (face) { this.seen += dt; this.met.me += dt; } if (!see && this.lost > 0.4 && (this.seen > 0.8 || this.t > 14)) return this.drop(260); if (!see) return;
-    if (this.seen > lerp(6.5, 4.8, this.dial) || !w.n) { C.blink(w.p); this.drop(260); }
+    if (this.out) { if (!see || C.dark(w.p)) this.drop(260); return; } this.lost = see ? 0 : this.lost + dt; if (face) { this.seen += dt; this.met.me += dt; } if (!see && this.lost > 0.4 && (this.seen > 0.8 || this.t > 14)) return this.drop(260); if (!see) return;
+    if (this.seen > lerp(6.5, 4.8, this.dial) || !w.n) { this.out = true; C.blink(w.p); }
   }
   /** what is next to the stairs */
   private under(): number { const s = this.G.cur.s!, D = s.deep!; return Math.floor((D.z + (LONG * CELL) / 2 + 0.5) / CELL) * s.w + Math.floor(D.x / CELL); }

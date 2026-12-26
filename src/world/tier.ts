@@ -21,14 +21,14 @@ export const climb = (z: number, below = false): number => (below ? -HIGH : HIGH
 
 /** does the line from a to b go through that box? */
 const meets = (a: V3, b: V3, lo: V3, hi: V3): boolean => { let p = 0, q = 1; for (let i = 0; i < 3; i++) { const d = b[i] - a[i]; if (Math.abs(d) < 1e-9) { if (a[i] < lo[i] || a[i] > hi[i]) return false; continue; } const u = (lo[i] - a[i]) / d, v = (hi[i] - a[i]) / d; p = Math.max(p, Math.min(u, v)); q = Math.min(q, Math.max(u, v)); if (p > q) return false; } return true; };
-/** what cannot be seen through at all */
-export const HIDDEN = 100;
+/** what cannot be seen through at all. And that much of what can is too much of it */
+export const HIDDEN = 100, BLUR = 8;
 /**
  * What of that storey is in between? 0 nothing, 1 for each thing one can see through or past (the bars of a balustrade, the lamp), HIDDEN and more: its stairs, or a balustrade that is a wall. a and b as seen from the middle of its
- * opening, and from its floor. wall: how thick its balustrade is (m), 0 if there are gaps in it
+ * opening, and from its floor. wall: how thick its balustrade is (m), 0 if there are gaps in it. dense: a balustrade counts that much then
  */
-export function between(a: V3, b: V3, wall: number): number {
-  const w = BROAD / 2, t = Math.max(0.03, wall / 2), L = RUN / 2, X = (ACROSS * CELL) / 2 + BACK, Z = L + BACK, top = RAIL + 0.1 /* a head is not a point */, k = wall ? HIDDEN : 1, level = ([x, y, z]: V3): V3 => [x, y - HIGH * (0.5 - z / RUN), z], p = level(a), q = level(b); let n = 0;
+export function between(a: V3, b: V3, wall: number, dense = 1): number {
+  const w = BROAD / 2, t = Math.max(0.03, wall / 2), L = RUN / 2, X = (ACROSS * CELL) / 2 + BACK, Z = L + BACK, top = RAIL + 0.1 /* a head is not a point */, k = wall ? HIDDEN : dense, level = ([x, y, z]: V3): V3 => [x, y - HIGH * (0.5 - z / RUN), z], p = level(a), q = level(b); let n = 0;
   // the stairs are level as well if one leans over far enough
   if (meets(p, q, [-SIDE - w - t, -0.24, -L], [-SIDE + w + t, 0.2, L])) n += HIDDEN; for (const s of [-1, 1]) if (meets(p, q, [-SIDE + s * w - t, -0.24, -L], [-SIDE + s * w + t, top, L])) n += k;
   for (const s of [-1, 1]) if (meets(a, b, [s * X - t, 0, -Z], [s * X + t, top, Z])) n += k;

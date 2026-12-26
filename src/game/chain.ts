@@ -8,12 +8,12 @@
 import { IDENT, Iso, isoInv, isoMul, isoPX, isoPZ } from '../core/iso.ts';
 import { V3, smooth, wrapPi } from '../core/math.ts';
 import type { RNG } from '../core/rng.ts';
-import { wallOf } from '../gen/props_tier.ts';
+import { denseOf, wallOf } from '../gen/props_tier.ts';
 import type { Body, GpuSheet, Level, Moves, Pose } from '../render/renderer.ts';
 import type { Deep } from '../world/deep.ts';
 import { CELL } from '../world/sheet.ts';
 import { Through, join, reaches } from '../world/through.ts';
-import { HIDDEN, HIGH, between } from '../world/tier.ts';
+import { BLUR, HIGH, between } from '../world/tier.ts';
 import type { Game } from './game.ts';
 import { sees } from './look.ts';
 import { strike } from './sensor.ts';
@@ -57,18 +57,19 @@ export class Chain {
     return l.sort((a, b) => Math.abs(a.n) - Math.abs(b.n));
   }
   /** something at x, z in there, y above its floor, as seen from here: which way that is, and how far (m) */
-  private to(at: At, x: number, z: number, y: number): [number, number, number] { const P = this.G.P, I = isoInv(at.T); return [isoPX(I, x / CELL, z / CELL) * CELL - P.camX, y - (at.T.ty ?? 0) / 100 - P.eye, isoPZ(I, x / CELL, z / CELL) * CELL - P.camZ]; }
+  private to(at: At, x: number, z: number, y: number): V3 { const [a, b, c] = this.eye, I = isoInv(at.T); return [isoPX(I, x / CELL, z / CELL) * CELL - a, y - (at.T.ty ?? 0) / 100 - b, isoPZ(I, x / CELL, z / CELL) * CELL - c]; }
+  /** what it would look like for somebody whose eyes are there (m), if not for them. Only for line and front */ stand: V3 | null = null; private get eye(): V3 { const P = this.G.P; return this.stand ?? [P.camX, P.eye, P.camZ]; }
   /** is none of the floors in between in the way? more: so much of their edge does not count (m) */
   line(at: At, x: number, z: number, y: number, more = 0.12): boolean {
-    const G = this.G, P = G.P, o = this.mouth(G.cur.g!); if (!o) return false; const [dx, dy, dz] = this.to(at, x, z, y), [a, b, c, d] = o.box, e = more;
-    return at.floors.every(([h, thick]) => [h, h - thick].every((H) => { const k = (H - P.eye) / dy; if (k <= 0 || k >= 1) return true; const u = P.camX + dx * k, v = P.camZ + dz * k; return u > a - e && u < c + e && v > b - e && v < d + e; }));
+    const o = this.mouth(this.G.cur.g!), [ex, ey, ez] = this.eye; if (!o) return false; const [dx, dy, dz] = this.to(at, x, z, y), [a, b, c, d] = o.box, e = more;
+    return at.floors.every(([h, thick]) => [h, h - thick].every((H) => { const k = (H - ey) / dy; if (k <= 0 || k >= 1) return true; const u = ex + dx * k, v = ez + dz * k; return u > a - e && u < c + e && v > b - e && v < d + e; }));
   }
   /** and what is in front of it: 0 nothing, 1 for each thing one can see through, HIDDEN and more: some of the stairs, or a balustrade one cannot see through */
-  front(at: At, x: number, z: number, y: number, eye = this.G.P.eye): number {
-    const P = this.G.P, I = isoInv(at.T), X = isoPX(I, x / CELL, z / CELL), Z = isoPZ(I, x / CELL, z / CELL), Y = y - (at.T.ty ?? 0) / 100;
-    return at.by.reduce((n, { p, T }) => { const D = p.s!.deep!, to = (u: number, v: number, h: number): V3 => [isoPX(T, u, v) * CELL - D.x, h + (T.ty ?? 0) / 100, isoPZ(T, u, v) * CELL - D.z]; return D.tier ? n + between(to(P.camX / CELL, P.camZ / CELL, eye), to(X, Z, Y), wallOf(p.spec.biome)) : n; }, 0);
+  front(at: At, x: number, z: number, y: number, eye = this.eye[1]): number {
+    const [ex, , ez] = this.eye, I = isoInv(at.T), X = isoPX(I, x / CELL, z / CELL), Z = isoPZ(I, x / CELL, z / CELL), Y = y - (at.T.ty ?? 0) / 100;
+    return at.by.reduce((n, { p, T }) => { const D = p.s!.deep!, to = (u: number, v: number, h: number): V3 => [isoPX(T, u, v) * CELL - D.x, h + (T.ty ?? 0) / 100, isoPZ(T, u, v) * CELL - D.z]; return D.tier ? n + between(to(ex / CELL, ez / CELL, eye), to(X, Z, Y), wallOf(p.spec.biome), denseOf(p.spec.biome)) : n; }, 0);
   }
-  bare(at: At, x: number, z: number, y: number): boolean { return this.front(at, x, z, y) < HIDDEN; }
+  bare(at: At, x: number, z: number, y: number): boolean { return this.front(at, x, z, y) < BLUR; }
   /** could it be in the picture? */
   clear(at: At, x: number, z: number, y: number): boolean {
     const G = this.G, P = G.P; if (!at.n) return sees(G, x, z, 0.35); const [dx, dy, dz] = this.to(at, x, z, y), S = Math.sin(P.yaw), C = Math.cos(P.yaw), f = dx * S - dz * C, s = dx * C + dz * S, F = f * Math.cos(P.pitch) + dy * Math.sin(P.pitch), U = dy * Math.cos(P.pitch) - f * Math.sin(P.pitch);

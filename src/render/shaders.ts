@@ -361,7 +361,7 @@ ${all ? HELP : ''}void main(){
   if(vM.w>.5 && hash(ivec2(gl_FragCoord.xy))>=uVeil) discard; // people come and go like haze
   if(uSeenOn>.5 && texelFetch(uSeen,ivec2(floor(vAt/1.2)),0).r<.5) discard; // rooms behind the wall must not shine through under it
   float ink = 1.; int id = int(vM.x+.5), fl = int(vM.z+.5); bool stat = (fl&4)!=0, tri = (fl&2)!=0, vlit = (fl&1)!=0;
-  if(stat && uEnds.y>uEnds.x && (vP.y>uEnds.y||vP.y<uEnds.x)){ float t = ((vP.y>uEnds.y ? uEnds.y : uEnds.x)-uEye.y)/(vP.y-uEye.y); vec2 q = mix(uEye.xz,vP.xz,t); if(t>0. && t<1. && q.x>uWell.x && q.y>uWell.y && q.x<uWell.z && q.y<uWell.w) discard; } // rooms next door may be higher, but whoever looks through the opening looks into another storey
+  if(stat && uEnds.y>uEnds.x && (vP.y>uEnds.y||vP.y<uEnds.x)){ float t = ((vP.y>uEnds.y ? uEnds.y : uEnds.x)-uEye.y)/(vP.y-uEye.y); vec2 q = mix(uEye.xz,vP.xz,t); if(t<=0. || t>=1. || (q.x>uWell.x && q.y>uWell.y && q.x<uWell.z && q.y<uWell.w)) discard; } // rooms next door may be higher, but whoever looks through the opening looks into another storey. So does whoever is past the end already (t), a few steps before they are moved
   float dist = length(vP-uEye); vec3 V = (uEye-vP)/dist;
   vec3 tint = s2l(vC.rgb);
   vec3 col;

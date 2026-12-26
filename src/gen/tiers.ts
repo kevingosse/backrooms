@@ -164,7 +164,7 @@ export function layTier(g: Gen, biome: number, no: number): number | null {
     S.at('tieredge', mx, mz, 0, { a: biome, fm }, { y: low }); S.at('flight', mx - 3.3 / CELL, mz, 0, { a: biome, fm }, { y: low }); S.at('tierlamp', mx, mz, 0, { a: biome }, { y: low });
     S.at('balustrade', mx, RING - b, 180, { a: biome }); S.at('balustrade', mx, RING + LONG + b, 0, { a: biome, s: 1 }); S.at('balustrade', RING - b, mz, 90, { a: biome, s: 2 }); S.at('balustrade', RING + ACROSS + b, mz, 270, { a: biome, s: 2 });
     D.use({ d: 2, i: 6, n: 3 }, 0); S.wall(7, h - 1, 2, 'rowsign', { t: String(no), h: 1.05, c: ink ?? L.ink });
-    const [type, I, col] = L.light; if (type === 'skyglow' || isDay(cm)) S.lights('skyglow', 3, 3, 1, 1, SKY); else S.lights(type, 3, 3, 1, 1, I, 0, inside, col);
+    const [type, I, col] = L.light; if (type === 'skyglow' || isDay(cm)) S.lights('skyglow', 3, 3, 1, 1, SKY, 0, inside); else S.lights(type, 3, 3, 1, 1, I, 0, inside, col);
     L.put(D); for (const c of R.cells) s.frozen[c] = 1; return R.id;
   } return null;
 }

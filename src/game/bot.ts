@@ -6,6 +6,7 @@ import { SUB, clearWay, passable, room36, wound } from '../world/flood.ts';
 import { CELL, E_DOOR, E_OPEN, E_TALL, E_WIDE, Sheet, floorAt, getEdge, isOpen, ledge } from '../world/sheet.ts';
 import { FLAT, STEPS as DOWN, WIDE, cellOf as inPool } from '../world/plunge.ts';
 import { CORE, FIRST, STEPS, inShaft, uphill } from '../world/spiral.ts';
+import { RUN, SIDE } from '../world/tier.ts';
 import { MID, cellOf } from '../world/upside.ts';
 import type { Game } from './game.ts';
 import { Input } from './player.ts';
@@ -59,6 +60,15 @@ export class Bot {
     }
     if (Math.hypot(x - q.x, z - q.z) < 0.3 * dt) q.stuck += dt; else q.stuck = Math.max(0, q.stuck - dt * 2); q.x = x; q.z = z; if (q.stuck > 1.5) { q.stuck = 0; q.way = []; return true; }
     const [a, b] = q.way[0], to = Math.atan2(a - x, -(b - z)), rel = wrapPi(to - yaw); o.fwd = Math.cos(rel) * this.speed; o.side = Math.sin(rel) * this.speed; turn(to + Math.sin(this.sway * 0.6) * 0.25, Math.sin(this.sway * 0.33) * 0.35); return true;
+  }
+  /** how often they take the stairs into the next place, where there are some */
+  flights = 0.3; private flight: { up: boolean; on: boolean; t: number } | null = null;
+  /** Up or down, and off again at the next floor: with the opening in front of them the one flight begins on the left, and the other one ends on the right. Wherever one gets off, one comes from the north (world/tier.ts) */
+  private rise(o: Input, dt: number): boolean {
+    const G = this.G, P = G.P, D = G.cur.s!.deep, on = G.deep.climbs; if (!D?.tier || (!on && !this.flight)) { this.flight = null; return false; } const q = (this.flight ??= { up: this.r.chance(0.5), on, t: 0 }); if (!on && !q.on && this.path.length) return false; this.path = []; this.thread = []; this.reading = null;
+    const x = P.x - D.x, z = P.z - D.z, own = x < 0, X = on || !q.on ? (on ? own : q.up) ? -SIDE : SIDE : x, way = (on ? q.up !== own : q.on) ? 1 : -1, to = Math.atan2(clamp(X - x, -0.5, 0.5), -way), rel = wrapPi(to - P.yaw); q.t = on ? 0 : q.t + dt; if (on) q.on = true;
+    if (q.on ? !on && z > RUN / 2 + 0.7 : q.t > 5) { this.flight = null; return false; } // that was it, or they have not found them
+    o.fwd = Math.cos(rel) * this.speed; o.side = Math.sin(rel) * this.speed; o.dyaw = clamp(wrapPi(to + Math.sin(this.sway * 0.5) * 0.5 - P.yaw) * 2.6, -2.4, 2.4) * dt; o.dpitch = clamp((Math.sin(this.sway * 0.37) * 0.35 - P.pitch) * 2, -1, 1) * dt; return true;
   }
   private blocked(s: Sheet, c: number): boolean {
     const b = this.G.cur.g!.b, x = ((c % s.w) + 0.5) * CELL, z = (((c / s.w) | 0) + 0.5) * CELL, f = floorAt(s, c, x, z) / 100; if (wound(s, c, x, z)) return true;
@@ -125,10 +135,11 @@ export class Bot {
 
   input(dt: number): Input {
     const P = this.G.P, s = this.G.cur.s!, r = this.r, o: Input = { fwd: 0, side: 0, run: this.run, dyaw: 0, dpitch: 0 }; this.sway += dt; this.look10(dt);
-    if (this.pause > 0) this.pause -= dt; if (this.hang(o, dt) || this.wind(o, dt) || this.round(o, dt)) { this.lx = P.x; this.lz = P.z; return o; }
+    if (this.pause > 0) this.pause -= dt; if (this.hang(o, dt) || this.rise(o, dt) || this.wind(o, dt) || this.round(o, dt)) { this.lx = P.x; this.lz = P.z; return o; }
     if (this.mills && s.rotor && !this.path.length && !this.reading && this.pause <= 0 && r.chance(this.mills)) { const q = s.rotor, c = Math.floor((q.z + DZ[q.d] * 2.2) / CELL) * s.w + Math.floor((q.x + DX[q.d] * 2.2) / CELL); if (c === this.G.cell || this.goto(c)) this.mill = 1; }
     if (this.overs && s.upside && !this.path.length && !this.reading && this.pause <= 0) { const k = this.known, id = this.G.cur.id; if (k.id !== id) { k.id = id; k.n = 0; } if (r.chance(this.overs / (1 + k.n))) { const c = cellOf(r.pick(s.upside.ways), MID - 3, 2); if (this.goto(c[1] * s.w + c[0])) k.n++; } }
     if (this.dips && s.plunge && !this.path.length && !this.reading && this.pause <= 0) { const k = this.known, id = this.G.cur.id; if (k.id !== id) { k.id = id; k.n = 0; } if (r.chance(this.G.plunge.on ? 0.55 : this.dips / (1 + k.n))) { const c = inPool(s.plunge, DOWN + r.int(FLAT), r.int(WIDE)); if (this.goto(c[1] * s.w + c[0]) && !this.G.plunge.on) k.n++; } }
+    if (this.flights && s.deep?.tier && !this.path.length && !this.reading && this.pause <= 0) { const k = this.known, id = this.G.cur.id; if (k.id !== id) { k.id = id; k.n = 0; } if (r.chance(this.flights / (1 + k.n))) { const up = r.chance(0.5), c = Math.floor((s.deep.z + RUN / 2) / CELL + 0.5) * s.w + Math.floor((s.deep.x + (up ? -SIDE : SIDE)) / CELL); if (c === this.G.cell || this.goto(c)) { k.n++; this.flight = { up, on: false, t: 0 }; } } }
     if (s.spiral && !this.path.length && !this.reading && this.pause <= 0 && !inShaft(s, this.G.cell) && r.chance(this.climbs)) this.stairs();
     if (!this.path.length && this.pause <= 0 && this.reading) {
       const q = this.reading; if (q.t > 0) { this.look = Math.atan2(q.x - P.x, -(q.z - P.z)); this.lookPitch = -0.06; this.lookT = this.pause = q.t; q.t = 0; this.reads++; }
