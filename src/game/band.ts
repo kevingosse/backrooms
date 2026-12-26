@@ -88,14 +88,14 @@ export class Band {
   tick(n: number, at: number, len: number): void { this.soon.push({ n, at, len }); if (this.soon.length > 3) this.soon.shift(); this.told = at + len; }
 
   private say(k: Noise, n = 0, x = 0, z = 1): void { const o = this.box; if (o && this.heard.length < 8) { const p = this.point(o, x, 0.4, z); this.heard.push({ k, x: p[0], y: p[1], z: p[2], n, dx: o.C, dz: o.S }); } }
-  private box: Box | null = null;
+  /** the one that is in here */ box: Box | null = null;
   /** nobody has been looking for a moment */
   private flee(): void { this.left = this.G.time; this.had++; this.say('fall', 0, SEATS[IDLE].x, SEATS[IDLE].z); this.say('run', 34, 1, 4); this.say('door', 0, 4.6, 6); }
 
   update(dt: number): void {
     const G = this.G, P = G.P, g = G.cur.g, s = G.cur.s, l = g ? this.list(g) : []; if (G.time > this.told + 7 && G.time > this.bar.at + this.bar.len) { this.bar = { n: this.bar.n + 1, at: G.time, len: 3.71 }; this.soon.length = 0; } /* nobody listens */ while (this.soon.length && this.soon[0].at <= G.time) this.bar = this.soon.shift()!; this.go += ((G.time < this.bar.at + this.bar.len ? 1 : 0) - this.go) * Math.min(1, dt * 7);
     if (G.cur.id !== this.place) { this.place = G.cur.id; this.next(); }
-    if (!l.length && this.left >= 0 && G.time - this.left > QUIET) this.next(); if (!l.length || !s) { this.at = null; this.box = null; this.on = false; this.off = 9; this.away += dt; this.rest(dt, false); return; }
+    if (!l.length && this.left >= 0 && G.time - this.left > QUIET) this.next(); if (!l.length || !s) { this.at = G.den.machine; this.box = null; this.on = false; this.off = 9; this.away += dt; this.rest(dt, false); if (this.at) this.voice.fill(1); return; }
     const t = s.tile; let best = 1e9, B = l[0], X = 0, Z = 0; for (const o of l) { let dx = P.x - o.x, dz = P.z - o.z; if (t) { dx -= Math.round(dx / (t.w * CELL)) * t.w * CELL; dz -= Math.round(dz / (t.h * CELL)) * t.h * CELL; } const d = Math.hypot(dx, dz); if (d < best) { best = d; B = o; X = dx * o.C + dz * o.S; Z = -dx * o.S + dz * o.C; } }
     this.box = B; const mid = this.point(B, 0, DEN.h / 2, 0), front = -Z - OUT, side = Math.abs(X); /* in a place that goes on and on there is more than one of them, but it is always the same one that is close */ const sx = P.x - (B.x + X * B.C - Z * B.S), sz = P.z - (B.z + X * B.S + Z * B.C), cx = mid[0] + sx, cz = mid[2] + sz; this.at = { x: cx, y: mid[1], z: cz, d: Math.hypot(P.x - cx, P.z - cz) };
     const frame = ([[-1, 0], [1, 0], [1, 1], [-1, 1]] as const).map(([a, b]): V3 => { const q = this.point(B, (a * DEN.w) / 2, b * DEN.h, 0); return [q[0] + sx, q[1], q[2] + sz]; }), open = front > 0.02 && glimpse(G, frame) && sees(G, cx - this.way(B, 0, 0, 1)[0] * 0.2, cz - this.way(B, 0, 0, 1)[2] * 0.2, 0.2, 0.02, 0.62), whole = open && [-0.42, 0, 0.42].some((e) => { const q = this.way(B, e, 0, 0); return framed(G, cx + q[0], mid[1], cz + q[2], 1); });

@@ -6,12 +6,14 @@ import type { V3 } from '../core/math.ts';
 import { hex } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
 import type { MB } from '../build/mb.ts';
+import { BARS } from '../build/mb.ts';
 import { BAR, BOX, DEN, IDLE, LEAD, LESS, OUT, PODIUM, SEATS, UP, stands } from '../world/band.ts';
 import { M, X_EMIT, X_SHADE } from '../world/mats.ts';
 import { LIGHT_COLORS } from './props_fixtures.ts';
 import { round } from './props_others.ts';
 import { curve } from './props_six.ts';
 import { stencil } from './props_store.ts';
+import type { PropParams } from './registry.ts';
 import { defProp, num } from './registry.ts';
 
 const TAU = Math.PI * 2, clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -184,14 +186,15 @@ function left(b: MB, i: number, fine: boolean): void {
   else if (k === 'triangle') { b.push(0.42, 0.012, -0.4, a * 3, 90); triangle(b, fine); b.pop(); b.mat(M.pMetal, 0xd2d5d6).cyl([0.6, 0.007, -0.2], [0.72, 0.007, -0.32], 0.0055, 0.0055, 6); }
   else if (k === 'drum') b.mat(M.pWood, 0xdcc08e).cyl([0.1, 0.012, -0.95], [0.32, 0.012, -1.15], 0.008, 0.006, 6); b.pop();
 }
-/** what they sit on, and what they look at. v 0: they are here. 1: they have been here, and were in a hurry */
-function seats(b: MB, fine: boolean, v: number): void {
-  for (const [i, q] of SEATS.entries()) {
-    if (q.kind === 'lead') { if (v) { b.mat(M.pTrim, 0xf4f1e6).cyl([q.x + 0.12, PODIUM + 0.007, q.z - 0.1], [q.x - 0.24, PODIUM + 0.005, q.z + 0.12], 0.007, 0.004, 6); } continue; }
-    const fell = v && i === IDLE; b.push(q.x, 0, q.z, q.yaw); if (!stands(q.kind)) { b.push(0, 0, 0, v ? (h(i, 40) - 0.5) * 38 : 0); if (fell) b.push(0.1, 0.235, 0.16, 0, 90); seat(b, fine); if (fell) b.pop(); shade(b, 0, fell ? 0.3 : 0, 0.3, 0.34, 8, 0.02); b.pop(); b.push(v ? (h(i, 41) - 0.5) * 0.24 : 0, 0, -0.86, v ? (h(i, 42) - 0.5) * 50 : 0); desk(b, i, fine, v > 0); shade(b, 0, 0, 0.24, 0.24, 4, 0.02); b.pop(); } else shade(b, 0, 0, 0.3, 0.34, 7, 0.02);
-    if (q.kind === 'drum') { b.push(0.02, 0, -0.62); drums(b, fine); b.pop(); } if (v) left(b, i, fine); b.pop();
-  }
+/** where one of them sits, seen from there: what they sit on, and what they look at. v 0: they are here. 1: they have been here, and were in a hurry */
+function spot(b: MB, i: number, fine: boolean, v: number, y = fine ? 0.0035 : 0.02): void {
+  const q = SEATS[i], fell = v && i === IDLE; if (!stands(q.kind)) { b.push(0, 0, 0, v ? (h(i, 40) - 0.5) * 38 : 0); if (fell) b.push(0.1, 0.235, 0.16, 0, 90); seat(b, fine); if (fell) b.pop(); shade(b, 0, fell ? 0.3 : 0, 0.3, 0.34, 8, y); b.pop(); b.push(v ? (h(i, 41) - 0.5) * 0.24 : 0, 0, -0.86, v ? (h(i, 42) - 0.5) * 50 : 0); desk(b, i, fine, v > 0); shade(b, 0, 0, 0.24, 0.24, 4, y); b.pop(); } else shade(b, 0, 0, 0.3, 0.34, 7, y);
+  if (q.kind === 'drum') { b.push(0.02, 0, -0.62); drums(b, fine); b.pop(); } if (v) left(b, i, fine);
 }
+/** what the one who waves waves with, when nobody does: on the box they stand on */
+const stick = (b: MB): void => { b.mat(M.pTrim, 0xf4f1e6).cyl([0.12, PODIUM + 0.007, -0.1], [-0.24, PODIUM + 0.005, 0.12], 0.007, 0.004, 6); };
+/** and that for all of them */
+function seats(b: MB, fine: boolean, v: number): void { for (const [i, q] of SEATS.entries()) { b.push(q.x, 0, q.z, q.kind === 'lead' ? 0 : q.yaw); if (q.kind !== 'lead') spot(b, i, fine, v); else if (v) stick(b); b.pop(); } }
 /** a machine that does what they do, and never looks up. It stands where the one who waves has stood. Whoever builds it turns what goes round */
 function tape(b: MB, fine: boolean): void {
   const o = fine ? {} : { b: 0 }, n = fine ? 30 : 16; b.mat(M.pTrim, 0x4a4d50).box(0, 0.085, 0, 0.5, 0.17, 0.4, fine ? { b: 0.008 } : o); b.mat(M.pMetal, 0xb9bdbf).box(0, 0.172, 0.04, 0.47, 0.006, 0.29, o); b.mat(M.pPlastic, 0x22201f).box(0, 0.176, -0.075, 0.16, 0.022, 0.05, o); for (let i = 0; i < 5; i++) b.mat(M.pPlastic, i === 1 ? 0xb3342a : 0xe6e1d3).box(-0.1 + i * 0.05, 0.178, -0.15, 0.036, 0.016, 0.036, o); b.emit(X_EMIT, 0xff5a38, 10).sphere(0.19, 0.178, -0.15, 0.008, 0.008, 0.008, 8);
@@ -199,14 +202,61 @@ function tape(b: MB, fine: boolean): void {
   for (const s of [-1, 1]) { b.mat(M.pPlastic, 0x2a2322).tube([[s * 0.2, 0.19, 0.03], [s * 0.1, 0.19, -0.07], [0, 0.189, -0.082]], 0.0045, 5); } b.mat(M.pTrim, 0x4a4d50); for (const s of [-1, 1]) { b.push(0, 0.06, -0.203); stencil(b, 'REC', s * 0.17, 0, 0, 0.03, 0xd8d3c4, 0.17); b.pop(); break; }
   b.mat(M.pPlastic, 0x1f1d1c).tube(curve([[0.24, 0.06, 0.17], [0.36, 0.02, 0.24], [0.5, -0.1, 0.5], [0.42, -0.108, 1.2], [0.1, -0.108, 2.2]], fine ? 7 : 4), 0.009, fine ? 8 : 5);
 }
+/** a box of matches. It is not empty */
+function podium(b: MB, y: number): void {
+  b.mat(M.pPaint, 0xe0b23c).box(0, PODIUM / 2, 0, 0.66, PODIUM, 0.46, { b: 0.004 }); b.mat(M.pPaint, 0x6a3b2a); for (const s of [-1, 1]) b.quad([s * 0.331, 0.012, s * -0.21], [s * 0.331, 0.012, s * 0.21], [s * 0.331, PODIUM - 0.012, s * 0.21], [s * 0.331, PODIUM - 0.012, s * -0.21]); stencil(b, 'MATCHES', 0, PODIUM / 2, -0.2325, 0.062, 0x8c2a22, 0.17); shade(b, 0, 0, 0.5, 0.4, 8, y);
+}
+/** where the two wires come in, on something that faces -z */
+function plug(b: MB, fine: boolean): void { b.mat(M.pPlastic, 0x232222).box(0, 0, -0.03, 0.66, 0.36, 0.06, { b: fine ? 0.01 : 0 }); for (const s of [-1, 1]) { b.mat(M.pMetal, BRASS).cyl([s * 0.16, 0, -0.06], [s * 0.16, 0, -0.17], 0.05, 0.05, fine ? 18 : 8); b.mat(M.pPlastic, s > 0 ? 0xa8281f : 0x2c2b2b).cyl([s * 0.16, 0, -0.1], [s * 0.16, 0, -0.15], 0.075, 0.075, fine ? 18 : 8); } }
+/** where that is, where the board is, and the way from there to there */
+export const PLUG: V3 = [1.62, 0.92, DEN.d], BOARD: [number, number, number] = [-3.35, 6.2, 8]; const LINE: V3[] = [[-2.4, 0.09, 6.5], [-1.9, 0.03, 6.6], [-1.0, 0.03, 6.25], [0.4, 0.03, 6.55], [1.3, 0.04, 6.7], [1.62, 0.5, 6.98], [1.62, 0.9, 7.15]];
 /** everything in there that is not theirs */
 function den(b: MB, fine: boolean): void {
-  const back = DEN.d;
-  b.push(0, 0, SEATS[LEAD].z, 0); b.mat(M.pPaint, 0xe0b23c).box(0, PODIUM / 2, 0, 0.66, PODIUM, 0.46, { b: 0.004 }); b.mat(M.pPaint, 0x6a3b2a); for (const s of [-1, 1]) b.quad([s * 0.331, 0.012, s * -0.21], [s * 0.331, 0.012, s * 0.21], [s * 0.331, PODIUM - 0.012, s * 0.21], [s * 0.331, PODIUM - 0.012, s * -0.21]); stencil(b, 'MATCHES', 0, PODIUM / 2, -0.2325, 0.062, 0x8c2a22, 0.17); shade(b, 0, 0, 0.5, 0.4, 8, 0.02); b.pop();
-  b.push(-3.35, 0, 6.2, 8); board(b, fine); b.pop(); wires(b, [[-2.4, 0.09, 6.5], [-1.9, 0.03, 6.6], [-1.0, 0.03, 6.25], [0.4, 0.03, 6.55], [1.3, 0.04, 6.7], [1.62, 0.5, 6.98], [1.62, 0.9, 7.15]], fine);
-  b.push(1.62, 0.92, back); b.mat(M.pPlastic, 0x232222).box(0, 0, -0.03, 0.66, 0.36, 0.06, { b: fine ? 0.01 : 0 }); for (const s of [-1, 1]) { b.mat(M.pMetal, BRASS).cyl([s * 0.16, 0, -0.06], [s * 0.16, 0, -0.17], 0.05, 0.05, fine ? 18 : 8); b.mat(M.pPlastic, s > 0 ? 0xa8281f : 0x2c2b2b).cyl([s * 0.16, 0, -0.1], [s * 0.16, 0, -0.15], 0.075, 0.075, fine ? 18 : 8); } b.pop();
+  const back = DEN.d; b.push(0, 0, SEATS[LEAD].z); podium(b, 0.02); b.pop(); b.push(BOARD[0], 0, BOARD[1], BOARD[2]); board(b, fine); b.pop(); wires(b, LINE, fine); b.push(...PLUG); plug(b, fine); b.pop();
   if (!fine) { for (const [x, y, w, H, i] of [[-3.1, 1.5, 3.1, 3.4, 1], [0.1, 1.75, 2.9, 3.1, 2], [3.25, 1.55, 2.8, 3.3, 3]] as const) { b.push(x, y, back); wool(b, w, H, i, false); b.pop(); } for (const s of [-1, 1]) { b.push(s * DEN.w / 2, 1.3, 4.3, s * 90); wool(b, 3.2, 3.2, 5 + s, false); b.pop(); } for (const s of [-1, 1]) for (const z of [0.7, 2.2]) { b.push((s * DEN.w) / 2, 0, z, s * 90); screw(b, 0, 0.35, z * 40, false); screw(b, 0, 4.9, z * 70, false); b.pop(); } }
 }
+
+// --- the room that is called that, where all of it is as large as things are (gen/chamber.ts)
+
+/** what is in there whoever comes in, and however often: k says what. Bars, and what comes in between them: light that is only there while nobody stands in front of it (BARS, see game/den.ts) */
+const FIXED: Record<string, (b: MB, p: PropParams) => void> = {
+  // the middle of what one can look out through, at the floor. Outside is where -z is
+  bars: (b, p) => {
+    const w = DEN.w, H = DEN.h; bars(b, true); b.mat(M.pWood, 0x7d5334).box(0, -0.144, -0.008, w, 0.352, 0.4, { b: 0.02, grain: 'x', skip: 'yxX' }).box(0, H + 0.144, -0.008, w, 0.352, 0.4, { b: 0.02, grain: 'x', skip: 'YxX' });
+    // what is left of the cloth: threads as thick as ropes, and between some of them there is still something
+    for (let i = 0; i < 30; i++) { const top = i % 3 !== 1, x = (h(i, 21) - 0.5) * (w - 0.8), l = 0.1 + 0.5 * h(i, 22) * h(i, 23), s = top ? -1 : 1, y = top ? H - 0.03 : 0.03, n = 2 + Math.floor(h(i, 26) * 4), z = -0.21; for (let k = 0; k < n; k++) { const X = x + (k - (n - 1) / 2) * 0.034, L = l * (0.45 + 0.55 * h(i * 7 + k, 24)), a = (h(i * 5 + k, 25) - 0.5) * 0.24; b.mat(M.pFabric, k & 1 ? 0xb79a63 : 0xa88a55).tube(curve([[X, y, z], [X + a * L * 0.4, y + s * L * 0.5, z - 0.02], [X + a * L * 1.6, y + s * L, z - 0.03 + 0.05 * h(i + k, 27)]], 4), (t) => 0.013 * (1 - 0.6 * t), 6); } }
+    b.occBox(0, H / 2, 0, w, H, BAR.d, { light: false }); for (let x = BAR.every - w / 2; x < w / 2 - 0.1; x += BAR.every) b.occBox(x, H / 2, 0, BAR.w, H, BAR.d, { solid: false });
+    const I = num(p, 'i', 1.5), J = num(p, 'j', 60); b.lightRect([0, H / 2, -1.04], [w / 2 - 0.1, 0, 0], [0, H / 2 - 0.1, 0], [I, I, I], BARS, 17); if (J) b.lightRect([-1.7, H - 0.35, -0.98], [0.26, 0, 0], [0, 0.17, 0.19], [J, J, J], BARS, 15);
+  },
+  // what holds the corners together
+  post: (b) => { b.mat(M.pWood, 0xb08a5a).box(0, DEN.h / 2, 0, 0.34, DEN.h, 0.34, { b: 0.012, skip: 'yY', grain: 'y' }); b.occBox(0, DEN.h / 2, 0, 0.34, DEN.h, 0.34); },
+  board: (b) => { board(b, true); shade(b, 0, 0, 1.4, 0.9, 7); b.occBox(0, 0.05, 0, 2.5, 0.1, 1.5); b.occBox(-0.62, 0.28, 0.1, 0.92, 0.46, 0.92); b.occBox(0.6, 0.37, 0.28, 0.86, 0.6, 0.4); },
+  wires: (b) => { wires(b, LINE, true); for (let i = 1; i < 5; i++) { const [x0, , z0] = LINE[i - 1], [x1, , z1] = LINE[i]; shade(b, (x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) / 2 + 0.06, 0.13, 3); } },
+  plug: (b) => plug(b, true),
+  wool: (b, p) => wool(b, num(p, 'w', 3), num(p, 'h', 3.4), num(p, 'i', 1), true),
+  screws: (b, p) => { const n = num(p, 'n', 3), w = num(p, 'w', 4); for (let i = 0; i < n; i++) screw(b, ((i + 0.5) / n - 0.5) * w, 0, 40 + i * 63, true); },
+  // on the ceiling, which is where they come from
+  lamp: (b, p) => { const l = num(p, 'l', 1.5), I = num(p, 'i', 230), k = hex(LIGHT_COLORS[3]); b.mat(M.pPlastic, 0x1b1a18); for (const s of [-1, 1]) b.tube(curve([[s * 0.05, 0, 0], [s * 0.022, -l * 0.3, 0.012 * s], [-s * 0.012, -l * 0.7, 0], [s * 0.01, -l, 0]], 4), 0.0055, 6); b.mat(M.pMetal, BRASS).cyl([0, -l - 0.09, 0], [0, -l, 0], 0.026, 0.022, 14); b.emit(X_EMIT, 0xffdca6, 15).sphere(0, -l - 0.14, 0, 0.05, 0.062, 0.05, 16); b.lightSphere([0, -l - 0.15, 0], 0.09, [k[0] * I, k[1] * I, k[2] * I], 0, 15); },
+};
+defProp('denbars', (b, p) => { b.tess = 0.5; FIXED[String(p.k ?? 'bars')](b, p); });
+/** and what is not always there, or not always as it was */
+const MOVED: Record<string, (b: MB, p: PropParams) => void> = {
+  // i: whose it is (SEATS), v 1: they had to be quick
+  seat: (b, p) => {
+    const i = num(p, 'i', 0), v = num(p, 'v', 1), k = SEATS[i].kind, fell = v && i === IDLE; spot(b, i, true, v); if (!stands(k)) { b.occBox(0, 0.45, 0, 0.42, fell ? 0.5 : 0.9, 0.42, { light: false }); b.occBox(0, fell ? 0.2 : 0.45, 0, 0.36, 0.06, 0.36, { solid: false }); b.occCyl(0, -0.86, 0, 1.25, 0.15, { light: false }); b.occBox(0, 1.06, -0.86, 0.46, 0.24, 0.1, { solid: false }); }
+    if (k === 'drum') { b.occCyl(0.02, -0.62, 0, 0.7, 0.16); b.occBox(-0.4, 0.5, -0.6, 0.32, 1, 0.2, { light: false }); } if (v && (k === 'cello' || k === 'bass')) { const l = k === 'bass' ? 1.5 : 1.05; b.occBox(k === 'bass' ? 0.5 : 0.62, 0.2, k === 'bass' ? 0.1 : -0.2, 0.22, 0.4, l, { yaw: 28 }); }
+  },
+  chair: (b) => { seat(b, true); shade(b, 0, 0, 0.3, 0.34, 8); b.occBox(0, 0.45, 0, 0.42, 0.9, 0.42, { light: false }); b.occBox(0, 0.45, 0, 0.36, 0.06, 0.36, { solid: false }); },
+  // what belongs to one of them, by itself: on its back
+  thing: (b, p) => { left(b, num(p, 'i', 0), true); },
+  // the notes of all of them, against a wall. n: how many
+  stands: (b, p) => { const n = num(p, 'n', 6); for (let i = 0; i < n; i++) { b.push((h(i, 61) - 0.5) * 0.3, 0, -0.2 - i * 0.075, 180 + (h(i, 62) - 0.5) * 26); desk(b, i, true, true); b.pop(); } shade(b, 0, -0.4, 0.42, 0.45, 7); b.occBox(0, 0.6, -0.2 - n * 0.037, 0.5, 1.2, 0.2 + n * 0.075); },
+  // one on top of the other
+  stack: (b, p) => { const n = num(p, 'n', 5); for (let i = 0; i < n; i++) { b.push((h(i, 63) - 0.5) * 0.03, i * 0.11, -i * 0.035, (h(i, 64) - 0.5) * 5); seat(b, true); b.pop(); } shade(b, 0, 0, 0.34, 0.38, 9); b.occBox(0, 0.45 + n * 0.055, -n * 0.017, 0.42, 0.9 + n * 0.11, 0.46); },
+  podium: (b, p) => { podium(b, 0.0035); if (num(p, 'v', 0)) stick(b); b.occBox(0, PODIUM / 2, 0, 0.66, PODIUM, 0.46); },
+  tape: (b) => { b.push(0, PODIUM, 0); tape(b, true); b.pop(); b.occBox(0, PODIUM + 0.1, 0, 0.5, 0.2, 0.4); },
+};
+defProp('denseat', (b, p) => { b.tess = 0.4; MOVED[String(p.k ?? 'seat')](b, p); });
 
 const inside = (b: MB, f: () => void): void => { b.tess = 0.6; b.push(0, UP, -OUT, 0, 0, 0, LESS); f(); b.pop(); };
 defProp('bandseats', (b, p) => inside(b, () => seats(b, false, num(p, 'v', 0))));

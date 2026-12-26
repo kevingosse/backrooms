@@ -11,6 +11,8 @@ export const F_VLIT = 1;   // lit per vertex (props)
 export const FILM = 3;
 /** and this one goes on when somebody comes, see game/sensor.ts */
 export const SENSE = 5;
+/** this one comes in between bars, and somebody may be standing in front of them, see game/den.ts */
+export const BARS = 7;
 export const F_TRI = 2;    // triplanar texture from the free frame
 export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;

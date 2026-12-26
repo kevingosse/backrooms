@@ -82,7 +82,10 @@ function turned(A: M4, B: M4): M4 { const m = m4(), f = [1, 1, -1]; for (let i =
 /** the same place, one or more storeys further down or up: where they are in that one. cut: what is above it, or below, belongs to the next. See game/deep.ts */
 export interface Level { /** if it is another place */ g?: GpuSheet; lamp?: number[]; /** how much of its light gets as far as here */ gain?: number; pose: Pose; free: Iso; vis: VisibleSet | null; folk?: Body[]; move?: Moves; cut: number[]; /** its floor is so much further up: where the cabins are is only said for this one */ rise?: number }
 
+/** what there is outside of a room of which one side is open, if that is quite another place: all of it is drawn first, and the room over it. Nothing in l: it is black out there. See game/den.ts */
+export interface Outside { l: Level[]; fog: number[]; soak: number[]; gain: number; /** how high its floor is, if one can see oneself in it, and how well */ reflY: number | null; reflK: number }
 export interface FrameOpts {
+  out?: Outside | null;
   /** they are under water, in the pool that goes on down, see render/plunge.ts */ dive?: Dive | null;
   /** see Level */ deep?: Level[]; /** what of the place they are in belongs to the next one already, and is left out */ cut?: number[]; /** the same for the one they are in, and what is left out of it (or moved) in this view only, and not where it is reflected */ gain?: number; ends?: Moves;
   g: GpuSheet; pose: Pose; tanV: number; vis: VisibleSet | null; free: Iso;
@@ -128,7 +131,7 @@ export class Renderer {
   /** which way glazed surfaces face and how much they shine; and what they mirror */
   private face!: WebGLTexture; private glint!: RT;
   private hdr!: RT; private ao1!: RT; private ao2!: RT; private bloom: RT[] = []; private bloomUp: RT[] = []; private exp: [RT, RT]; private expI = 0;
-  private refl: RT | null = null; /** what a mirror overhead shows */ private over: RT | null = null; private under: RT | null = null; private mir: RT | null = null; private scr: RT; private big: RT | null = null; private duo: [RT, RT] | null = null; private photos: WebGLTexture | null = null; private wall: [number, number] = [0, 0]; /** which of the two is on */ private shown: WebGLTexture;
+  private refl: RT | null = null; /** the same for another place that is outside of this one */ private outer: RT | null = null; /** what a mirror overhead shows */ private over: RT | null = null; private under: RT | null = null; private mir: RT | null = null; private scr: RT; private big: RT | null = null; private duo: [RT, RT] | null = null; private photos: WebGLTexture | null = null; private wall: [number, number] = [0, 0]; /** which of the two is on */ private shown: WebGLTexture;
   w = 0; h = 0; samples = 4; scale = 1; firstExpo = true;
   P: M4 = m4(); V: M4 = m4(); VP: M4 = m4();
   /** what somebody looks like */ man: GpuSheet | null = null; private now = [0, 0, 0];
@@ -205,8 +208,8 @@ export class Renderer {
     if (w === this.w && h === this.h) return;
     const gl = this.gl; this.w = w; this.h = h;
     if (this.ms) { gl.deleteFramebuffer(this.ms.fb); gl.deleteRenderbuffer(this.ms.c); gl.deleteRenderbuffer(this.ms.n); gl.deleteRenderbuffer(this.ms.d); this.ms = null; } if (this.face) gl.deleteTexture(this.face);
-    for (const r of [this.hdr, this.glint, this.ao1, this.ao2, this.refl, this.over, this.under, this.mir, ...this.bloom, ...this.bloomUp]) freeRT(gl, r);
-    this.refl = this.over = this.under = this.mir = null;
+    for (const r of [this.hdr, this.glint, this.ao1, this.ao2, this.refl, this.outer, this.over, this.under, this.mir, ...this.bloom, ...this.bloomUp]) freeRT(gl, r);
+    this.refl = this.over = this.under = this.mir = this.outer = null;
     if (this.samples > 1) {
       const c = gl.createRenderbuffer()!, n = gl.createRenderbuffer()!, d = gl.createRenderbuffer()!, fb = gl.createFramebuffer()!;
       gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA16F, w, h);
@@ -613,12 +616,14 @@ export class Renderer {
       if (!this.refl) this.refl = this.makeRefl(rw, rh);
       this.reflect(o.g, q, this.VP, ry, o.free, o.vis, { ...com, folk: o.folk, move: o.move });
     }
+    const out = o.out ?? null, away = out ? { ...com, oldMix: 0, fog: out.fog, soak: out.soak, gain: out.gain, rain: undefined, cloud: undefined, reflY: out.reflY, reflK: out.reflK } : null, own = this.refl, rw = Math.max(32, Math.round(w * 0.5)), rh = Math.max(32, Math.round(h * 0.5)); if (away && out!.l.length && away.reflY !== null) { const l = out!.l[0], e = l.pose; this.refl = this.outer ??= this.makeRefl(rw, rh); this.reflect(l.g ?? o.g, e, m4mul(m4(), this.P, m4view(m4(), e.x, e.y, e.z, e.yaw, e.pitch, e.roll)), away.reflY, l.free, l.vis, { ...away, lamp: l.lamp ?? com.lamp, folk: l.folk, move: l.move }); this.refl = own; }
     if (o.foil != null) this.reflect(o.g, q, this.VP, o.foil, o.free, o.vis, { ...com, folk: [...(o.folk ?? []), ...(o.above ?? [])], move: o.move }, (this.over ??= this.makeRefl(w, h)));
 
     // --- main view
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(o.dive ? DIM : o.fog, o.gain); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(out ? (out.l.length ? out.fog : [0, 0, 0]) : o.dive ? DIM : o.fog, out ? out.gain : o.gain); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+    if (away && out!.l.length) { this.refl = away.reflY !== null ? this.outer : own; this.levels(o.g, out!.l, this.P, { ...away, w, h }); this.refl = own; gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); }
     if (o.dive) { this.scene(o.g, this.VP, q, o.free, o.dive.here, { ...com, w, h, waterY: WATER / 100, sunk: true, folk: o.folk, move: o.move, gain: o.gain }); this.surface(o.g, o.dive, q, this.VP, wide!, (2 * o.tanV) / h, o.free, { ...com, gain: o.gain }, this.over!); }
-    else this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: both(o.move, o.ends), gain: o.gain, cut: o.cut, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
+    else this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: both(o.move, o.ends), gain: o.gain, cut: o.cut, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: (o.nest?.up || out) && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
     if (this.ms) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hdr.fb); const [c0, c1] = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1];
       gl.readBuffer(c0); gl.drawBuffers([c0, gl.NONE]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c1); gl.drawBuffers([gl.NONE, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.readBuffer(c0); gl.drawBuffers([c0, c1]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
