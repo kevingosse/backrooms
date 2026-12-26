@@ -42,6 +42,10 @@ export const cellOf = (t: Twist, a: number, b: number): [number, number] => [t.x
 export const inTwist = (t: Twist, x: number, z: number): [number, number] => [(x - t.x) * DX[t.e] + (z - t.z) * DZ[t.e], (x - t.x) * DX[t.d] + (z - t.z) * DZ[t.d]];
 /** where that is, measured in cells from its corner. x, z: metres */
 export const along = (t: Twist, x: number, z: number): [number, number] => { const u = x / CELL - t.x - 0.5, v = z / CELL - t.z - 0.5; return [u * DX[t.e] + v * DZ[t.e] + 0.5, u * DX[t.d] + v * DZ[t.d] + 0.5]; };
+/** the rectangle it lies in, from cell to cell: x0, z0, x1, z1 */
+export const boxOf = (t: Twist): [number, number, number, number] => { const [a, b] = cellOf(t, 0, 0), [c, d] = cellOf(t, LONG - 1, DEEP - 1); return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]; };
+/** is there at least one cell between two of these rectangles? The shader only knows which of them something belongs to by where it is */
+export const clearOf = (t: Twist, u: Twist): boolean => { const a = boxOf(t), b = boxOf(u); return Math.max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3]) > 1; };
 /** half way between what is below and what is above, in metres */
 export const middle = (t: Twist): number => (t.floor + t.high / 2) / 100;
 /** where something comes to lie when it is turned over */
@@ -52,7 +56,7 @@ export const facing = (t: Twist, yaw: number): number => (t.d & 1 ? -yaw : Math.
 export const across = (t: Twist, side: number): number => ((side ^ t.d) & 1 ? side : (side + 2) & 3);
 /** For the shader, for each of two of them: what everything has to be added to, and whether it is x (-1) or z (1) that changes its sign on the way, together with y. Then where the second one is */
 export function twists(u: Upside): Float32Array {
-  const o = new Float32Array(12); o.set([1, 1, 0, 0], 8); u.ways.slice(0, 2).forEach((t, i) => { o.set([...turned(t, 0, 0, 0), t.d & 1 ? -1 : 1], i * 4); if (i) { const [a, b] = cellOf(t, 0, 0), [c, d] = cellOf(t, LONG - 1, DEEP - 1); o.set([Math.min(a, c) * CELL - 0.1, Math.min(b, d) * CELL - 0.1, (Math.max(a, c) + 1) * CELL + 0.1, (Math.max(b, d) + 1) * CELL + 0.1], 8); } }); return o;
+  const o = new Float32Array(12); o.set([1, 1, 0, 0], 8); u.ways.slice(0, 2).forEach((t, i) => { o.set([...turned(t, 0, 0, 0), t.d & 1 ? -1 : 1], i * 4); if (i) { const [x0, z0, x1, z1] = boxOf(t); o.set([x0 * CELL - 0.1, z0 * CELL - 0.1, (x1 + 1) * CELL + 0.1, (z1 + 1) * CELL + 0.1], 8); } }); return o;
 }
 /** the corridor these metres are in, if any */
 export const twistAt = (u: Upside, x: number, z: number): Twist | null => { for (const t of u.ways) { const [a, b] = along(t, x, z); if (within(Math.floor(a), Math.floor(b))) return t; } return null; };

@@ -7,7 +7,7 @@
 import { DX, DZ, type Iso, isoCX, isoCZ } from '../core/iso.ts';
 import { hashInts, RNG } from '../core/rng.ts';
 import { L, M, MATS, matAvg } from '../world/mats.ts';
-import { AXIS, DEEP, FROM, LONG, MID, TO, Twist, Upside, across, cellOf, middle, within } from '../world/upside.ts';
+import { AXIS, DEEP, FROM, LONG, MID, TO, Twist, Upside, across, cellOf, clearOf, middle, within } from '../world/upside.ts';
 import { CELL, E_DOOR, E_OPEN, E_TALL, E_WALL, E_WIDE, HALF, addProp, getEdge, isOpen, setEdge } from '../world/sheet.ts';
 import { AIRPORT, CINEMA, CLINIC, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STORAGE, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Gen, Room } from './gen.ts';
@@ -43,7 +43,7 @@ export function layUpside(g: Gen, biome: number, want?: string[]): Upside | null
       for (let a = 0; a < FROM && ok; a++) { const [x, z] = cellOf(q, a, -1); ok = inside(x, z); }
       for (let a = 0; a < LONG && ok; a++) for (let b = 0; b < DEEP && ok; b++) if (within(a, b)) { const [x, z] = cellOf(q, a, b); ok = g.free(x, z); }
       for (let a = TO - 1; a < LONG && ok; a++) for (let b = DEEP; b < DEEP + 3 && ok; b++) { const [x, z] = cellOf(q, a, b); ok = g.free(x, z); } if (!ok) continue;
-      const [mx, mz] = cellOf(q, 0, 0), far = mouths.reduce((m, [x, z]) => Math.min(m, Math.hypot(x - mx, z - mz)), 99); if (far < 10) continue;
+      const [mx, mz] = cellOf(q, 0, 0), far = mouths.reduce((m, [x, z]) => Math.min(m, Math.hypot(x - mx, z - mz)), 99); if (far < 10 || U.ways.some((t) => !clearOf(t, q))) continue;
       all.push([q, (1 + Math.min(t, (d & 1 ? z1 - z0 : x1 - x0) - t)) * (mouths.length ? far : 1)]); // not in a corner, and the second one not next to the first
     }
     if (!all.length) break; const q = r.weighted(all), [wm, fm] = LOOKS[biome], R = g.room('hinge', biome, { quiet: true, sealed: true, floor, ceil: high, wm, fm, cm: fm }); q.room = R.id; R.style = 'twist';

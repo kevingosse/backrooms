@@ -8,7 +8,7 @@ import { OVER } from '../src/gen/upside.ts';
 import { flood, reached } from '../src/world/flood.ts';
 import { above, across, mouth, overturn, through } from '../src/world/overturn.ts';
 import { CELL, Sheet } from '../src/world/sheet.ts';
-import { DEEP, LONG, MID, TO, along, cellOf, facing, middle, turned, twistAt, within } from '../src/world/upside.ts';
+import { DEEP, LONG, MID, TO, along, boxOf, cellOf, facing, middle, turned, twistAt, within } from '../src/world/upside.ts';
 
 const NO: Input = { fwd: 0, side: 0, run: false, dyaw: 0, dpitch: 0 }, say = !!process.env.V, [part, parts] = (process.env.PART ?? '0/1').split('/').map(Number), flag = globalThis as unknown as { NOBAKE?: number }; let bad = 0;
 const ok = (c: unknown, t: string): void => { if (!c) { bad++; console.log('FAIL ' + t); } }, warned: string[] = []; console.warn = (...a: unknown[]) => { warned.push(a.join(' ')); };
@@ -24,8 +24,8 @@ const same = (a: number, b: number, d = 1e-6): boolean => Math.abs(a - b) < d;
   flag.NOBAKE = 1; let n = 0, single = 0, drawn = 0, steps = 0, held = 0; ok(OVER.length === BIOMES.length - 1 && !OVER.includes(HOME), `${OVER.length} areas have one`);
   for (const biome of OVER) for (let i = 0; i < 3; i++) {
     if ((biome * 3 + i) % parts !== part) continue; const name = `${BIOMES[biome].name} ${i}`, q = make(biome, 500 + i * 977 + biome * 31, i ? doors[(i + biome) % doors.length] : undefined); if (!q) { ok(false, `${name}: there is none`); continue; } n++; const { s, b } = q, u = s.upside!, H = u.ceil / 100; if (u.ways.length < 2) single++;
-    const at = (c: number): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL], boxes = u.ways.map((t) => { const [x, z] = cellOf(t, 0, 0), [X, Z] = cellOf(t, LONG - 1, DEEP - 1); return [Math.min(x, X), Math.min(z, Z), Math.max(x, X), Math.max(z, Z)]; });
-    if (boxes[1]) ok(boxes[0][2] < boxes[1][0] || boxes[1][2] < boxes[0][0] || boxes[0][3] < boxes[1][1] || boxes[1][3] < boxes[0][1], `${name}: they are in each other's way`); // the shader would not know which of them something is in
+    const at = (c: number): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL], boxes = u.ways.map(boxOf);
+    if (boxes[1]) ok(boxes[0][2] + 1 < boxes[1][0] || boxes[1][2] + 1 < boxes[0][0] || boxes[0][3] + 1 < boxes[1][1] || boxes[1][3] + 1 < boxes[0][1], `${name}: they are too close to each other: ${JSON.stringify(boxes)}`); // the shader would not know which of them something is in
     for (const [k, t] of u.ways.entries()) {
       ok(t.floor + t.high === u.ceil, `${name}: what is overhead in ${k} is not level with the ceiling`); for (let a = 0; a < LONG; a++) for (let e = 0; e < DEEP; e++) { const [x, z] = cellOf(t, a, e), c = z * s.w + x; if (within(a, e)) { const [X, Z] = cellOf(t, a, DEEP - 1 - e), d = Z * s.w + X; ok(s.open[c] && s.room[c] === t.room && s.floorH[c] === t.floor && s.ceilH[c] === u.ceil && !s.tilt[c] && s.fMat[c] === s.cMat[c] && s.wMat[c] === s.wMat[d], `${name}: ${a},${e} of ${k} is not as it should be`); } else ok(s.room[c] !== t.room || !s.open[c], `${name}: ${a},${e} should not be part of ${k}`); }
       const p = turned(t, 3.1, 0.7, 5.3), o = turned(t, ...p); ok(same(o[0], 3.1) && same(o[1], 0.7) && same(o[2], 5.3) && same(p[1] - middle(t), middle(t) - 0.7) && same(along(t, p[0], p[2])[0], along(t, 3.1, 5.3)[0]), `${name}: turning it over twice is not the same as not at all: ${o}`); ok(same(Math.cos(facing(t, facing(t, 0.6))), Math.cos(0.6)) && same(Math.sin(facing(t, facing(t, 0.6))), Math.sin(0.6)), `${name}: nor is it for whoever looks at it`);

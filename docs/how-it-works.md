@@ -18,6 +18,8 @@ Stairs are no different. Nothing is on top of anything else, so the floor above 
 
 The lift that never stops works like that, too, only that there is a wall between two floors. While you ride past it, the upper part of the picture is one place and the lower part another, and the line between them is always on that wall. Half way up, when there is nothing in front of you but wall, you are handed over.
 
+One move leads nowhere at all. If a corridor has the same carpet on its floor and on its ceiling, its lamps half way up the walls, and a sign at the end that reads the same upside down, then it *is* the same upside down. In the middle of it you are turned over, and the picture stays the same. The place has no idea. It is only you who have your feet up now, and what you walk out onto is the ceiling of the next room.
+
 A hall without an end is one block of about 43 by 43 metres that repeats in all directions. When you walk out of it you are put back into the middle one, and since the view is the same, nothing gives it away.
 
 ## Places you recognise
