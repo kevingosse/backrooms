@@ -449,7 +449,7 @@ export class Renderer {
   }
 
   /** beyond the horizon there is only fog */
-  private clear(fog: number[]): void { const gl = this.gl, k = 1 / (1 + Math.max(fog[0], fog[1], fog[2])); gl.clearColor(fog[0] * k, fog[1] * k, fog[2] * k, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+  /** where nothing is it is as light as the haze, and as dark as all the rest when the lamps are out (gain) */ private clear(fog: number[], gain = 1): void { const gl = this.gl, k = gain / (1 + Math.max(fog[0], fog[1], fog[2]) * gain); gl.clearColor(fog[0] * k, fog[1] * k, fog[2] * k, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
   /** one byte per cell of the current sheet: 0 nothing, 1 shared, 2 different */
   private cells: WebGLTexture | null = null; seam = 0;
   setCells(w: number, h: number, d: Uint8Array | null): void {
@@ -616,7 +616,7 @@ export class Renderer {
     if (o.foil != null) this.reflect(o.g, q, this.VP, o.foil, o.free, o.vis, { ...com, folk: [...(o.folk ?? []), ...(o.above ?? [])], move: o.move }, (this.over ??= this.makeRefl(w, h)));
 
     // --- main view
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(o.dive ? DIM : o.fog); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fb : this.hdr.fb); gl.viewport(0, 0, w, h); this.clear(o.dive ? DIM : o.fog, o.gain); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
     if (o.dive) { this.scene(o.g, this.VP, q, o.free, o.dive.here, { ...com, w, h, waterY: WATER / 100, sunk: true, folk: o.folk, move: o.move, gain: o.gain }); this.surface(o.g, o.dive, q, this.VP, wide!, (2 * o.tanV) / h, o.free, { ...com, gain: o.gain }, this.over!); }
     else this.scene(o.g, this.VP, q, o.free, o.vis, { ...com, drops: true, w, h, reflY: ry, reflK: o.reflK, waterY: o.waterY, over: o.foil != null ? this.over : null, mirrorTex: o.mirror && this.mir ? this.mir.tex : null, clear: o.mirror?.clear, seam: this.seam, folk: o.folk, soles: o.soles, move: both(o.move, o.ends), gain: o.gain, cut: o.cut, inner: drum?.parts.length ? () => this.pieces(this.VP, drum.parts, q, { ...com, w, h }) : undefined, /* where there are no walls, nothing hides what is behind them */ seen: o.nest?.up && o.vis ? this.seen(o.g.b.sheet, o.vis) : null }); if (o.deep) this.levels(o.g, o.deep, this.P, { ...com, w, h }); if (o.nest) this.nested(o, o.nest, { ...com, w, h, open: true });
     if (this.ms) {
@@ -667,7 +667,7 @@ export class Renderer {
     }
     if (ry != null) this.reflect(q.g, p, VP, ry, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, rain: com.rain, cloud: com.cloud, move: q.move });
     if (com.foil != null) this.reflect(q.g, p, VP, com.foil, q.free, q.vis, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, folk: com.above, move: q.move }, (this.snapOver ??= this.makeRefl(W * 2, H * 2)));
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.snapRT.fb); gl.viewport(0, 0, W, H); this.clear(com.fog);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.snapRT.fb); gl.viewport(0, 0, W, H); this.clear(com.fog, q.gain);
     this.scene(q.g, VP, p, q.free, q.only ? q.vis : null, { ...com, drops: true, reflY: ry, over: com.foil != null ? this.snapOver : null, oldMix: q.oldMix, w: W, h: H, move: both(q.move, q.ends), gain: q.gain, folk: q.folk, cut: q.cut }); if (q.deep) this.levels(q.g, q.deep, P, { oldMix: q.oldMix, flick: com.flick, lamp: com.lamp, time: com.time, fog: com.fog, soak: com.soak, w: W, h: H });
     if (ry != null && com.waterY != null) { // the water sheet itself, over black: what it reflects is what matters here
       const m = this.by(q.g).use(); m.tex('uScreen', 7, this.black).tex('uRefl', 9, this.refl!.tex); gl.bindVertexArray(q.g.vao); gl.disable(gl.CULL_FACE); this.pond(q.g, null); gl.enable(gl.CULL_FACE);
