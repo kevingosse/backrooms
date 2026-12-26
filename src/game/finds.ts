@@ -16,7 +16,7 @@ import { MODELS, callHall, isSoaked } from '../gen/halls.ts';
 import { isRight } from '../gen/registry.ts';
 import { NOTES } from '../world/atlas.ts';
 import { M } from '../world/mats.ts';
-import { CELL, PropInst, Sheet } from '../world/sheet.ts';
+import { CELL, PropInst, Sheet, floorAt } from '../world/sheet.ts';
 import { REELS, reel } from '../world/film.ts';
 import { ELEPHANT } from './names.ts';
 import { inShaft } from '../world/spiral.ts';
@@ -63,7 +63,7 @@ const HALLS: Record<number, [string, string][]> = {
 /** the largest rooms of all */
 const ENDLESS: Record<number, string> = { [LOBBY]: 'yellow, without an end', [OFFICE]: 'every desk there is', [POOLS]: 'water, without a shore', [HOTEL]: 'guests are still expected', [UTILITY]: 'what everything stands on', [CLINIC]: 'beds, as far as one can see', [HOME]: 'one home for all', [MALL]: 'all the shops there are', [PARKING]: 'all the spaces there are', [SCHOOL]: 'school does not end', [STREET]: 'the whole neighbourhood', [NIGHT]: 'nobody has found the edge of it', [AIRPORT]: 'gates A1 to A1', [METRO]: 'the next platform, and the next', [CINEMA]: 'every seat in the house', [STUDIO]: 'they have not got it right yet', [MUSEUM]: 'it is open all night', [WEATHER]: 'it is raining everywhere', [STORAGE]: 'nothing is ever thrown away' };
 
-interface Spot { id: string; x: number; z: number; /** no further away than this (m) */ near: number; /** seconds of looking at it */ sec: number; bit?: number; now?: (time: number) => number; cells: number[]; yet?: (G: Game) => boolean }
+interface Spot { id: string; x: number; y: number; z: number; /** no further away than this (m) */ near: number; /** seconds of looking at it */ sec: number; bit?: number; now?: (time: number) => number; cells: number[]; yet?: (G: Game) => boolean }
 type Rule = { id: string; name: string; group: string; type: string; near: number; sec?: number; of?: number; bit?: (p: PropInst) => number; /** which version of it that is right now */ now?: (time: number) => number; when?: (p: PropInst, s: Sheet, biome: number) => boolean; /** the same, but it may be different every time one looks */ yet?: (p: PropInst, G: Game) => boolean };
 const num = (p: PropInst, k: string, d = 0): number => (typeof p.p[k] === 'number' ? (p.p[k] as number) : d), area = (b: number) => (_p: PropInst, _s: Sheet, biome: number): boolean => biome === b;
 /** things that count wherever they stand */
@@ -80,6 +80,12 @@ const BELTS: Record<number, string> = {
   [LOBBY]: 'somebody has been waiting for the right one', [OFFICE]: 'they queue for it sitting down', [POOLS]: 'on your marks', [HOTEL]: 'after you', [UTILITY]: 'out of order, and it has not been told', [CLINIC]: 'lying down they will not fit', [HOME]: 'there is nothing else on', [MALL]: 'you are here, for now',
   [PARKING]: 'it has been waiting with its lights on', [SCHOOL]: 'a lesson in waiting', [STREET]: 'it is never late', [NIGHT]: 'they have left a light on for it', [AIRPORT]: 'boarding never closes', [METRO]: 'mind the gap, it moves', [CINEMA]: 'it has been running for years', [STUDIO]: 'that was good, and once more', [MUSEUM]: 'please do touch',
   [WEATHER]: 'rising, later falling', [STORAGE]: 'stored while moving',
+};
+/** every kind of room there is has a ceiling, and most of them can be walked on (gen/upside.ts) */
+const ABOVE: Record<number, string> = {
+  [LOBBY]: 'watch your step, lamps', [OFFICE]: 'the whole office is up there, and nobody looks down', [POOLS]: 'a pool, and it keeps its water', [HOTEL]: 'the best carpet in the house, and it is overhead', [UTILITY]: 'what the pipes have been looking at', [CLINIC]: 'nobody has fallen out so far', [MALL]: 'everything is out of reach',
+  [PARKING]: 'they have put the handbrake on', [SCHOOL]: 'no running on the ceiling', [STREET]: 'to walk on the sky', [NIGHT]: 'the night sky, on foot', [AIRPORT]: 'everything is about to land', [METRO]: 'overground, in a way', [CINEMA]: 'the balcony, without a balcony', [STUDIO]: 'a stunt without a rope', [MUSEUM]: 'everything in here is hung',
+  [WEATHER]: 'the weather, from above', [STORAGE]: 'this side up',
 };
 /** what is standing in the rain */
 const LEFT_OUT = ['brolly', 'chair', 'bed', 'washing', 'plant', 'busstop', 'sofa'];
@@ -174,6 +180,7 @@ const THINGS: Rule[] = [
   { id: 'hole-chair', name: 'a chair, still on its way', group: 'a' + LOBBY, type: '', near: 0 }, { id: 'hole-beside', name: 'in the company of a chair', group: 'a' + LOBBY, type: '', near: 0 }, { id: 'hole-up', name: 'whoever is downstairs has looked up', group: 'a' + LOBBY, type: '', near: 0 }, { id: 'hole-full', name: 'everybody brought something', group: 'a' + LOBBY, type: 'chairjam', near: 6, sec: 1 },
   ...Object.entries(OPENINGS).map(([a, name]): Rule => ({ id: 'open-' + a, name, group: 'a' + a, type: 'cutfloor', near: 4.2, sec: 0.8, when: (_, s, b) => !!s.tags.shaft && b === +a })),
   ...Object.entries(BELTS).map(([a, name]): Rule => ({ id: 'stop-' + a, name, group: 'a' + a, type: 'beltfront', near: 5, sec: 0.8, when: (_, s, b) => !!s.belt && b === +a, yet: (_, G) => !G.belt.aboard })),
+  ...Object.entries(ABOVE).map(([a, name]): Rule => ({ id: 'up-' + a, name, group: 'a' + a, type: '', near: 0 })), { id: 'up-drawn', name: 'a line round somebody who is not there', group: 'between', type: 'chalked', near: 5.5, sec: 0.8 },
   { id: 'living-held', name: 'you both held your breath', group: 'a' + HOME, type: '', near: 0 }, { id: 'living-who', name: 'the family is in', group: 'a' + HOME, type: '', near: 0 },
   { id: 'mush-out', name: 'they put out the lights when somebody comes', group: 'a' + UTILITY, type: '', near: 0 }, { id: 'mush-still', name: 'you have been taken for part of the street', group: 'a' + UTILITY, type: '', near: 0 }, { id: 'mush-up', name: 'one more than there were', group: 'a' + UTILITY, type: '', near: 0 }, { id: 'mush-picked', name: 'most of them were good', group: 'a' + UTILITY, type: '', near: 0 },
   { id: 'recent', name: '', group: '', type: 'photo', near: 5, sec: 0.8, when: (_p, _s, b) => b !== MUSEUM, yet: (p, G) => G.under(num(p, 'i')) !== '' },
@@ -204,6 +211,7 @@ const BETWEEN: [string, string][] = [['wake', 'somebody came, and nobody was the
   ['eye', 'what is on the other side of a door'], ['eye-far', 'somebody who was in this room a moment ago'], ['eye-own', 'your own back, at a door'], ['eye-behind', 'somebody close behind you'], ['eye-thumb', 'somebody who does not want to be looked at'], ['knocked', 'three knocks, on a door you had just passed'],
   ['sunk', 'out again, and not on the same floor'], ['sunk-many', 'eight floors, and no two of them alike'], ['sunk-sky', 'you have fallen out of the sky'], ['sunk-round', 'past the place you came from, still falling'], ['sunk-who', 'somebody who was looking down as well'],
   ['belt', 'a lift that has no time to stop'], ['belt-out', 'the right moment, and one step'], ['belt-most', 'ten floors, and you have not walked'], ['belt-thing', 'something that has been going round for a while'], ['belt-again', 'the same one again, one cabin further on'], ['belt-other', 'somebody who gets in on the other side, on every floor'], ['belt-you', 'you did not get out'],
+  ['up', 'a corridor that does not care which way up it is'], ['up-back', 'both feet on the ground, as far as you know'], ['up-feet', 'your footprints, and they are overhead'], ['up-track', 'somebody has only got as far as the middle'], ['up-who', 'somebody who had not expected you up there'], ['up-you', 'you, up there, a little earlier'],
   ['kept-in', 'you have been put away with the others'], ['kept-out', 'and then they switched off the light outside'],
   ['wash', 'a room you know, going round'], ['wash-red', 'it was not that colour before'], ['wash-pale', 'all the colour has come out of it'], ['wash-self', 'you, being washed'], ['wash-out', 'what goes past the window'],
   ['yard-self', 'somebody opposite, who stands as you stand'], ['yard-all', 'one of you on every floor'], ['yard-chair', 'a chair that has come after you'], ['yard-glass', 'somebody who is only on the glass'], ['yard-window', 'somebody at a window'],
@@ -274,15 +282,15 @@ export class Finds {
   /** everything in this place that is on the list */
   private list(s: Sheet): Spot[] {
     let l = this.spots.get(s); if (l) return l; l = []; const shown = new Set(s.rooms.filter((r) => r.mood === 'stage' || r.biome === STUDIO).map((r) => r.id)) /* a gnome in a store is not a gnome */, biome = new Map(s.rooms.map((r) => [r.id, r.biome])), cells = (p: PropInst): number[] => (p.cells?.length ? p.cells : [at(s, p.x, p.z)]);
-    for (const p of s.props) for (const t of THINGS) if ((t.type === '*' || t.type === p.type) && (!t.when || t.when(p, s, biome.get(s.room[at(s, p.x, p.z)]) ?? -1)) && (p.type === 'slate' || t.group[0] !== 'a' || t.group === 'a' + STUDIO || !shown.has(s.room[at(s, p.x, p.z)]))) l.push({ id: t.id, x: p.x, z: p.z, near: t.near, sec: t.sec ?? 0.5, bit: t.bit?.(p), now: t.now, cells: cells(p), yet: t.yet && ((G: Game) => t.yet!(p, G)) });
-    for (const o of s.odd) l.push({ id: 'odd-' + o.id, x: o.x, z: o.z, near: o.id === 'many' ? 6 : 7.5, sec: 0.7, cells: [at(s, o.x, o.z)] }); this.spots.set(s, l); return l;
+    for (const p of s.props) for (const t of THINGS) if ((t.type === '*' || t.type === p.type) && (!t.when || t.when(p, s, biome.get(s.room[at(s, p.x, p.z)]) ?? -1)) && (p.type === 'slate' || t.group[0] !== 'a' || t.group === 'a' + STUDIO || !shown.has(s.room[at(s, p.x, p.z)]))) l.push({ id: t.id, x: p.x, y: p.y, z: p.z, near: t.near, sec: t.sec ?? 0.5, bit: t.bit?.(p), now: t.now, cells: cells(p), yet: t.yet && ((G: Game) => t.yet!(p, G)) });
+    for (const o of s.odd) l.push({ id: 'odd-' + o.id, x: o.x, y: floorAt(s, at(s, o.x, o.z), o.x, o.z) / 100, z: o.z, near: o.id === 'many' ? 6 : 7.5, sec: 0.7, cells: [at(s, o.x, o.z)] }); this.spots.set(s, l); return l;
   }
   /** they were led on to where only that was built which they were looking at. Have they seen what is behind them? */
   private only = false;
   private alone(s: Sheet, step: number): void { const G = this.G, H = s.rooms.find((r) => r.hall?.kind === 'stage'); if (!H) { this.only = false; return; } let n = 0; for (let i = 0; i < G.vis.n; i++) if (s.room[G.vis.list[i]] === H.id) n++; if (n < 45) return; const k = (this.looked.get('set') ?? 0) + step; this.looked.set('set', k); if (k > 1.2) { this.note('set'); this.only = false; } }
   /** is it in front of them, near enough to tell what it is? In places that repeat, any copy will do */
   private sees(s: Sheet, q: Spot): boolean {
-    const G = this.G, t = s.tile, w = t ? t.w * CELL : 0, h = t ? t.h * CELL : 0, i = t ? Math.round((G.P.x - q.x) / w) : 0, j = t ? Math.round((G.P.z - q.z) / h) : 0, dx = q.x + i * w - G.P.x, dz = q.z + j * h - G.P.z, d = Math.hypot(dx, dz); if (d > q.near) return false;
+    const G = this.G, t = s.tile, w = t ? t.w * CELL : 0, h = t ? t.h * CELL : 0, i = t ? Math.round((G.P.x - q.x) / w) : 0, j = t ? Math.round((G.P.z - q.z) / h) : 0, dx = q.x + i * w - G.P.x, dz = q.z + j * h - G.P.z, d = Math.hypot(dx, dz); if (d > q.near) return false; if (G.upside.on) { const e = q.y + 0.6 - G.P.eye; if (Math.hypot(d, e) > q.near || Math.abs(Math.atan2(e, d) - G.P.pitch) > Math.atan(G.tanV) * 0.9) return false; } // from up there most things are further away than that
     const off = Math.abs(wrapPi(Math.atan2(dx, -dz) - G.P.yaw)), wide = Math.atan(G.tanV * Math.min(1.8, G.aspect)) * 0.7; if (d > 0.5 && off > wide) return false; const o = t ? i * t.w + j * t.h * s.w : 0; return q.cells.some((c) => G.vis.has(c + o));
   }
 
@@ -313,6 +321,7 @@ export class Finds {
     { const m = G.dance.met, a = G.board.met, l = G.breath.met, u = G.village.met, e = G.tea.met; if (a.look > 1.5) this.note('board-look'); if (a.all > 1) this.note('board-all'); if (m.still) this.note('dance-still'); if (m.glass > 2) this.note('dance-glass'); if (m.asked > 0.9) this.note('dance-asked'); if (m.you > 1.6) this.note('dance-you'); if (m.all > 1) this.note('dance-all'); if (m.among > 5) this.note('dance-among'); if (m.after > 3) this.note('dance-after'); if (e.five) this.note('tea-five'); if (e.guests > 3) this.note('tea-guests'); if (G.fans.met.look > 2.6) this.note('fans-look'); if (G.fans.met.all > 1.6) this.note('fans-all');
       const h = G.deep.met; if (h.in) this.note('hole-in'); if (h.most >= 20) this.note('hole-most'); if (h.out) this.note('hole-out'); if (h.back) this.note('hole-ball'); if (h.falls > 2.5) this.note('hole-chair'); if (h.beside > 1.2) this.note('hole-beside'); if (h.up) this.note('hole-up'); if (h.sunk) this.note('sunk'); if (h.floors >= 8) this.note('sunk-many'); if (h.sky) this.note('sunk-sky'); if (h.round) this.note('sunk-round'); if (G.deep.brink.met.who) this.note('sunk-who');
       const i = G.belt.met, w = G.belt.riders.met; if (i.in) this.note('belt'); if (i.out) this.note('belt-out'); if (i.most >= 10) this.note('belt-most'); if (i.load > 0.8) this.note('belt-thing'); if (w.again > 1.2) this.note('belt-again'); if (w.times > 1) this.note('belt-other'); if (w.you > 0.9) this.note('belt-you');
+      const o = G.upside, q = o.folk.met, f = G.soles.met; if (o.met.sec > 2) this.note('up'); if (o.on && !o.inside && R?.hall && this.stay > 2) this.note('up-' + b); if (o.met.back) this.note('up-back'); if (f.above > 1) this.note('up-feet'); if (f.track > 1) this.note('up-track'); if (q.ran) this.note('up-who'); if (q.self > 3) this.note('up-you');
       if (l.held > 3) this.note('living-held'); if (l.who > 1.4) this.note('living-who'); if (u.out > 3) this.note('mush-out'); if (u.still > 3) this.note('mush-still'); if (u.up) this.note('mush-up'); if (u.picked > 1) this.note('mush-picked'); }
     { const m = G.ride.met; if (m.long > 45) this.note('ride-long'); if (m.wrong > 4) this.note('ride-wrong'); if (m.who > 0.8) this.note('ride-who'); if (m.back) this.note('ride-back'); if (m.thing > 0.8) this.note('ride-thing'); if (m.turned) this.note('ride-turned'); if (m.film > 6) this.note('ride-film'); if (m.end) this.note('ride-end'); if (m.alone > 1.5) this.note('ride-alone'); if (m.up > 4) this.note('ride-up'); if (m.hush) this.note('ride-hush'); }
     { const m = G.snow.met; if (m.touch) this.note('snow-touch'); if (m.lone > 1) this.note('snow-lone'); if (m.went > 4) this.note('snow-went'); if (G.soles.met.old > 1.5) this.note('snow-track'); }
