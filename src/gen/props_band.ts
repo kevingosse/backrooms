@@ -223,7 +223,7 @@ function den(b: MB, fine: boolean): void {
 const FIXED: Record<string, (b: MB, p: PropParams) => void> = {
   // the middle of what one can look out through, at the floor. Outside is where -z is
   bars: (b, p) => {
-    const w = DEN.w, H = DEN.h; bars(b, true); b.mat(M.pWood, 0x7d5334).box(0, -0.144, -0.008, w, 0.352, 0.4, { b: 0.02, grain: 'x', skip: 'yxX' }).box(0, H + 0.144, -0.008, w, 0.352, 0.4, { b: 0.02, grain: 'x', skip: 'YxX' });
+    const w = DEN.w, H = DEN.h; bars(b, true); /* 10 cm high: anything lower would shine like a polished floor as soon as there is one in sight next door */ b.mat(M.pWood, 0x7d5334).box(0, -0.11, -0.008, w, 0.42, 0.4, { b: 0.02, grain: 'x', skip: 'yxX' }).box(0, H + 0.11, -0.008, w, 0.42, 0.4, { b: 0.02, grain: 'x', skip: 'YxX' });
     // what is left of the cloth: threads as thick as ropes, and between some of them there is still something
     for (let i = 0; i < 30; i++) { const top = i % 3 !== 1, x = (h(i, 21) - 0.5) * (w - 0.8), l = 0.1 + 0.5 * h(i, 22) * h(i, 23), s = top ? -1 : 1, y = top ? H - 0.03 : 0.03, n = 2 + Math.floor(h(i, 26) * 4), z = -0.21; for (let k = 0; k < n; k++) { const X = x + (k - (n - 1) / 2) * 0.034, L = l * (0.45 + 0.55 * h(i * 7 + k, 24)), a = (h(i * 5 + k, 25) - 0.5) * 0.24; b.mat(M.pFabric, k & 1 ? 0xb79a63 : 0xa88a55).tube(curve([[X, y, z], [X + a * L * 0.4, y + s * L * 0.5, z - 0.02], [X + a * L * 1.6, y + s * L, z - 0.03 + 0.05 * h(i + k, 27)]], 4), (t) => 0.013 * (1 - 0.6 * t), 6); } }
     b.occBox(0, H / 2, 0, w, H, BAR.d, { light: false }); for (let x = BAR.every - w / 2; x < w / 2 - 0.1; x += BAR.every) b.occBox(x, H / 2, 0, BAR.w, H, BAR.d, { solid: false });

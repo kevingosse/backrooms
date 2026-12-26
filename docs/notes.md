@@ -11,7 +11,7 @@ Conventions, limits and traps, most of them found out the hard way. It gives awa
 - Light from cells out of view comes along and fades (`captureLight`, 4.5 s). Fog, brightness and water colour belong to a hall or an area and change slowly (`Game.air`).
 - Whatever moves on its own may only depend on `G.time`, which is the same on both sides of a move.
 - Wall ends stick out 8 cm into the picture while their wall is out of view. They are compared separately (`post`).
-- Floors with `rough` up to 0.65 reflect, in one plane at one height. A room with a picture painted across it needs a floor that doesn't.
+- Floors with `rough` up to 0.65 reflect, in one plane at one height. A room with a picture painted across it needs a floor that doesn't. So does everything else that is smooth, looks up, and is no more than 9 cm higher, as soon as such a floor is in view anywhere: in a room with a dull floor a low rim changes when somebody opens the view on the shop next door. Make it higher, or dull.
 
 ## Numbers and directions
 
