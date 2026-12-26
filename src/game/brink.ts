@@ -5,13 +5,13 @@
  * They have not noticed that there is anybody else. When they have been looked at for a while they look back, for as long as it takes to be sure. Then they step away from the edge, backwards, one step after the other, until they
  * cannot be seen from there, and if they still can when there is no more room behind them, the light goes out there for a moment. Whoever only falls past has been watched on the way. And whoever gets hold of the floor on which they stood finds nobody, for the same reason.
  */
-import { DX, DZ, IDENT, Iso, isoInv, isoMul, isoPX, isoPZ } from '../core/iso.ts';
+import { DX, DZ, isoInv, isoPX, isoPZ } from '../core/iso.ts';
 import { clamp, damp, lerp, wrapPi } from '../core/math.ts';
 import type { RNG } from '../core/rng.ts';
 import type { Body } from '../render/renderer.ts';
 import { COATS } from '../world/mats.ts';
 import { CELL } from '../world/sheet.ts';
-import type { Chain, Mouth } from './chain.ts';
+import type { At, Chain, Mouth } from './chain.ts';
 import type { Game } from './game.ts';
 import { lightIn, sees } from './look.ts';
 import { free } from './walk.ts';
@@ -19,7 +19,6 @@ import type { Place } from './world.ts';
 
 /** how far from the edge they stand (m), how far they go back at most, and how bright it has to be there */
 const EDGE = 0.4, BACK = 3.4, LIGHT = 0.3;
-interface At { T: Iso; n: number; /** how high the floors in between are, and how thick (m) */ floors: [number, number][] }
 interface Who { p: Place; /** where they stand, and which way it is away from the edge */ x: number; z: number; ux: number; uz: number; /** so far they have gone back, and so far they can */ out: number; back: number; /** 0 they look into it, 1 they look back, 2 they go, 3 the light goes out */ how: 0 | 1 | 2 | 3; t: number; /** for how long they have been looked at, and for how long they have not */ seen: number; off: number; /** and for how long they have not been able to go any further */ still: number; look: number; v: number; phase: number; step: number; light: number[]; coat: number }
 
 export class Brink {
@@ -29,20 +28,11 @@ export class Brink {
   constructor(private G: Game, private r: RNG, private chain: Chain, private mouth: (p: Place) => Mouth | null) {}
 
   /** how one gets from here to that storey, and which one it is: below 0 further up. If there are only a few places it is in the picture more than once. None: it is none of those that can be seen from here */
-  private all(p: Place): At[] {
-    const G = this.G, l: At[] = p === G.cur ? [{ T: IDENT, n: 0, floors: [] }] : [];
-    for (const way of [1, -1]) { let T = IDENT, n = 0, y = 0, thick = G.cur.s!.deep!.thick; const floors: [number, number][] = []; for (const q of way > 0 ? this.chain.down : this.chain.up) { if (way > 0) floors.push([y, thick]); T = isoMul(q.T, T); n += way; y = -(T.ty ?? 0) / 100; thick = q.p.s!.deep!.thick; if (way < 0) floors.push([y, thick]); if (q.p === p) l.push({ T, n, floors: [...floors] }); } }
-    return l.sort((a, b) => Math.abs(a.n) - Math.abs(b.n));
-  }
+  private all(p: Place): At[] { return this.chain.all().filter((q) => q.p === p); }
   /** the nearest one of them */
   private to(p: Place): At | null { return this.all(p)[0] ?? null; }
   /** could something at x, z in that place, y above its floor, be in the picture? */
-  private view(p: Place, x: number, z: number, y: number): boolean { return this.all(p).some((at) => this.through(at, x, z, y)); }
-  private through(at: At, x: number, z: number, y: number): boolean {
-    const G = this.G, P = G.P, o = this.mouth(G.cur); if (!o) return false; if (!at.n) return sees(G, x, z, 0.35); const I = isoInv(at.T), X = isoPX(I, x / CELL, z / CELL) * CELL, Z = isoPZ(I, x / CELL, z / CELL) * CELL, dx = X - P.camX, dz = Z - P.camZ, dy = y - (at.T.ty ?? 0) / 100 - P.eye;
-    const S = Math.sin(P.yaw), C = Math.cos(P.yaw), f = dx * S - dz * C, s = dx * C + dz * S, F = f * Math.cos(P.pitch) + dy * Math.sin(P.pitch), U = dy * Math.cos(P.pitch) - f * Math.sin(P.pitch); if (F < 0.1 || Math.abs(U / F) > G.tanV * 1.12 || Math.abs(s / F) > G.tanV * G.aspect * 1.1) return false;
-    const [a, b, c, d] = o.box, e = 0.12; return at.floors.every(([h, thick]) => [h, h - thick].every((H) => { const k = (H - P.eye) / dy; if (k <= 0 || k >= 1) return true; const u = P.camX + dx * k, v = P.camZ + dz * k; return u > a - e && u < c + e && v > b - e && v < d + e; }));
-  }
+  private view(p: Place, x: number, z: number, y: number): boolean { return this.all(p).some((at) => this.chain.clear(at, x, z, y)); }
   /** any of them, from head to toe */
   private any(q: Who): boolean { const x = q.x + q.ux * q.out, z = q.z + q.uz * q.out; return [1.72, 1.3, 0.8, 0.1].some((y) => this.view(q.p, x, z, y)); }
   /** and their face */

@@ -5,7 +5,7 @@
  * What falls does not get anywhere either. A ball that has been kicked in comes out of the ceiling, again and again, until it catches the edge and has had enough. A chair that has been pushed in never does.
  * And there is the version in which one is down there oneself (rev 2). That one does what one does. Until one has looked at them for too long.
  */
-import { DX, DZ, Iso, isoInv, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
+import { DX, DZ, IDENT, Iso, isoInv, isoMul, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
 import { V3, clamp, lerp, wrapPi } from '../core/math.ts';
 import { Quat, STILL, qaxis, qturn } from '../core/quat.ts';
 import { RNG } from '../core/rng.ts';
@@ -68,12 +68,12 @@ export class Deep {
     return [{ ...b, nod: lerp(b.nod ?? 0, clamp(Math.atan2(y - b.y - 1.62, Math.hypot(dx, dz)), -1.2, 1.05), e), turn: clamp(wrapPi(Math.atan2(dx, -dz) - b.yaw), -1.15, 1.15) * e }];
   }
   /** and those on this very storey: whoever has fallen past them meets them again on every one */
-  shown(): Body[] { const { cur, P } = this.G, o = cur.g ? this.shaft(cur.g) : null; return !o ? [] : cur.s!.deep!.chain ? this.brink.folk(cur, { x: P.camX, y: P.eye, z: P.camZ }) : this.folk(o, 0); }
+  shown(): Body[] { const { cur, P } = this.G, o = cur.g ? this.shaft(cur.g) : null, D = cur.s!.deep, eye = { x: P.camX, y: P.eye, z: P.camZ }; return !o ? [] : D!.tier ? this.G.tiers.folk(cur, IDENT, eye) : D!.chain ? this.brink.folk(cur, eye) : this.folk(o, 0); }
 
   /** every other storey that is in the picture, the nearest ones first */
   levels(q: Pose, vis: VisibleSet | null, move?: Moves): Level[] {
     const G = this.G, g = G.cur.g!, D = g.b.sheet.deep, o = D ? this.shaft(g) : null; if (!D || !o || (vis && !o.cells.some((c) => vis.has(c)))) return [];
-    if (D.chain) return this.chain.levels(q, G.tanV, G.aspect, move, (p, eye) => this.brink.folk(p, eye));
+    if (D.chain) return this.chain.levels(q, G.tanV, G.aspect, move, (p, eye, T) => (D.tier ? G.tiers.folk(p, T, eye) : this.brink.folk(p, eye)));
     /** whoever falls with them has their feet in the next one already, or their head still in the last */ const own = o.rev === 2; return this.stack(o, D, G.cur.free, q, G.tanV, G.aspect, MOST, Math.max(OUT, own ? G.P.y + 1.85 * G.P.size - D.high + D.thick : 0), Math.max(OUT, own ? 0.1 - G.P.y - D.thick : 0), (n) => this.folk(o, n), move);
   }
   /** the same for a picture that a camera takes of such a place. It does not see very far, and nobody */
@@ -90,6 +90,8 @@ export class Deep {
 
   /** On the stairs (world/tier.ts): whoever has their eyes above the next floor, or below this one, is in there already. A little further than that, or it would go back and forth for whoever stops there */
   private climb(): void { const G = this.G, P = G.P; for (let i = 0; i < 3 && hollow(G.cur.s!, G.cell); i++) { const way = P.eye < -PAST ? 1 : P.eye > G.cur.s!.deep!.high + PAST ? -1 : 0; if (!way) return; G.see(); const q = this.chain.first(way); G.swap(q.p, q.T, 'deep'); } }
+  /** it is dark, and when the light goes on again they are n floors further down (below 0: up), at x, z there. Nobody has taken any stairs */
+  carry(n: number, x: number, z: number, yaw: number, pitch: number): void { const G = this.G, a = G.cur, was = G.proof; G.proof = false; /* there is nothing to be compared */ for (let i = 0; i < Math.abs(n); i++) { const q = this.chain.first(n > 0 ? 1 : -1); G.swap(q.p, q.T, 'deep'); } this.foot = null; G.P.place(x, z, yaw, 0, pitch); G.see(); G.climbed(a, G.cur, n < 0); G.proof = was; }
   /** they are on the stairs */ get climbs(): boolean { const s = this.G.cur.s!; return !!s.deep?.tier && hollow(s, this.G.cell); }
   /** right after they have moved: whoever has fallen so far that their eyes are below the floor is up here again */
   fall(): void {
@@ -98,7 +100,7 @@ export class Deep {
   }
   /** that was one more. left: what was not in its place where they come from */
   next(a: Place, b: Place, T: Iso, left?: Moves): void {
-    if (b.s!.deep?.tier) { if (!this.foot) { this.foot = a; this.rose = 0; } this.rose -= (T.ty ?? 0) / 100; this.chain.next(a, b, T, left); this.place = b.id; return; } this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
+    if (b.s!.deep?.tier) { if (!this.foot) { this.foot = a; this.rose = 0; } this.rose -= (T.ty ?? 0) / 100; this.chain.next(a, b, T, left); this.G.tiers.carried(T); this.place = b.id; return; } this.storey++; if (!this.run++) { this.met.in++; this.from = a; this.past1.clear(); this.past1.add(a.id); } this.met.most = Math.max(this.met.most, this.run); const s = b.s!; if (!s.deep?.chain) return;
     this.chain.next(a, b, T, left); this.place = b.id; if (b === this.from && this.past1.size > 2) this.met.round++; this.past1.add(b.id); this.met.floors = Math.max(this.met.floors, this.past1.size); const o = b.g ? this.shaft(b.g) : null, c = o ? o.cells[0] - 1 : -1; if (c >= 0 && isDay(s.cMat[c])) this.met.sky++;
   }
   /** nothing holds them */ get falls(): boolean { const G = this.G, g = G.cur.g, o = g ? this.shaft(g) : null; return !!o && !G.P.grounded && (this.run > 0 || this.over(o, G.P.x, G.P.z) > 0); }

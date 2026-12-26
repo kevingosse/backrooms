@@ -369,7 +369,7 @@ export class Director {
 
   private think(dt: number): void {
     const G = this.G, p = G.cur, s = p.s!, c = G.cell, t = this.t, P = G.P; this.watch(dt); this.revise(); this.sides();
-    this.sink(); this.flights(); this.ride(); this.dive(); if (this.right() || G.deep.falls || G.deep.climbs || G.belt.aboard || G.upside.on || G.plunge.on) return;
+    this.sink(); this.flights(); this.ride(); this.dive(); if (this.right() || G.deep.falls || G.deep.climbs || G.tiers.busy || G.belt.aboard || G.upside.on || G.plunge.on) return;
     const room = s.room[c]; if (room !== this.room || p.id !== this.knownPlace) this.enterRoom(room, p); this.roomT += dt;
     for (let i = 0; i < G.vis.n; i++) { const q = G.vis.list[i]; this.known.add(q); this.knownAt.set(q, t); }
     const at = p.spec.attractor; if (at && at.rev < 1000) {

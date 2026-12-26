@@ -61,7 +61,7 @@ export class Coat {
   }
   /** a way that comes from where they cannot see it, leads across what they are looking at, and ends where they cannot see it */
   private across(): Way | null {
-    const G = this.G, p = G.cur, s = p.s!, P = G.P, r = this.r, vis = G.vis; if (s.tags.loop || s.tile || s.sun || s.tags.snow || s.tags.film === SENSE || P.size < 0.9 || !p.g!.b.way || (s.tags.attractorRoom !== undefined && s.room[G.cell] === s.tags.attractorRoom)) return null;
+    const G = this.G, p = G.cur, s = p.s!, P = G.P, r = this.r, vis = G.vis; if (s.tags.loop || s.tile || s.sun || s.tags.snow || s.tags.film === SENSE || P.size < 0.9 || !p.g!.b.way || (s.tags.attractorRoom !== undefined && s.room[G.cell] === s.tags.attractorRoom) || (s.tags.tier !== undefined && s.room[G.cell] === s.tags.tier)) return null;
     const V = this.all(), f0 = P.y * 100, good = (c: number): boolean => s.open[c] === 1 && !s.wet[c] && Math.abs(s.floorH[c] - f0) < 90, rim: number[] = [];
     for (let i = 0; i < vis.n; i++) { const c = vis.list[i], X = c % s.w, Z = (c / s.w) | 0, x = (X + 0.5) * CELL, z = (Z + 0.5) * CELL, d = Math.hypot(x - P.x, z - P.z); if (d < 7.5 || d > 21 || this.aside(x, z) > 0.5 || !good(c)) continue; for (let k = 0; k < 4; k++) { const n = c + DX[k] + DZ[k] * s.w; if (isOpen(s, X + DX[k], Z + DZ[k]) && !V.has(n) && good(n)) { rim.push(n); break; } } }
     if (!rim.length) return null; const n = r.pick(rim), f = spread(p, ((n % s.w) + 0.5) * CELL, (((n / s.w) | 0) + 0.5) * CELL, 12, good), at = (k: number): number => ((((k / f.w) | 0) / 6) | 0) * s.w + (((k % f.w) / 6) | 0), ends = f.list.filter((k) => { const d = f.far[k] / 50; return d > 3.4 && d < 11 && !V.has(at(k)); }); if (!ends.length) return null;

@@ -112,6 +112,10 @@ const FLIGHTS: Record<number, Flight> = {
   [AIRPORT]: { side: [M.pPaint, 0xb9c2c8], under: [M.pPaint, 0xdde2e4] }, [METRO]: { under: [M.metroW, 0xffffff] }, [CINEMA]: { under: [M.pPaint, 0x7a2a26] }, [STUDIO]: { step: [M.ply, M.ply], side: [M.pWood, 0xb08a58], under: [M.ply, 0xffffff] }, [MUSEUM]: { under: [M.pTrim, 0xf3f2ee] },
   [WEATHER]: { side: [M.pPaint, 0x4f6f7c], under: [M.pPaint, 0xcdd6d8] }, [STORAGE]: { side: [M.pPaint, 0x2f5f95], under: [M.pPaint, 0xc9cdcf] },
 };
+/** how thick the balustrade is there if one cannot see through it (m). Otherwise 0 */
+export const wallOf = (a: number): number => RAILS[a]?.thick ?? (a === MALL ? 0.03 : 0);
+/** what is under one's feet on the stairs of that area. fm: what is on the floor there */
+export const treadOf = (a: number, fm: number): number => FLIGHTS[a]?.step?.[0] ?? fm;
 const TILED = new Set<number>([M.concWall, M.concFloor, M.concCeil, M.brickWall, M.ceilY, M.metroW, M.ply]);
 const paint = (b: MB, m: number, c: number): MB => { b.mat(m, c); return TILED.has(m) ? b.tri() : b; };
 
