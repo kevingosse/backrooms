@@ -28,7 +28,9 @@ const RUSH = 13;
 /** where there is music, and how loud */
 const MUSIC: Partial<Record<number, number>> = { [MALL]: 1, [HOTEL]: 0.16 };
 const KIND: Partial<Record<number, string>> = { [L.carpet]: 'soft', [L.carpettile]: 'soft', [L.hotelcarpet]: 'soft', [L.aircarpet]: 'soft', [L.cinecarpet]: 'soft', [L.fabric]: 'soft', [L.sand]: 'sand', [L.snow]: 'snow', [L.plank]: 'wood', [L.turf]: 'grass', [L.woodfloor]: 'wood', [L.veneer]: 'wood', [L.pooltile]: 'tile', [L.net]: 'tile', [L.vct]: 'tile', [L.terrazzo]: 'tile', [L.bigtile]: 'tile', [L.subway]: 'tile', [L.tactile]: 'tile', [L.concrete]: 'grit' };
-const HARD: Record<string, number> = { snow: 0.04, soft: 0.12, grass: 0.15, sand: 0.38, wood: 0.42, metal: 0.6, grit: 0.72, wet: 0.72, tile: 0.92 };
+/** the same for ceilings. Most of them are thin, and there is nothing behind them for a long way */
+const UNDER: Partial<Record<number, string>> = { [L.concrete]: 'grit', [L.slat]: 'metal', [L.metal]: 'metal' };
+const HARD: Record<string, number> = { snow: 0.04, soft: 0.12, hollow: 0.5, grass: 0.15, sand: 0.38, wood: 0.42, metal: 0.6, grit: 0.72, wet: 0.72, tile: 0.92 };
 
 /** a place in space that makes noise */
 class Spot {
@@ -205,7 +207,9 @@ export class Sound {
 
   /** on the other side of a mirror left is right for the ears as well: what they hear is a room the other way round, and so is the head in it */
   private get side1(): number { return this.G.flip ? -1 : 1; }
-  floor(): string { const G = this.G, s = G.cur.s!; if (G.P.winding) return 'tile'; if (G.P.lane || G.P.plate) return 'metal'; const c = this.ground(s); if (s.fMat[c] === M.nothing || s.fMat[c] === M.homeCeil) return 'wood'; /* there is nothing under a ceiling, or not much */ if (G.cur.g!.b.rain && G.rain.on(G.P.x, G.P.z)) return 'wet'; if (s.fMat[c] === M.snow && !G.soles.lies(G.P.x, G.P.z)) return 'grit'; return KIND[MATS[s.fMat[c]].layer] ?? 'grit'; }
+  /** what those are walking on who are up on a ceiling: a lamp, or what is between them */
+  private aloft(x: number, y: number, z: number): string { const s = this.G.cur.s!, c = Math.floor(z / CELL) * s.w + Math.floor(x / CELL); return y < this.G.upside.high - 0.02 ? 'metal' : UNDER[MATS[s.cMat[c]]?.layer] ?? 'hollow'; }
+  floor(): string { const G = this.G, s = G.cur.s!; if (G.upside.on && !G.upside.inside) return this.aloft(G.P.x, G.P.y, G.P.z); if (G.P.winding) return 'tile'; if (G.P.lane || G.P.plate) return 'metal'; const c = this.ground(s); if (s.fMat[c] === M.nothing || s.fMat[c] === M.homeCeil) return 'wood'; /* there is nothing under a ceiling, or not much */ if (G.cur.g!.b.rain && G.rain.on(G.P.x, G.P.z)) return 'wet'; if (s.fMat[c] === M.snow && !G.soles.lies(G.P.x, G.P.z)) return 'grit'; return KIND[MATS[s.fMat[c]].layer] ?? 'grit'; }
   /** what they stand on. With one foot over the edge of an opening that is what is next to it */
   private ground(s: Sheet): number { const { P, cell } = this.G; if (s.deep && hollow(s, cell)) for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { const X = Math.floor((P.x + x) / CELL), Z = Math.floor((P.z + z) / CELL); if (isOpen(s, X, Z) && !hollow(s, Z * s.w + X)) return Z * s.w + X; } return cell; }
   step(v: number): void {
@@ -259,7 +263,7 @@ export class Sound {
   /** the things that were made from what somebody was told about them */
   private ownState = { d: 9, k: 0, v: 0 };
   private things(t: number): void {
-    const G = this.G, s = G.cur.s!, S = this.S, X = G.P.x, Z = G.P.z, here = s.room[G.cell], far = (p: PropInst): number => Math.hypot(p.x - X, p.z - Z), room = (p: PropInst): number => { const a = (p.yaw * Math.PI) / 180; return s.room[Math.floor((p.z - Math.cos(a) * 0.3) / CELL) * s.w + Math.floor((p.x + Math.sin(a) * 0.3) / CELL)]; }; let b: PropInst | null = null, bd = 1, ear = 9;
+    const G = this.G, s = G.cur.s!, S = this.S, X = G.P.x, Z = G.P.z, here = s.room[G.cell], far = (p: PropInst): number => Math.hypot(p.x - X, p.z - Z, G.upside.on ? p.y + 0.9 - G.P.eye : 0), room = (p: PropInst): number => { const a = (p.yaw * Math.PI) / 180; return s.room[Math.floor((p.z - Math.cos(a) * 0.3) / CELL) * s.w + Math.floor((p.x + Math.sin(a) * 0.3) / CELL)]; }; let b: PropInst | null = null, bd = 1, ear = 9;
     for (const p of s.props) {
       if (p.type === 'ear') { if (room(p) === here) ear = Math.min(ear, far(p)); continue; }
       if (p.type === 'piano') { const d = far(p), id = `${G.cur.spec.seed} ${p.x} ${p.z}`, k = this.keys.get(id) ?? 0; if (k === 0 && d < 2.4 && room(p) === here) this.keys.set(id, 1); else if (k === 1 && d > 5 && d < 17 && Math.abs(wrapPi(Math.atan2(p.x - X, -(p.z - Z)) - G.P.yaw)) > 1.35) { this.keys.set(id, 2); this.key(p, t, d); } continue; } // one of them, once, when nobody is looking
@@ -292,7 +296,7 @@ export class Sound {
     const sky = s.cMat[G.cell], out = isSky(sky) ? (isDay(sky) ? 1 : -1) : 0; this.day += (out - this.day) * Math.min(1, dt * 0.4); if ((this.nextBird -= dt) <= 0) { this.nextBird = this.day < 0 ? 2.45 : 7.4; if (Math.abs(this.day) > 0.05) this.bird(this.day); }
     // --- how it answers
     const R = s.rooms.find((q) => q.id === s.room[G.cell]), V = R ? Math.sqrt(R.area) * 0.55 + (s.ceilH[G.cell] - s.floorH[G.cell]) / 100 : 4, hard = s.fMat[G.cell] === M.snow ? HARD.snow : HARD[this.floor()] ?? 0.5, rt = clamp((V / 7) * (0.18 + 1.5 * hard), 0, 1.6), w = [clamp(1 - rt * 1.7, 0, 1), clamp(1 - Math.abs(rt - 0.62) * 1.9, 0, 1), clamp((rt - 0.55) * 1.4, 0, 1)]; this.rooms.forEach((g, i) => this.to(g.gain, w[i] * [0.3, 0.36, 0.5][i] * (0.5 + hard * 0.8), 1.1));
-    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.dropped(t); this.fanned(t); this.hauled(t);
+    this.hoist(t); this.wash(t); this.court(t); this.shore(t); this.mill(t); this.gone(t); this.pour(t); this.shaken(t); this.overhead(t); this.muffled(t); this.relays(t); this.locked(t); this.carried(t); this.ball(t); this.turned(t); this.breathing(t); this.villagers(t); this.served(t); this.dropped(t); this.fanned(t); this.hauled(t); this.climbed(t);
     // --- the one in the mirror, once it walks by itself
     const its = G.double.steps; if (its.n !== this.pace) { this.pace = its.n; if (its.n) { const sp = this.spot(its.x, its.z, 0.1); sp.lp.frequency.value = 1500; sp.send.gain.value = 0.7; sp.in.gain.value = clamp(2.2 / (1 + Math.hypot(its.x - G.P.x, its.z - G.P.z) * 0.4), 0.2, 0.9); S.step(sp.in, t + 0.01, this.floor(), 0.6); sp.until = G.time + 2; } }
     // --- second set of footsteps
@@ -550,6 +554,10 @@ export class Sound {
       const sp = this.spot(e.x, e.z, e.y), o = sp.in, d = Math.hypot(e.x - G.P.x, e.z - G.P.z), q = t + 0.02 + r.range(0, 0.05); sp.until = G.time + 3; o.gain.value = 1 / (1 + d * 0.3); sp.send.gain.value = 0.35; sp.lp.frequency.value = 7000;
       S.noise(o, q, { f: 2300 * r.range(0.9, 1.1), q: 3, g: 0.07 * e.v, a: 0.0006, d: 0.012 }); S.tone(o, q, { f: 700, f2: 520, g: 0.03 * e.v, a: 0.0008, d: 0.02 }); S.tone(o, q + 0.05, { type: 'triangle', f: 92, f2: 124, g: 0.022 * e.v, a: 0.5, d: 1.3 }); S.noise(o, q + 0.05, { f: 340, f2: 470, q: 0.7, g: 0.026 * e.v, a: 0.5, d: 1.4 });
     }
+  }
+  /** who goes about in the room below those on the ceiling, and who is up there when they are not (game/aloft.ts) */
+  private climbed(t: number): void {
+    const G = this.G, P = G.P, s = G.cur.s!; for (const e of G.upside.folk.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + (e.up ? -0.1 : 0.1)), d = Math.hypot(e.x - P.x, e.y - P.eye, e.z - P.z), c = Math.floor(e.z / CELL) * s.w + Math.floor(e.x / CELL); sp.until = G.time + 2.5; sp.in.gain.value = clamp(1.4 / (1 + d * 0.17), 0.12, 0.5); sp.lp.frequency.value = e.up ? 1600 : 2600; sp.send.gain.value = 0.6; this.S.step(sp.in, t + 0.01, e.up ? this.aloft(e.x, e.y, e.z) : KIND[MATS[s.fMat[c]]?.layer] ?? 'grit', e.v); }
   }
   /** The lift that does not stop (game/belt.ts). What drives it is a long way off, and comes up through the shafts with the chain. The cabins are made of wood, and each of them lifts a flap at the edge of the floor for a moment */
   private engine: Spot | null = null; private nextHaul = 0; private nextLink = 0; private cabs: [number, number, number] = [-1, 0, 0];

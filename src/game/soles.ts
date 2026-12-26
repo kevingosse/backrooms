@@ -5,27 +5,30 @@
  * On the beach there is somebody else. Nobody ever sees them. They come out of the water behind the player, barefoot, and walk beside them, a step or two
  * behind. All of it happens where the player does not look: a footprint is only ever there already. Whoever has seen that and walks on finds only one track
  * the next time they turn round. It goes on from where theirs ended, it is a little deeper, and it is not theirs.
+ *
+ * And there is whatever comes off the shoes of those who walk on a ceiling (upside.ts). Nobody cleans up there, so it stays.
  */
 import { DX, DZ, isoInv, isoPX, isoPZ, rotVX, rotVZ } from '../core/iso.ts';
 import type { Iso } from '../core/iso.ts';
 import { clamp, lerp, wrapPi } from '../core/math.ts';
 import { RNG } from '../core/rng.ts';
-import { L, M, MATS } from '../world/mats.ts';
+import { L, M, MATS, matAvg } from '../world/mats.ts';
 import { CELL, SHORE, WATER, floorAt } from '../world/sheet.ts';
 import { GAP } from '../build/drops.ts';
 import { surf } from '../world/surf.ts';
+import { twistAt } from '../world/upside.ts';
 import type { Game } from './game.ts';
 import type { Place } from './world.ts';
 import { GRAIN, along, long, route, spread } from './walk.ts';
 
 /** how many numbers the shader gets for each of them, see FS_SOLE */
 export const SOLE = 20;
-/** in the sand, wet on a floor, sand on a floor, in the snow, and snow on a floor */
-const SAND = 0, WET = 1, CRUMBS = 2, SNOW = 3, SLUSH = 4;
+/** in the sand, wet on a floor, sand on a floor, in the snow, snow on a floor, and dirt on a ceiling */
+const SAND = 0, WET = 1, CRUMBS = 2, SNOW = 3, SLUSH = 4, DIRT = 5;
 interface Sole {
   x: number; z: number; /** where the toes point */ yaw: number; /** 1 the right one, -1 the left one */ side: number; bare: number; on: number; size: number; deep: number; seed: number;
-  /** how high the floor is at the four corners (m) */ y: number[]; t: number; /** how far out it is, and which way the sea is */ d: number; sx: number; sz: number; /** how far up the water has come since */ top: number; light: number[];
-  /** 0 the player's, 1 somebody else's, 5 it has been there all the time, 6 whoever has been standing in the snow */ who: number; /** the how manieth */ n: number;
+  /** how high the floor is at the four corners (m) */ y: number[]; t: number; /** how far out it is, and which way the sea is. On a ceiling: 1 if that is dark and it shows as something lighter */ d: number; sx: number; sz: number; /** how far up the water has come since */ top: number; light: number[];
+  /** 0 the player's, 1 somebody else's, 5 it has been there all the time, 6 whoever has been standing in the snow, 7 the player's, on a ceiling, 8 those of whoever was up there before */ who: number; /** the how manieth */ n: number;
 }
 /** somebody nobody sees. stage: 0 they walk along beside the player, 1 there is only one of them left, 2 that has been seen as well */
 interface Other { stage: number; /** how far they have come along their way (m) */ at: number; side: number; /** sea side of the player: 1 on the right */ left: number; /** where they came out of the water */ from: [number, number]; /** where on the player's way they joined it */ join: number; seen: number; /** since when nobody has looked, in steps */ mark: number; next: number; rest: boolean }
@@ -34,7 +37,7 @@ const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const HARDLY = new Set<number>([L.turf, L.ballast, L.foliage, L.net]);
 
 export class Soles {
-  /** for how long somebody has looked at it (s): two tracks where there should be one, only one, somebody who stands next to them, wet feet that have come out of a pool, whoever has got up and gone in, and a track in the snow */ met = { two: 0, one: 0, by: 0, fresh: 0, gone: 0, old: 0 }; dial = 0.5;
+  /** for how long somebody has looked at it (s): two tracks where there should be one, only one, somebody who stands next to them, wet feet that have come out of a pool, whoever has got up and gone in, a track in the snow, their own ones overhead, and those of somebody who got no further than the middle of a ceiling */ met = { two: 0, one: 0, by: 0, fresh: 0, gone: 0, old: 0, above: 0, track: 0 }; dial = 0.5;
   /** steps that are not the player's */ heard: { x: number; y: number; z: number; k: number }[] = [];
   who: Other | null = null; /** when somebody comes, after how many steps on the sand */ due: number;
   private by = new Map<number, Sole[]>(); private foot = 0; private n = 0; private wet = 0; private sandy = 0; private snowy = 0; private way: [number, number][] = []; private still = 0; private stood: [number, number] | null = null; private r: RNG; private pool = { place: -1, t: 0, done: false, l: [] as Sole[] }; private left = { place: -1, t: 0, done: false };
@@ -44,6 +47,7 @@ export class Soles {
   /** those of a place. Some have been in the snow before anybody came: gen/decor_snow.ts */
   private list(p: Place = this.G.cur): Sole[] {
     let l = this.by.get(p.id); if (l) return l; const s = p.s!, L = p.g!.b.floorLight; l = []; for (const q of s.props) { if (q.type !== 'step') continue; const c = (Math.floor(q.z / CELL) * s.w + Math.floor(q.x / CELL)) * 4; l.push({ x: q.x, z: q.z, yaw: (q.yaw * Math.PI) / 180, side: +(q.p.s ?? 1), bare: 0, on: SNOW, size: 1.02, deep: +(q.p.d ?? 0.6), seed: (q.seed % 997) / 997, y: [q.y, q.y, q.y, q.y], t: -1e9, d: -30, sx: 0, sz: 0, top: -9, light: [L[c], L[c + 1], L[c + 2]], who: 5, n: 0 }); }
+    for (const q of p.g!.b.track ?? []) l.push(this.dirt(p, q.x, q.z, q.yaw, q.side, 8, q.last ? 1 : this.r.range(0.72, 0.95)));
     this.by.set(p.id, l); if (this.by.size > 24) this.by.delete(this.by.keys().next().value!); return l;
   }
   /** how far out a point of a beach is (m), below 0 on the sand, and which way the water is */
@@ -69,13 +73,25 @@ export class Soles {
   }
   /** the player's own foot goes down */
   private step(n: number): void {
-    const G = this.G, P = G.P, s = G.cur.s!, side = n & 1 ? 1 : -1, k = P.size, c = this.cell(P.x, P.z); if (c < 0 || Math.abs(P.y - floorAt(s, c, P.x, P.z) / 100) > 0.03 && P.wade <= 0.02) return;
+    const G = this.G, P = G.P, s = G.cur.s!, side = n & 1 ? 1 : -1, k = P.size, c = this.cell(P.x, P.z); if (G.upside.on) { this.overhead(n); return; } if (c < 0 || Math.abs(P.y - floorAt(s, c, P.x, P.z) / 100) > 0.03 && P.wade <= 0.02) return;
     if (P.wade > 0.035) { this.wet = 1; this.sandy = 0; } const f = 0.2 * k, a = side * 0.095 * k, x = P.x + Math.cos(P.yaw) * a + Math.sin(P.yaw) * f, z = P.z + Math.sin(P.yaw) * a - Math.cos(P.yaw) * f, on = this.ground(x, z), yaw = P.yaw + side * 0.09 + this.r.range(-0.05, 0.05);
     if (on === SAND) { this.put(x, z, yaw, side, SAND, { size: k, deep: P.speed > 3 ? 1.25 : 1 }); this.sandy = 1; this.wet *= 0.8; this.way.push([P.x, P.z]); if (this.way.length > 220) { this.way.shift(); if (this.who) this.who.join = Math.max(0, this.who.join - 1); } return; }
     if (on === SNOW) { this.put(x, z, yaw, side, SNOW, { size: k, deep: P.speed > 3 ? 1.18 : 1 }); this.snowy = 1; this.wet *= 0.8; this.sandy *= 0.7; return; }
     if (on === WET && this.snowy > 0.07) { this.put(x, z, yaw, side, SLUSH, { size: k, deep: this.snowy }); this.snowy *= 0.8; return; }
     if (on === WET) { if (this.wet > 0.06) this.put(x, z, yaw, side, WET, { size: k, deep: this.wet }); else if (this.sandy > 0.06) this.put(x, z, yaw, side, CRUMBS, { size: k, deep: this.sandy }); this.wet *= 0.9; this.sandy *= 0.87; }
   }
+
+  /** dirt on the ceiling there. Whoever left it had their head down */
+  private dirt(p: Place, x: number, z: number, yaw: number, side: number, who: number, deep: number, size = 1): Sole { const s = p.s!, y = (s.upside?.ceil ?? 0) / 100, c = Math.floor(z / CELL) * s.w + Math.floor(x / CELL), a = matAvg(s.cMat[c]); return { x, z, yaw, side, bare: 0, on: DIRT, size, deep, seed: this.r.next(), y: [y, y, y, y], t: this.G.time, d: MATS[s.cMat[c]].glow || a[0] * 0.3 + a[1] * 0.6 + a[2] * 0.1 > 0.1 ? 0 : 1, sx: 0, sz: 0, top: -9, light: [0, 0, 0], who, n: ++this.n }; }
+  /** the player's own foot goes down, up there. Not on a lamp, and not in the corridors, where it would have to be in two places */
+  private overhead(n: number): void {
+    const G = this.G, P = G.P, u = G.cur.s!.upside!, side = n & 1 ? 1 : -1, k = P.size, f = 0.2 * k, a = -side * 0.095 * k, x = P.x + Math.cos(P.yaw) * a + Math.sin(P.yaw) * f, z = P.z + Math.sin(P.yaw) * a - Math.cos(P.yaw) * f, c = this.cell(x, z); this.wet = this.sandy = this.snowy = 0;
+    if (c < 0 || !G.cur.s!.open[c] || G.cur.s!.ceilH[c] !== u.ceil || Math.abs(P.y - G.upside.high) > 0.02 || twistAt(u, x, z)) return; const l = this.list(); l.push(this.dirt(G.cur, x, z, P.yaw - side * 0.09 + this.r.range(-0.05, 0.05), side, 7, P.speed > 3 ? 1 : this.r.range(0.75, 0.95), k)); if (l.length > 420) l.splice(Math.max(0, l.findIndex((q) => !q.who || q.who === 7)), 1);
+  }
+  /** are any of theirs in view there, on the floor? */
+  tell(there: (x: number, z: number) => boolean): boolean { return this.list().some((q) => q.on !== DIRT && there(q.x, q.z) && this.seen(q.x, q.z, q.y[0])); }
+  /** and now there are none */
+  wipe(there: (x: number, z: number) => boolean): void { const l = this.list(); for (let i = l.length - 1; i >= 0; i--) if (l[i].on !== DIRT && there(l[i].x, l[i].z)) l.splice(i, 1); }
 
   /** somebody else's foot goes down, and there is nobody. Returns what it has come down on: snow or not. k: how much of it is still on their shoes */
   press(x: number, z: number, yaw: number, side: number, k = 1): 'snow' | 'floor' | null { const on = this.ground(x, z); if (on === SNOW) { this.put(x, z, yaw, side, SNOW, { who: 6, size: 1.04 }); return 'snow'; } if (on !== WET) return null; if (k > 0.07) this.put(x, z, yaw, side, SLUSH, { who: 6, size: 1.04, deep: k }); return 'floor'; }
@@ -88,6 +104,7 @@ export class Soles {
   moved(T: Iso, a: Place, b: Place): void {
     const G = this.G, at = (x: number, z: number): [number, number] => [isoPX(T, x / CELL, z / CELL) * CELL, isoPZ(T, x / CELL, z / CELL) * CELL];
     if (this.stood) this.stood = at(...this.stood); if (a === b) { this.way = this.way.map(([x, z]) => at(x, z)); if (this.who) this.who.from = at(...this.who.from); return; }
+    if (a.s!.upside && a.spec.seed === b.spec.seed && !T.k && !T.tx && !T.tz) { this.by.set(b.id, this.list(a).slice()); return; } // it is the same room, only that something in it has changed
     this.way = []; this.who = null; const s = a.s!, on = new Set<number>(); for (let i = 0; i < G.vis.n; i++) { const c = G.vis.list[i], [x, z] = at(((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL); on.add(Math.floor(z / CELL) * b.s!.w + Math.floor(x / CELL)); }
     const from = this.list(a).filter((q) => G.vis.has(Math.floor(q.z / CELL) * s.w + Math.floor(q.x / CELL))), to = this.list(b).filter((q) => !on.has(Math.floor(q.z / CELL) * b.s!.w + Math.floor(q.x / CELL))), up = (T.ty ?? 0) / 100;
     for (const q of from) { const [x, z] = at(q.x, q.z); to.push({ ...q, x, z, yaw: q.yaw + (T.k * Math.PI) / 2, y: q.y.map((v) => v + up), sx: rotVX(T.k, q.sx, q.sz), sz: rotVZ(T.k, q.sx, q.sz) }); } this.by.set(b.id, to);
@@ -159,8 +176,8 @@ export class Soles {
     const G = this.G, P = G.P, l = this.list(), [edge] = surf(G.time); const n = Math.floor(P.gait / Math.PI); if (n !== this.foot) { this.foot = n; if (P.speed > 0.25) this.step(n); } this.still = P.speed < 0.15 ? this.still + dt : 0; if (this.stood && Math.hypot(P.x - this.stood[0], P.z - this.stood[1]) > 6) this.stood = null;
     for (let i = l.length - 1; i >= 0; i--) { const q = l[i]; if (q.on === SAND) { if (q.d > -3) { q.top = Math.max(q.top, edge); if (q.top + q.d > 1.1) l.splice(i, 1); } } else if ((q.on === WET && G.time - q.t > this.dries(q) * 1.2) || (q.on === SLUSH && G.time - q.t > 140)) l.splice(i, 1); }
     // who has been seen, and for how long
-    let two = 0, by = 0, wet = 0, in_ = 0, old = 0; for (const q of l) { if (!q.who || Math.hypot(q.x - P.x, q.z - P.z) > 11) continue; if (!this.seen(q.x, q.z, q.y[0], 0.92)) continue; if (q.who === 1) two++; else if (q.who === 2) by++; else if (q.who === 4) in_++; else if (q.who === 5) old++; else if (q.who === 3) { wet++; if (q.t > 1e8) for (const e of this.pool.l) e.t = G.time - this.r.range(0, 5); } }
-    if (by > 1) this.met.by += dt; if (in_ > 3) this.met.gone += dt; if (old > 3) this.met.old += dt; this.gone(); if (wet > 3) this.met.fresh += dt; const o = this.who, beach = G.room()?.hall?.kind === 'beach';
+    let two = 0, by = 0, wet = 0, in_ = 0, old = 0, own = 0, up = 0; for (const q of l) { if (!q.who || Math.hypot(q.x - P.x, q.z - P.z) > 11) continue; if (!this.seen(q.x, q.z, q.y[0], 0.92)) continue; if (q.who === 1) two++; else if (q.who === 7) own++; else if (q.who === 8) up++; else if (q.who === 2) by++; else if (q.who === 4) in_++; else if (q.who === 5) old++; else if (q.who === 3) { wet++; if (q.t > 1e8) for (const e of this.pool.l) e.t = G.time - this.r.range(0, 5); } }
+    if (own > 3 && !G.upside.on) this.met.above += dt; if (up > 3) this.met.track += dt; if (by > 1) this.met.by += dt; if (in_ > 3) this.met.gone += dt; if (old > 3) this.met.old += dt; this.gone(); if (wet > 3) this.met.fresh += dt; const o = this.who, beach = G.room()?.hall?.kind === 'beach';
     if (!beach) { this.who = null; this.way = []; this.fresh(); return; }
     if (!o) { this.begin(); this.beside(); return; } if (two > 3) { o.seen += dt; if (o.stage === 0) { this.met.two += dt; o.mark = this.n; } else this.met.one += dt; }
     if (o.stage === 0) { this.along(o, dt); if (o.seen > 0.8 && this.n - o.mark > 7 && two < 1) { o.stage = 1; o.seen = 0; } return; }

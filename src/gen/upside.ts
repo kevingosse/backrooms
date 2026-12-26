@@ -6,12 +6,13 @@
  */
 import { DX, DZ, type Iso, isoCX, isoCZ } from '../core/iso.ts';
 import { hashInts, RNG } from '../core/rng.ts';
-import { M } from '../world/mats.ts';
+import { L, M, MATS, matAvg } from '../world/mats.ts';
 import { AXIS, DEEP, FROM, LONG, MID, TO, Twist, Upside, across, cellOf, middle, within } from '../world/upside.ts';
 import { CELL, E_DOOR, E_OPEN, E_TALL, E_WALL, E_WIDE, HALF, addProp, getEdge, isOpen, setEdge } from '../world/sheet.ts';
 import { AIRPORT, CINEMA, CLINIC, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STORAGE, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Gen, Room } from './gen.ts';
 import { type Hall, openHall, tunnels } from './halls.ts';
+import { solid } from './solid.ts';
 import { PROUD, lampHalf, plateWidth } from './props_twist.ts';
 import type { PropParams } from './registry.ts';
 
@@ -103,6 +104,20 @@ export function landing(g: Gen, biome: number, q: Twist, from?: [number, number]
   // can one get from one to the other?
   const seen = new Set<number>([g.c(...at[0])]); for (const c of seen) for (let d = 0; d < 4; d++) { const x = g.X(c) + DX[d], z = g.Z(c) + DZ[d]; if (isOpen(s, x, z) && s.room[g.c(x, z)] === N.id && getEdge(s, g.X(c), g.Z(c), d) === E_OPEN) seen.add(g.c(x, z)); }
   return at.every(([x, z]) => seen.has(g.c(x, z)));
+}
+/** what nobody draws on */
+const LOOSE = new Set<number>([L.turf, L.ballast, L.foliage, L.net, L.sand, L.snow, L.cloud]);
+/** In some of these halls somebody has been up there before, and did not get any further than the middle. Right below that somebody else has drawn round them. See build/track.ts */
+export function fallen(g: Gen, u: Upside): void {
+  const s = g.s, r = new RNG(hashInts(s.seed, 4905)); if (!r.chance(0.8)) return; const V = g.rooms[u.hall - 1], stood = solid(s, s.props), t = u.ways[u.ways.length - 1], [mx, mz] = cellOf(t, 0, 0), all: [number, number][] = [];
+  for (const c of g.rooms.flatMap((R) => (R === V || (R.hall && R.hall === V.hall) ? R.cells : []))) {
+    const X = g.X(c), Z = g.Z(c), m = s.fMat[c], far = Math.hypot(X - mx, Z - mz); if (far < 6 || s.ceilH[c] !== u.ceil || LOOSE.has(MATS[m].layer) || MATS[m].none || MATS[m].hidden) continue;
+    let ok = true; for (let j = -1; j < 2 && ok; j++) for (let i = -1; i < 2 && ok; i++) { const n = g.c(X + i, Z + j); ok = !!s.open[n] && s.room[n] === s.room[c] && s.floorH[n] === s.floorH[c] && !s.wet[n] && !s.tilt[n] && !(stood[n] & 1) && s.cMat[n] !== M.rainCeil; } if (!ok) continue;
+    const x = (X + 0.5) * CELL, z = (Z + 0.5) * CELL; if (s.props.some((p) => { const d = Math.hypot(p.x - x, p.z - z), y = p.y - s.floorH[c] / 100, w = Math.max(Number(p.p.w ?? 0), Number(p.p.l ?? 0), Number(p.p.d ?? 0)) / 2; return y < 1.2 ? d < 1.15 + Math.min(w, 2.4) : y > u.ceil / 100 - s.floorH[c] / 100 - 0.8 && d < 0.7; })) continue;
+    all.push([c, 1 / (3 + Math.abs(far - 11))]);
+  }
+  if (!all.length) return; const c = r.weighted(all), x = (g.X(c) + 0.5) * CELL, z = (g.Z(c) + 0.5) * CELL, a = matAvg(s.fMat[c]); u.fell = [x, z];
+  addProp(s, 'chalked', x, s.floorH[c] / 100, z, r.irange(0, 359), { c: a[0] * 0.3 + a[1] * 0.6 + a[2] * 0.1 > 0.42 ? 0x1d1f26 : 0xe9e6da }, { seed: r.int(1e6) });
 }
 /** Nothing that leads out of the hall may reach up to its ceiling, or those who walk on that could not see why they cannot get through */
 export function lintels(g: Gen, u: Upside): void {

@@ -74,7 +74,7 @@ export class Peep {
   }
 
   update(dt: number): void {
-    const G = this.G, P = G.P, t = G.time; if (G.cur.spec.loop) { this.k = 0; return; } this.t += dt; if (!this.k) this.knock(dt);
+    const G = this.G, P = G.P, t = G.time; if (G.cur.spec.loop || G.upside.on) { this.k = 0; return; } this.t += dt; if (!this.k) this.knock(dt);
     if (this.k === 0) {
       const o = this.nearest(); this.off = o && o.d < 1 && o.a < (o.d < 0.5 ? 0.85 : 0.4) ? this.off : this.off + dt; if (!o) { this.aim = this.close = this.shove = 0; return; }
       this.close = o.d < 2.6 && o.a < 0.65 ? this.close + dt : 0; if (this.close > 0.3) this.G.behindDoor(o.h); // it takes a moment to build what is behind a door

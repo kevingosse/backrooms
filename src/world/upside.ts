@@ -30,7 +30,7 @@ export interface Twist {
   floor: number; high: number;
 }
 /** there is a hall in this place on whose ceiling one can walk */
-export interface Upside { /** its room */ hall: number; /** how high it is (cm) */ ceil: number; ways: Twist[] }
+export interface Upside { /** its room */ hall: number; /** how high it is (cm) */ ceil: number; ways: Twist[]; /** somebody has been up there before, and this is where their steps end (m). See build/track.ts */ fell?: [number, number] }
 
 /** is there anything of it here? */
 export const within = (a: number, b: number): boolean => a >= 0 && b >= 0 && a < LONG && b < DEEP && (a < FROM || a >= TO || b === 2 || b === 3);

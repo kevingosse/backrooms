@@ -37,7 +37,7 @@ export class Others {
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
   /** whoever is playing, as somebody else would see them */
-  you(): Body { const P = this.G.P; return { x: P.x, y: P.y, z: P.z, yaw: P.yaw, size: P.size, phase: P.gait, step: P.stride, nod: P.pitch, veil: 1, light: this.light(P.x, P.z), on: 1 }; }
+  you(): Body { const P = this.G.P; return { x: P.x, y: P.y, z: P.z, yaw: P.yaw, size: P.size, phase: P.gait, step: P.stride, nod: P.pitch * P.head, veil: 1, light: this.light(P.x, P.z), on: 1, hang: P.head < 0 }; }
   /**
    * Who is in the room on the table, and who stands at the table this one is on: whoever is playing, as long as they are in here.
    * Until it does not do what they do any more. Then it stands where it was put, and looks at them

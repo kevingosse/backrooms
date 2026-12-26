@@ -3,6 +3,7 @@ import { Sheet } from '../world/sheet.ts';
 import type { Rain } from './drops.ts';
 import { Col } from './mb.ts';
 import { PropMesh } from './mesher.ts';
+import type { Trace } from './track.ts';
 
 /** what a worker hands back: a sheet that is ready to be walked in */
 export interface Built {
@@ -30,5 +31,7 @@ export interface Built {
   belt?: Float32Array;
   /** what is in the way of those who walk on the ceiling, and of nobody else: see build/hung.ts */
   hung?: Col[];
+  /** and the steps that are there already: see build/track.ts */
+  track?: Trace[];
   ms: { gen: number; mesh: number; bake: number };
 }

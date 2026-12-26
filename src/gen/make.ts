@@ -30,7 +30,7 @@ import { EYE as SENSOR, doze } from './doze.ts';
 import { DRY, enclosed, goesOn, moveHall, openHall, tunnels } from './halls.ts';
 import { shaft } from './shaft.ts';
 import { layStop } from './stops.ts';
-import { inFrontOf, landing, layUpside, lintels } from './upside.ts';
+import { fallen, inFrontOf, landing, layUpside, lintels } from './upside.ts';
 import { RISE, UNDER } from '../world/ride.ts';
 import { BEFORE } from './props_ride.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
@@ -392,7 +392,7 @@ function attempt(spec: SheetSpec, seed: number, tryNo: number, again: number): S
   // 11. anything unreachable is not a place
   const start = prune(g, must); if (over) lintels(g, over);
   for (const R of g.rooms) if (R.kind !== 'hinge' && R.kind !== 'attractor' && R.cells.length) g.lights(R);
-  even(g); decorate(g, spec); makeWay(g, start);
+  even(g); decorate(g, spec); makeWay(g, start); if (over) fallen(g, over);
   if (spec.drift) { const l = spec.drift.map((d) => applyDrift(g, d).join('+')); s.tags.drift = l[l.length - 1] ?? ''; if (l.some((q) => q.includes('thaw'))) s.tags.thaw = 1; }
   for (const f of g.after) f(); if (g.rooms.some((R) => R.hall?.kind === 'sun') && !s.props.some((p) => p.type === 'bigsun')) throw new Retry('no sun'); steep(s); doze(g); glow(s); { const no = amiss(s); if (no) throw new Retry(no); }
   // 12. bookkeeping

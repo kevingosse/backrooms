@@ -33,6 +33,7 @@ export class Size {
   }
   private between(s: Sheet, a: number, b: number): number { const x = a % s.w, z = (a / s.w) | 0; for (let d = 0; d < 4; d++) if (a + DX[d] + DZ[d] * s.w === b) return getEdge(s, x, z, d); return -1; }
   update(dt: number, i: Input): void {
+    if (this.G.upside.on) { this.was = null; this.duck = false; this.room = ''; this.G.P.size = Math.min(1, this.G.P.size + dt * 0.6); return; } // there is nothing to crawl through up there
     const G = this.G, P = G.P, s = G.cur.s!, b = G.cur.g!.b, c = G.cell, here = `${G.cur.spec.seed} ${s.room[c]}`, h = s.spiral ? null : this.hole(i), was = this.was; this.was = { s, c };
     if (was && was.s === s && was.c !== c && this.between(s, was.c, c) === E_CRAWL) { this.went++; this.inside = 0; this.room = !this.room && s.room[was.c] !== s.room[c] ? here : ''; }
     this.lean = h?.into ? this.lean + dt : 0; if (this.lean > LEAN) this.duck = true; else if (!h || h.far > AWAY) this.duck = false;

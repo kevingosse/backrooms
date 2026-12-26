@@ -329,7 +329,7 @@ export function computeDescriptors(s: Sheet): void {
   }
   if (H) for (const e of extra) for (let c = 0; c < n; c++) e[c] = e[H[c]];
   for (let z = 0; z <= s.h; z++) for (let x = 0; x <= s.w; x++) s.post[z * (s.w + 1) + x] = postAt(s, x, z);
-  const e = [0, 0, 0, 0];
+  const e = [0, 0, 0, 0], same = new Set(s.upside?.ways.map((t) => t.room));
   let mn = 1e9, mx = -1e9;
   for (let z = 0; z < s.h; z++) for (let x = 0; x < s.w; x++) {
     const c = z * s.w + x;
@@ -342,7 +342,7 @@ export function computeDescriptors(s: Sheet): void {
     for (let k = 0; k < 4; k++) {
       // side d' of the rotated cell is side d'-k of the original
       const h = hashInts(base, e[(4 - k) & 3] | (e[(5 - k) & 3] << 8) | (e[(6 - k) & 3] << 16) | (e[(7 - k) & 3] << 24), extra[k][c], slopeTurn(s.tilt[c], k));
-      let d = s.dye[c] ? hashInts(h, 4001, s.dye[c]) : h; if (s.wave[c]) d = hashInts(d, 5003, waveTurn(s.wave[c], k)); s.desc[k][c] = d || 1;
+      let d = s.dye[c] ? hashInts(h, 4001, s.dye[c]) : h; if (s.wave[c]) d = hashInts(d, 5003, waveTurn(s.wave[c], k)); if (same.has(s.room[c])) d = hashInts(d, 4903); /* the light in there is not quite what it would be anywhere else, see build/twisted.ts */ s.desc[k][c] = d || 1;
     }
   }
   const sun = beams(s); if (sun) { // whatever decides about the sun on a cell belongs to what it looks like
