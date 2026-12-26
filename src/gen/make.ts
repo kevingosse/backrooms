@@ -39,6 +39,7 @@ import { BEFORE } from './props_ride.ts';
 import { M, apart, isDay, isSky } from '../world/mats.ts';
 import { barred, between, solid, solidOutside } from './solid.ts';
 import { SUN } from './props_sun.ts';
+import { stockSheet, type Ware } from './stock.ts';
 import { topple } from './topple.ts';
 
 export interface PortSpec { x: number; z: number; d: number; k: number }
@@ -64,6 +65,8 @@ export interface SheetSpec {
   seed: number; biome: number; exits: number; weird: number;
   /** seed: what the insides of its room were made with, once it has moved out of the sheet it was made in */
   entry?: EntrySpec; attractor?: { id: string; rev: number; seed?: number; /** what is in the mirror and what is in the room have changed places, see Director.exchange */ turned?: number; /** what it has been washed with, see game/laundry.ts */ dye?: number; /** the wallpaper of the room that has been washed in it */ hung?: number; /** what they have seen so far, see keep.ts */ held?: Held; /** somebody has tipped it up, towards this side, see topple.ts */ fell?: number }; kin?: KinSpec[];
+  /** nothing but these rooms, for the machine they are in (stock.ts) */
+  stock?: Ware[];
   /** there is a mirror down to the floor somewhere, if there is a wall for it */
   glass?: boolean;
   /** the landmark room is known from somewhere else. This is what could be seen through its doors there, which some room may still be showing */
@@ -137,6 +140,7 @@ export const RETRIES: Record<string, number> = {};
 export class Retry extends Error { constructor(why: string) { super(why); RETRIES[why] = (RETRIES[why] ?? 0) + 1; } }
 
 export function makeSheet(spec: SheetSpec): Sheet {
+  if (spec.stock) return stockSheet(spec);
   if (spec.lift) { const cut = cutRoom(spec.lift); if (spec.lift.tight && !cut.length) throw new Error('nothing in this room could stand on its own'); const s = makeSheet({ ...spec, lift: undefined, kin: [...cut, ...(spec.kin ?? [])] }); s.cut = cut; return s; }
   if (spec.attractor && spec.twins && !spec.own) spec = { ...spec, own: cutTwins(spec) };
   const s = lay(spec); if (s.props.some((p) => p.p.fl === SENSOR)) s.tags.film = SENSOR; else if (s.props.some((p) => p.type === 'denbars' && p.p.k === 'bars')) s.tags.film = BARS; else if (s.props.some((p) => p.type === 'filmscreen' && !p.p.live)) s.tags.film = 1; else if (s.props.some((p) => p.type === 'fireplace')) s.tags.film = 2; else if (s.props.some((p) => p.type.startsWith('mush') && !!p.p.home)) s.tags.film = 6; else if (s.props.some((p) => p.p.glim)) s.tags.film = 3; else if (s.props.some((p) => p.type === 'cabinsill' && p.p.l)) s.tags.film = 4; if (s.wave.some((v) => v > 0) || s.fMat.includes(M.sand) || s.wMat.includes(M.seaWall)) s.tags.sea = 1; if (s.cMat.includes(M.rainCeil) || s.fMat.includes(M.rainFloor)) s.tags.rain = 1; if (s.fMat.includes(M.snow) || s.props.some((p) => p.p.qs)) s.tags.snow = 1; const q = s.props.find((p) => p.type === 'bigsun'), R = s.rooms.find((r) => r.hall?.kind === 'sun'); if (q && R) { const a = (q.yaw * Math.PI) / 180; s.sun = { x: q.x + Math.sin(a) * SUN.out, y: q.y - SUN.foil, z: q.z - Math.cos(a) * SUN.out, r: SUN.r, box: [R.x0 * CELL + HALF, R.z0 * CELL + HALF, (R.x1 + 1) * CELL - HALF, (R.z1 + 1) * CELL - HALF] }; } return s;
