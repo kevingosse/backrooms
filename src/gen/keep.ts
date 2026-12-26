@@ -63,6 +63,7 @@ export const KEEP: Record<string, Kept> = {
   mush: { w: 0.95, l: 0.95, say: 'NOBODY HAS TRIED IT', t: [['mini', { of: 'mushling', by: 2.2, h: 0.4, k: 1, rad: 0.3, high: 0.9 }]] },
   tea: { w: 0.85, l: 0.85, say: 'ONE LUMP', t: [['sugar', {}]] },
   den: { w: 0.9, l: 1.0, say: 'NOT IN TUNE', t: [['denseat', { k: 'chair' }], ['denseat', { k: 'thing', i: 0 }]] },
+  vend: { w: 1.25, l: 0.8, say: 'SOLD OUT', t: [['mini', { of: 'vendcase', by: 0.55, on: 0, rad: 0.5, high: 1.15 }, 0, 0.27]] },
   hole: { w: 1.45, l: 0.7, say: 'WHAT WAS IN IT', t: [['floorpiece', { w: 1.2, h: 0.2 }, 0, 0.16]] },
 };
 /** what is not on the list either */

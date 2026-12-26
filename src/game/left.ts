@@ -48,7 +48,7 @@ export class Left {
   private list(g: GpuSheet): Thing[] {
     let l = this.lists.get(g); if (l) return l; l = []; const s = g.b.sheet;
     g.b.propMeshes.forEach((m, i) => {
-      const p = s.props[m.prop], q = p.p, k: What | null = p.type === 'swivel' ? 'chair' : p.type === 'door' ? 'door' : p.type === 'spinner' ? 'disc' : p.type === 'basketball' ? 'ball' : null; if (!k || Object.keys(q).some((n) => n[0] === 'q' && n !== 'qw' && n !== 'qn')) return;
+      const p = s.props[m.prop], q = p.p, k: What | null = q.qo ? null : p.type === 'swivel' ? 'chair' : p.type === 'door' ? 'door' : p.type === 'spinner' ? 'disc' : p.type === 'basketball' ? 'ball' : null; if (!k || Object.keys(q).some((n) => n[0] === 'q' && n !== 'qw' && n !== 'qn')) return;
       if (k === 'door' && (p.ident || q.ajar || q.glim || q.two || ((q.h as number) ?? 2.02) < 1.8 || ((q.hy as number) ?? 1) <= 0)) return; const c = m.cell; if (k === 'door' && Math.abs(p.y - s.floorH[c] / 100) > 0.05) return;
       l!.push({ i, k, p, cells: m.cells, at: [p.x, p.y + (k === 'chair' ? 0.6 : k === 'door' ? 1.2 : 0.1), p.z], last: -99 });
     });

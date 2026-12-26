@@ -16,7 +16,7 @@ import { PropParams, buildProp } from './registry.ts';
 import { tipping } from './tip.ts';
 
 /** how fine the heap is worked out (m). A cell is thirty of these */
-const D = 0.04, N = 30;
+const D = 0.04, N = 30, /** and it must not matter where the room is, not even in the last digit */ cm = (v: number): number => Math.round(v * 100) / 100;
 /** what does not go anywhere: it is part of the building, printed on it, or as good as weightless */
 const FIXED = new Set(['note', 'sign', 'exitsign', 'panel', 'alphabet', 'blackboard', 'whiteboard', 'corkboard', 'word', 'radiator', 'window', 'door', 'floorpaint', 'floornum', 'bayline', 'mirror', 'sconce', 'walllamp', 'rolldoor', 'rolldrum', 'skirting', 'pipe', 'switch', 'socket', 'vent', 'diffuser', 'sprinkler', 'smoke', 'lung', 'curtain', 'balloon', 'banner', 'shells', 'homeplan', 'outline', 'tracks', 'parkpillar', 'pillar', 'roundcol', 'rug', 'lustre', 'pendant', 'slip', 'barrier', 'exhibit', 'cables']);
 /** what hangs on a nail */
@@ -111,7 +111,7 @@ export function topple(g: Gen, R: Room, from: number, x0: number, z0: number, w:
   interface Loose { p: PropInst; s: Shape; /** where the middle of it was, on the plan */ u: number; v: number; size: number }
   const loose: Loose[] = [];
   for (const p of s.props.slice(from)) {
-    const x = p.x - X0, z = p.z - Z0, y = p.y - floor, q = shape(p), u = Math.round(U(x, z)), v = Math.round(V(x, z)), before = print(q, p.yaw, null);
+    const x = cm(p.x - X0), z = cm(p.z - Z0), y = cm(p.y - floor), q = shape(p), u = Math.round(U(x, z)), v = Math.round(V(x, z)), before = print(q, p.yaw, null);
     if (NAILED.has(p.type) && y > 0.8) { /* it went that way as well, and has not come all the way back */ const a = p.yaw - side * 90, k = Math.sin((a * Math.PI) / 180); if (Math.abs(k) > 0.5 && !p.p.ql) { p.p = { ...p.p, ql: Math.round(Math.sign(k) * r.range(9, 24)) }; p.id = propHash(p.type, p.seed, p.p); p.ident = true; mark(before, u, v); } continue; }
     if (FIXED.has(p.type) || y + q.lo[1] > 1.4 || q.hi[1] - q.lo[1] < 0.004) { over(before, u, v, (k, e) => { if (k >= 0 && before.lo[e] + y < 1.9) heap[k] = Math.max(heap[k], before.hi[e] + y); }); continue; }
     mark(before, u, v); const apart = APART[p.type]; if (apart) { p.p = { ...p.p, ...apart((((side * 90 - p.yaw) % 360) + 360) % 360) }; p.id = propHash(p.type, p.seed, p.p); p.ident = true; const now = print(shape(p), p.yaw, null); mark(now, u, v); over(now, u, v, (k, e) => { if (k >= 0) heap[k] = Math.max(heap[k], Math.min(0.02, now.hi[e] + y)); }); continue; }
@@ -129,6 +129,6 @@ export function topple(g: Gen, R: Room, from: number, x0: number, z0: number, w:
       const from = u; if (!HEAVY.has(p.type)) while (fits(u + 1)) u++; u = Math.round(from + (u - from) * short); let y = high(q, u, v, most); const good = (): boolean => y <= most && y + q.top < R.ceil / 100 - 0.03 && !over(q, u, v, (k) => k >= 0 && !!keep[k]) && held(q, u, v, y); while (u > from && !good()) y = high(q, --u, v, most); if (!good()) continue; best = { q, u, v, y, yaw };
     }
     if (!best) continue; const { q, u, v, y, yaw } = best, [x, z] = back(u, v), more: PropParams = o1 ? { ...THEN[p.type]?.(a, o1), qo: o1, qa: a } : {};
-    over(q, u, v, (k, e) => { if (k >= 0) heap[k] = Math.max(heap[k], y + q.hi[e]); }); mark(q, u, v); p.x = Math.round((X0 + Math.round(x * 100) / 100) * 100) / 100; p.z = Math.round((Z0 + Math.round(z * 100) / 100) * 100) / 100; p.y = Math.round((floor + y) * 100) / 100; p.yaw = ((yaw % 360) + 360) % 360; p.p = { ...p.p, ...more }; p.id = propHash(p.type, p.seed, p.p); p.ident = true;
+    over(q, u, v, (k, e) => { if (k >= 0) heap[k] = Math.max(heap[k], y + q.hi[e]); }); mark(q, u, v); p.x = cm(X0 + cm(x)); p.z = cm(Z0 + cm(z)); p.y = cm(floor + y); p.yaw = ((yaw % 360) + 360) % 360; p.p = { ...p.p, ...more }; p.id = propHash(p.type, p.seed, p.p); p.ident = true;
   }
 }

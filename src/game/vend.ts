@@ -8,6 +8,8 @@
  * There is somebody in one of them. They turn round to whoever looks in, and if theirs is the one that has been chosen, they leave by the door while there is time.
  *
  * And in one of them somebody stands in front of a machine. What happens to that room happens to it here as well.
+ *
+ * Whoever is in one that has fallen hears what that is like from down there. They are not the only ones who buy something, and what somebody else has bought comes down right next to them.
  */
 import { M4, V3, clamp, damp, lerp, m4, m4inv, m4mul, smooth, wrapPi } from '../core/math.ts';
 import { RNG, hashInts } from '../core/rng.ts';
@@ -33,7 +35,7 @@ export const SELF = -2, NONE = -1;
 /** what is going to become of this place, and how it does */
 export interface Fate { p: Place; go: (to: { x: number; z: number; yaw: number }) => void }
 /** how close they have to be, and for how long they have to look at one of them until that is what they want (m, s) */
-const NEAR = 2.3, LONG = 4.6, /** from how far away it notices that somebody is coming (m) */ WAKES = 11, /** for how long there is nothing to be seen, once all of it has come down (s) */ BLACK = 1.3;
+const NEAR = 2.3, LONG = 4.6, /** from how far away it notices that somebody is coming (m) */ WAKES = 11, /** for how long there is nothing to be seen, once all of it has come down (s) */ BLACK = 1.3, /** and for how long one hears that something is on its way, down there (s) */ COMES = 5.6;
 
 /** one of the rooms: its cells, the middle of the side that is open, on the floor, how much smaller than it is it is in there, and what stands loose in it. room: which cells of it are not the black cloth behind its doors */
 interface Isle { vis: VisibleSet; room: Set<number>; dark: number[]; x: number; y: number; z: number; k: number; top: number; fog: number[]; soak: number[]; bright: number; loose: [number, number][] }
@@ -41,7 +43,7 @@ interface Slot { i: number; of: string; box: number; coils: [number, number][]; 
 interface Case { p: Place; o: PropInst; mesh: number; m: M4; back: M4; slots: Slot[]; codes: Map<string, number>; key: string }
 /** somebody in one of the rooms. at: 0 they stand there, 1 they have noticed that somebody is looking, 2 they leave, 3 they have left */
 interface Dweller { i: number; at: 0 | 1 | 2 | 3; t: number; x: number; y: number; z: number; yaw: number; turn: number; nod: number; phase: number; step: number; way: [number, number][]; walk: Walk | null; quick: number; light: number[] }
-export interface Noise { k: 'on' | 'code' | 'taken' | 'leans' | 'slips' | 'down' | 'crash'; x: number; y: number; z: number; v: number }
+export interface Noise { k: 'on' | 'code' | 'taken' | 'leans' | 'slips' | 'down' | 'tilts' | 'crash' | 'above' | 'next'; x: number; y: number; z: number; v: number }
 
 const frame = (O: [V3, V3, V3], at: V3, k = 1): M4 => { const m = m4(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m[i * 4 + j] = O[i][j] * k; m[12] = at[0]; m[13] = at[1]; m[14] = at[2]; return m; };
 const place = (o: PropInst): M4 => { const a = (o.yaw * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); return frame([[c, 0, n], [0, 1, 0], [-n, 0, c]], [o.x, o.y, o.z]); };
@@ -49,7 +51,7 @@ const times = (m: M4, v: V3): V3 => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m
 const along = (m: M4, v: V3): V3 => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5] * v[1] + m[9] * v[2], m[2] * v[0] + m[6] * v[1] + m[10] * v[2]];
 
 export class Vend {
-  dial = 0.5; /** they have looked at one from close by, seen one fall, been looked at out of one, seen them leave, and themselves in there (s). And all of it has come down with them in it */ met = { look: 0, fall: 0, who: 0, left: 0, self: 0, down: 0 };
+  dial = 0.5; /** they have looked at one from close by, seen one fall, been looked at out of one, seen them leave, and themselves in there (s). And all of it has come down with them in it */ met = { look: 0, fall: 0, who: 0, left: 0, self: 0, down: 0, /** they are in one that has fallen (s), and another one has come down next to it */ room: 0, next: 0 };
   heard: Noise[] = []; /** where it is, for whatever can be heard of it all the time, and whether its coils are turning */ at: V3 | null = null; turning = 0;
   /** in which of the slots there is nothing any more, by machine */ private sold = new Map<string, Set<number>>(); private gone = new Set<number>(); /** machines nobody lives in, or not any more */ private empty = new Set<string>();
   private m: Case | null = null; private cur: Place | null = null; private stock: Stock | null = null; /** since when it has been on */ private since = -1; private waited = 0; /** it lies on its face here, and something in it is still on */ private wreck = false;
@@ -57,6 +59,7 @@ export class Vend {
   /** what is on its way out. to: it is this very room */ private run: { i: number; t: number; f: Fall; to: Fate | null } | null = null; private shook = -9; who: Dweller | null = null;
   /** when they came down with it: they have to get up again */ private fell = -9;
   /** how far this room leans over (rad), as it does in there, and how much there is to be seen, 0..1 */ tilt = 0; dim = 1;
+  /** in one of them: for how long, after how long somebody else buys something, since when that is on its way and where to, and when it has come down */ private inside = 0; private wait = 0; private comes: { t: number; x: number; z: number } | null = null; private jolt = -9;
   private isles = new WeakMap<Sheet, Isle[]>(); private r: RNG;
   constructor(private G: Game, private seed = 1) { this.r = new RNG(seed); }
 
@@ -146,8 +149,17 @@ export class Vend {
   }
 
   // ---------------------------------------------------------------- what happens to that room
+  get shakes(): boolean { return this.G.time - this.jolt < 1.4; }
+  /** somebody else has chosen. First what one can hear of that from down here, and then the floor */
+  private below(dt: number): void {
+    const G = this.G, P = G.P, p = G.cur, s = p.s!, a = p.spec.attractor, n = G.time - this.jolt; if (!this.m) this.dim = n < 0.9 ? 1 - 0.5 * Math.exp(-6 * n) * Math.abs(Math.cos(27 * n)) : 1; const c = this.comes;
+    if (c) { const t0 = c.t; c.t += dt; if (t0 < COMES && c.t >= COMES) { this.jolt = G.time; this.met.next++; this.heard.push({ k: 'next', x: c.x, y: P.y + 0.6, z: c.z, v: 1 }); } if (c.t > COMES + 3) this.comes = null; return; }
+    if (!a || a.fell === undefined || a.rev >= 1000 || s.room[G.cell] !== s.tags.attractorRoom || this.run) return; this.met.room += dt; if (!this.wait) this.wait = this.r.range(9, 17); if ((this.inside += dt) < this.wait) return; this.wait = 1e9;
+    const at = G.dropped(p); if (!at) return; const d = Math.hypot(at.x - P.x, at.z - P.z) || 1, k = Math.min(1, 9 / d); this.comes = { t: 0, x: P.x + (at.x - P.x) * k, z: P.z + (at.z - P.z) * k }; this.heard.push({ k: 'above', x: P.x + (at.x - P.x) * k * 0.4, y: P.y + 7, z: P.z + (at.z - P.z) * k * 0.4, v: 1 });
+  }
   /** the way down is another one now. They stay upright, and everything else does not */
   lean(q: Pose): Pose {
+    const n = this.G.time - this.jolt; if (n < 1.4) { const k = Math.exp(-4.5 * n) * (1 - smooth(1, 1.4, n)); q = { ...q, y: q.y + 0.02 * k * Math.cos(39 * n), roll: q.roll + 0.008 * k * Math.sin(31 * n), pitch: q.pitch + 0.006 * k * Math.sin(43 * n) }; }
     const a = this.tilt, low = 1.2 * (1 - smooth(0.9, 2.9, this.G.time - this.fell)); if (low > 0) q = { ...q, y: q.y - low, roll: q.roll + 0.16 * low }; if (!a || !this.m) return q; const ax = along(this.m.m, [1, 0, 0]), c = Math.cos(a), s = Math.sin(a), rot = (v: V3): V3 => { const d = (ax[0] * v[0] + ax[1] * v[1] + ax[2] * v[2]) * (1 - c), x = [ax[1] * v[2] - ax[2] * v[1], ax[2] * v[0] - ax[0] * v[2], ax[0] * v[1] - ax[1] * v[0]]; return [0, 1, 2].map((i) => v[i] * c + x[i] * s + ax[i] * d) as V3; };
     const cp = Math.cos(q.pitch), sp = Math.sin(q.pitch), cy = Math.cos(q.yaw), sy = Math.sin(q.yaw), f = rot([sy * cp, sp, -cy * cp]), u = rot([-sy * sp, cp, cy * sp]), yaw = Math.atan2(f[0], -f[2]), pitch = Math.asin(clamp(f[1], -1, 1)), S = Math.sin(yaw), C = Math.cos(yaw), P = Math.sin(pitch), up = u[0] * -S * P + u[1] * Math.cos(pitch) + u[2] * C * P, side = u[0] * C + u[2] * S; return { ...q, yaw, pitch, roll: q.roll + Math.atan2(side, up) };
   }
@@ -165,9 +177,9 @@ export class Vend {
 
   update(dt: number): void {
     const G = this.G, P = G.P, p = G.cur; if (p !== this.cur) {
-      this.cur = p; const m = this.find(p); this.wreck = !m && p.s!.props.some((q) => q.type === 'vendcase' && q.p.on !== 0); if (!m || m.key !== this.m?.key) { this.since = -1; this.waited = 0; this.run = null; this.pick = NONE; this.dwell = 0; this.who = null; this.tilt = 0; this.dim = 1; if (m) { let s = this.sold.get(m.key); if (!s) this.sold.set(m.key, (s = new Set())); this.gone = s; } } this.m = m;
+      this.cur = p; this.inside = this.wait = 0; this.comes = null; const m = this.find(p); this.wreck = !m && p.s!.props.some((q) => q.type === 'vendcase' && q.p.on !== 0); if (!m || m.key !== this.m?.key) { this.since = -1; this.waited = 0; this.run = null; this.pick = NONE; this.dwell = 0; this.who = null; this.tilt = 0; this.dim = 1; if (m) { let s = this.sold.get(m.key); if (!s) this.sold.set(m.key, (s = new Set())); this.gone = s; } } this.m = m;
     }
-    const m = this.m; this.turning = 0; this.at = null; if (!m) return; const st = (this.stock = G.stock(p)), e = times(m.back, [P.camX, P.eye, P.camZ]), c = Math.cos(P.pitch), d = along(m.back, [Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c]), far = Math.hypot(e[0], e[2] + CASE.d); this.at = times(m.m, [0, 1, -CASE.d / 2]);
+    this.below(dt); const m = this.m; this.turning = 0; this.at = null; if (!m) return; const st = (this.stock = G.stock(p)), e = times(m.back, [P.camX, P.eye, P.camZ]), c = Math.cos(P.pitch), d = along(m.back, [Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c]), far = Math.hypot(e[0], e[2] + CASE.d); this.at = times(m.m, [0, 1, -CASE.d / 2]);
     if (this.since < 0) { if (far < WAKES) this.waited += dt; if (far < WAKES && (st?.p.g || this.waited > 9) && (G.R.can(m.p.g!.b) || this.waited > 9)) { this.since = G.time + 0.35; this.say('on'); if (st?.p.g && st.p !== p && !this.empty.has(m.key)) { this.who = this.r.chance(lerp(0.65, 1, this.dial)) ? this.moveIn(m, st) : null; if (!this.who) this.empty.add(m.key); } } return; }
     const r = this.run, front = e[2] < -CASE.d && e[2] > -CASE.d - NEAR && Math.abs(e[0]) < 1.5, hit = front ? this.aim(e, d) : NONE; if (this.who && st) this.lives(this.who, dt, m, st);
     if (r) { this.falls(r, dt, m); return; }
@@ -177,7 +189,7 @@ export class Vend {
   }
   /** it is on its way */
   private falls(r: NonNullable<Vend['run']>, dt: number, m: Case): void {
-    const G = this.G, P = G.P, t0 = r.t, f = r.f, past = (t: number): boolean => t0 < t && r.t >= t, y = slot(r.i).y; r.t += dt; if (r.t < f.tip) this.turning = 1; if (past(f.tip)) this.say('leans', 1, y); if (past(f.off)) this.say('slips', 1, y); if (this.seen && r.t > f.off - 0.4 && r.t < f.down) this.met.fall += dt;
+    const G = this.G, P = G.P, t0 = r.t, f = r.f, past = (t: number): boolean => t0 < t && r.t >= t, y = slot(r.i).y; r.t += dt; if (r.t < f.tip) this.turning = 1; if (past(f.tip)) this.say(r.to ? 'tilts' : 'leans', 1, y); if (past(f.off) && !r.to) this.say('slips', 1, y); if (this.seen && r.t > f.off - 0.4 && r.t < f.down) this.met.fall += dt;
     if (r.to) {
       /* and so does the room they are in */ const a = f.at(0).a - f.at(Math.min(r.t, f.down)).a; this.tilt = clamp(a, 0, 1.25); this.dim = 1 - smooth(f.off + 0.1, f.off + 0.24, r.t); if (past(f.down)) { this.say('crash', 1, 1); this.gone.add(r.i); }
       if (r.t < f.down) return; this.tilt = 0; this.dim = 0; const b = r.to.p; if (r.t < f.down + BLACK || (!b.g && !b.failed && r.t < f.down + 9)) return; const to = b.g && b.s ? this.lands(b) : null; this.dim = 1; this.run = null; this.pick = NONE; this.dwell = 0; if (!to) return; P.pitch = -0.12; P.vx = P.vz = 0; r.to.go(to); this.fell = G.time; this.met.down++; return;

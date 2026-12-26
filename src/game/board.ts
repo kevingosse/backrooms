@@ -22,7 +22,7 @@ export class Board {
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); }
 
   private list(g: GpuSheet): Member[] {
-    let l = this.lists.get(g); if (!l) { const s = g.b.sheet; l = []; if (s.tags.attractor === 'board') g.b.propMeshes.forEach((m, i) => { const p = s.props[m.prop]; if (p.type === 'member' && !p.p.dust && Number(p.p.k ?? 0) >= 0) l!.push({ i, p, yaw: (p.yaw * Math.PI) / 180 }); }); this.lists.set(g, l); } return l;
+    let l = this.lists.get(g); if (!l) { const s = g.b.sheet; l = []; if (s.tags.attractor === 'board') g.b.propMeshes.forEach((m, i) => { const p = s.props[m.prop]; if (p.type === 'member' && !p.p.qo && !p.p.dust && Number(p.p.k ?? 0) >= 0) l!.push({ i, p, yaw: (p.yaw * Math.PI) / 180 }); }); this.lists.set(g, l); } return l;
   }
   private seen(o: Member, more?: number): boolean { return sees(this.G, o.p.x, o.p.z, R, more, R * 1.6); }
   inTheWay(): boolean { const q = this.at, g = this.G.cur.g; return !!q && !!g && q.place === this.G.cur.id && this.list(g).some((o, k) => q.a[k] !== 0 && this.seen(o)); }
