@@ -13,7 +13,7 @@ import { RNG } from '../core/rng.ts';
 import type { GpuSheet, Moves, Turn } from '../render/renderer.ts';
 import { ARMS, DEN, IDLE, LEAD, LESS, NECK, OUT, PODIUM, SEATS, UP, stands } from '../world/band.ts';
 import { CELL } from '../world/sheet.ts';
-import { framed, sees } from './look.ts';
+import { framed, glimpse, sees } from './look.ts';
 import type { Game } from './game.ts';
 import type { Place } from './world.ts';
 
@@ -98,7 +98,7 @@ export class Band {
     if (!l.length && this.left >= 0 && G.time - this.left > QUIET) this.next(); if (!l.length || !s) { this.at = null; this.box = null; this.on = false; this.off = 9; this.away += dt; this.rest(dt, false); return; }
     const t = s.tile; let best = 1e9, B = l[0], X = 0, Z = 0; for (const o of l) { let dx = P.x - o.x, dz = P.z - o.z; if (t) { dx -= Math.round(dx / (t.w * CELL)) * t.w * CELL; dz -= Math.round(dz / (t.h * CELL)) * t.h * CELL; } const d = Math.hypot(dx, dz); if (d < best) { best = d; B = o; X = dx * o.C + dz * o.S; Z = -dx * o.S + dz * o.C; } }
     this.box = B; const mid = this.point(B, 0, DEN.h / 2, 0), front = -Z - OUT, side = Math.abs(X); /* in a place that goes on and on there is more than one of them, but it is always the same one that is close */ const sx = P.x - (B.x + X * B.C - Z * B.S), sz = P.z - (B.z + X * B.S + Z * B.C), cx = mid[0] + sx, cz = mid[2] + sz; this.at = { x: cx, y: mid[1], z: cz, d: Math.hypot(P.x - cx, P.z - cz) };
-    const open = front > 0.02 && sees(G, cx - this.way(B, 0, 0, 1)[0] * 0.2, cz - this.way(B, 0, 0, 1)[2] * 0.2, 0.2, 0.02, 0.62), whole = open && [-0.42, 0, 0.42].some((e) => { const q = this.way(B, e, 0, 0); return framed(G, cx + q[0], mid[1], cz + q[2], 1); });
+    const frame = ([[-1, 0], [1, 0], [1, 1], [-1, 1]] as const).map(([a, b]): V3 => { const q = this.point(B, (a * DEN.w) / 2, b * DEN.h, 0); return [q[0] + sx, q[1], q[2] + sz]; }), open = front > 0.02 && glimpse(G, frame) && sees(G, cx - this.way(B, 0, 0, 1)[0] * 0.2, cz - this.way(B, 0, 0, 1)[2] * 0.2, 0.2, 0.02, 0.62), whole = open && [-0.42, 0, 0.42].some((e) => { const q = this.way(B, e, 0, 0); return framed(G, cx + q[0], mid[1], cz + q[2], 1); });
     const near = whole && front < NEAR && side < 0.75 && P.eye - B.y > UP - 0.1 && P.eye - B.y < UP + 1.4; this.on = near; this.off = open ? 0 : this.off + dt; this.away = front < NEAR + 1.1 && side < 1.6 && front > -0.3 ? 0 : this.away + dt;
     const T0 = lerp(9, 4.5, this.dial);
     if (this.there && this.act === 0) {
