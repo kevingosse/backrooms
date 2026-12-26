@@ -595,7 +595,7 @@ export class Director {
   private shop: Stock & { key: string; t: number } | null = null;
   private stock(p: Place): Stock | null {
     const W = this.G.W, l = p.spec.attractor?.id === 'vend' && p.spec.attractor.stock; if (!l) return null; const key = l.join(); let o = this.shop; if (o && (o.key !== key || !(o.p === p || W.get(o.p.id) === o.p))) { this.closed(); o = null; }
-    if (!o) { const ids = [...new Set(l.map(plain).filter((q) => q && q !== 'vend'))]; let q = p; if (ids.length) { q = W.request({ seed: hashInts(this.seed, 94), biome: NIGHT, exits: 0, weird: 0, stock: ids.map((i) => this.again(i)) }, 8); q.keep = true; } o = this.shop = { key, t: 0, p: q, at: l.map((e) => (plain(e) === 'vend' ? SELF : ids.indexOf(plain(e)))) }; }
+    if (!o) { /* and what somebody else has bought in the meantime is not in there any more */ const ids = [...new Set(l.map(plain).filter((q) => q && q !== 'vend' && !this.fallen.has(q)))]; let q = p; if (ids.length) { q = W.request({ seed: hashInts(this.seed, 94), biome: NIGHT, exits: 0, weird: 0, stock: ids.map((i) => this.again(i)) }, 8); q.keep = true; } o = this.shop = { key, t: 0, p: q, at: l.map((e) => (plain(e) === 'vend' ? SELF : ids.indexOf(plain(e)))) }; }
     o.t = this.t; return o.p.failed ? null : o;
   }
   private closed(): void { const o = this.shop; this.shop = null; if (o && !o.p.visited && this.G.W.get(o.p.id) === o.p) this.G.W.drop(o.p); }
@@ -615,7 +615,7 @@ export class Director {
   private dropped(p: Place): { x: number; z: number } | null {
     const W = this.G.W, P = this.G.P, id = p.spec.attractor!.id, l = (this.goods ?? []).filter((q) => q && q !== id && !this.fallen.has(q)), had = l.filter((q) => (this.marks.get(q)?.first ?? -1) >= 0); if (this.more < 1 || !l.length) return null;
     const s = p.s!, can = s.hinges.filter((h) => { const q = W.get(p.links.get(h.key)?.to ?? -1); return h.innerOpen && !(q && (q.visited || q.keep)); }).map((h) => { const c = h.closed[h.closed.length >> 1] ?? h.cells[0]; return { h, x: ((c % s.w) + 0.5) * CELL, z: (Math.floor(c / s.w) + 0.5) * CELL }; }).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); if (!can.length) return null;
-    this.more--; const { h, x, z } = can[0], b = this.r.pick(had.length ? had : l), q = W.get(p.links.get(h.key)?.to ?? -1); this.gone(b, p); this.beside = { p, id: b }; if (q) W.drop(q); else p.links.delete(h.key); W.expand(p, 6); this.G.wait(12); return { x, z };
+    this.more--; this.closed(); const { h, x, z } = can[0], b = this.r.pick(had.length ? had : l), q = W.get(p.links.get(h.key)?.to ?? -1); this.gone(b, p); this.beside = { p, id: b }; if (q) W.drop(q); else p.links.delete(h.key); W.expand(p, 6); this.G.wait(12); return { x, z };
   }
   /** this very place, after that */ private over: Place | null = null;
   /** it has turned up somewhere else, and that is where it is from now on */

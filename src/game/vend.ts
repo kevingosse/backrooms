@@ -26,7 +26,7 @@ import { VisibleSet } from '../world/visible.ts';
 import type { Game } from './game.ts';
 import { lightIn } from './look.ts';
 import { strike } from './sensor.ts';
-import { type Walk, free, go, long, route, spread, start } from './walk.ts';
+import { WALK, type Walk, free, go, long, route, spread, start } from './walk.ts';
 import type { Place } from './world.ts';
 
 /** the place with the rooms in it, and which one of them is in which slot. Below 0: none of them, but this very room (SELF), or nothing at all (NONE) */
@@ -35,7 +35,7 @@ export const SELF = -2, NONE = -1;
 /** what is going to become of this place, and how it does */
 export interface Fate { p: Place; go: (to: { x: number; z: number; yaw: number }) => void }
 /** how close they have to be, and for how long they have to look at one of them until that is what they want (m, s) */
-const NEAR = 2.3, LONG = 4.6, /** from how far away it notices that somebody is coming (m) */ WAKES = 11, /** for how long there is nothing to be seen, once all of it has come down (s) */ BLACK = 1.3, /** and for how long one hears that something is on its way, down there (s) */ COMES = 5.6;
+const NEAR = 2.3, LONG = 4.6, /** from how far away it notices that somebody is coming (m) */ WAKES = 11, /** for how long there is nothing to be seen, once all of it has come down (s) */ BLACK = 1.3, /** and for how long one hears that something is on its way, down there (s) */ COMES = 5.6, /** how fast somebody leaves who has to (m/s), and how long it takes them to get going and to stop (s) */ RUNS = 3, LATE = 0.95;
 
 /** one of the rooms: its cells, the middle of the side that is open, on the floor, how much smaller than it is it is in there, and what stands loose in it. room: which cells of it are not the black cloth behind its doors */
 interface Isle { vis: VisibleSet; room: Set<number>; dark: number[]; x: number; y: number; z: number; k: number; top: number; fog: number[]; soak: number[]; bright: number; loose: [number, number][] }
@@ -113,7 +113,7 @@ export class Vend {
   view(shifts?: Moves): Piece[] | null { const m = this.m, G = this.G; if (!m || m.p !== G.cur || this.since < 0 || !this.seen) return null; const e = G.pose(), at = times(m.back, [e.x, e.y, e.z]); if (at[2] > -CASE.d) return null; return this.parts([e.x, e.y, e.z], at[2] > -CASE.d - 1.3 && this.stock && this.stock.at.filter((q) => q === SELF).length < 3 ? 1 : 0, shifts); }
 
   moves(g: GpuSheet): Moves | undefined {
-    const m = this.m, r = this.run; if (!m || m.p !== this.G.cur || m.p.g !== g) return undefined; const l: Moves = new Map(), says = this.power > 0.02 ? this.says : ''; for (const [t, i] of m.codes) if (t !== says) l.set(i, null); for (const q of m.slots) if (q.box >= 0 && this.gone.has(q.i)) l.set(q.box, null);
+    const m = this.m, r = this.run; if (!m || m.p !== this.G.cur || m.p.g !== g) return undefined; const l: Moves = new Map(), says = this.power > 0.02 ? this.says : ''; for (const [t, i] of m.codes) if (t !== says) l.set(i, null); for (const q of m.slots) if (q.box >= 0 && (this.gone.has(q.i) || (r?.i !== q.i && this.stock && (this.stock.at[q.i] ?? NONE) === NONE))) l.set(q.box, null);
     if (r) {
       const q = m.slots[r.i], x = slot(r.i).x, a = r.f.at(r.t), b = r.f.at(0), p0 = times(m.m, [x, b.y, b.z]), p1 = times(m.m, [x, a.y, a.z]), turn = (pin: V3, axis: V3, hop: V3, by: number): Turn => ({ pin, axis, hop, a: [by], all: true }); if (q.box >= 0 && !this.gone.has(r.i)) l.set(q.box, turn(p0, along(m.m, [1, 0, 0]), [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], a.a - b.a));
       const o = inSlot(r.i, [0, 0, 0]), e = inSlot(r.i, [0, 0, 1]), ax = along(m.m, [e[0] - o[0], e[1] - o[1], e[2] - o[2]]); for (const [i, s] of q.coils) l.set(i, turn(times(m.m, inSlot(r.i, coilAt(s))), ax, [0, 0, 0], -s * Math.PI * 2 * (a.n % 1)));
@@ -123,12 +123,12 @@ export class Vend {
 
   // ---------------------------------------------------------------- somebody is in there
   private body(w: Dweller): Body { return { x: w.x, y: w.y, z: w.z, yaw: w.yaw, size: 1, phase: w.phase, step: w.step, nod: w.nod, turn: w.turn, veil: 1, light: w.light, on: 1 }; }
-  /** they stand where one sees them from out here, with their back to it, and there is a way to one of the doors */
+  /** they stand where one sees them from out here, with their back to it, and there is a way to one of the doors that they can make in time */
   private moveIn(m: Case, st: Stock): Dweller | null {
     const p = st.p, l = this.list(p), r = this.r, s = p.s!, can = this.r.shuffle(m.slots.filter((q) => q.i < 8 && q.box >= 0 && !this.gone.has(q.i) && st.at[q.i] >= 0).map((q) => q.i));
     for (const i of can) {
-      const e = l[st.at[i]]; for (const c of e.dark.slice(0, 3)) {
-        const x = ((c % s.w) + 0.5) * CELL, z = (Math.floor(c / s.w) + 0.5) * CELL, f = spread(p, x, z, 14, (q) => e.room.has(q) || e.dark.includes(q)), at = f.list.filter((k) => { const X = ((k % f.w) + 0.5) * 0.2, Z = (Math.floor(k / f.w) + 0.5) * 0.2, d = e.z - Z; return e.room.has(Math.floor(Z / CELL) * s.w + Math.floor(X / CELL)) && d > 1.2 && d < 4.6 && Math.abs(X - e.x) < 2.6 && Math.hypot(X - x, Z - z) > 2.4; }); if (!at.length) continue;
+      const e = l[st.at[i]], far = Math.min(14, RUNS * (fall(i, m.slots[i].h, m.slots[i].d, 1).tip - LATE)); if (far > 2.6) for (const c of e.dark.slice(0, 3)) {
+        const x = ((c % s.w) + 0.5) * CELL, z = (Math.floor(c / s.w) + 0.5) * CELL, f = spread(p, x, z, far, (q) => e.room.has(q) || e.dark.includes(q)), at = f.list.filter((k) => { const X = ((k % f.w) + 0.5) * 0.2, Z = (Math.floor(k / f.w) + 0.5) * 0.2, d = e.z - Z; return e.room.has(Math.floor(Z / CELL) * s.w + Math.floor(X / CELL)) && d > 1.2 && d < 4.6 && Math.abs(X - e.x) < 2.6 && Math.hypot(X - x, Z - z) > 2.4; }); if (!at.length) continue;
         const way = route(p, f, r.pick(at)).reverse() as [number, number][]; if (way.length < 2) continue; const [X, Z] = way[0]; return { i, at: 0, t: 0, x: X, y: s.floorH[Math.floor(Z / CELL) * s.w + Math.floor(X / CELL)] / 100, z: Z, yaw: r.range(-0.7, 0.7), turn: 0, nod: 0, phase: 0, step: 0, way, walk: null, quick: 1, light: lightIn(this.G, p, X, Z) };
       }
     }
@@ -137,7 +137,7 @@ export class Vend {
   /** eye: that of whoever looks in, where it would be if it were in there */
   private lives(w: Dweller, dt: number, m: Case, st: Stock): void {
     if (w.at === 3 || !st.p.g || !st.p.s) return; const G = this.G, r = this.run, mine = this.pick === w.i, e = this.list(st.p)[st.at[w.i]]; if (!e) return; w.t += dt; const own = G.lampsOf(st.p), l = lightIn(G, st.p, w.x, w.z); w.light = w.light.map((v, k) => damp(v, l[k], 5, dt)); void own;
-    if (r && r.i === w.i && w.at < 2) { w.at = 2; w.t = 0; w.walk = start(w.way, w.yaw); w.quick = clamp(long(w.way) / Math.max(0.8, r.f.tip - 0.5) / 1.3, 1, 2.6); }
+    if (r && r.i === w.i && w.at < 2) { w.at = 2; w.t = 0; w.walk = start(w.way, w.yaw); w.quick = clamp(long(w.way) / Math.max(0.8, r.f.tip - LATE) / WALK, 1, 2.8); }
     if (w.at === 0) { if (mine && this.dwell > 1.3) { w.at = 1; w.t = 0; } }
     if (w.at === 1) {
       /* first the head, then the rest of them. And then they look up at whatever that is */
@@ -145,7 +145,7 @@ export class Vend {
       w.turn = clamp(w.turn + clamp(d, -1, 1) * dt * 3.2, -1.25, 1.25); const b = wrapPi(to - w.yaw), v = clamp(b, -1, 1) * dt * 2.1 * body; w.yaw = wrapPi(w.yaw + v); w.turn -= v; w.nod = damp(w.nod, w.t > 1.2 ? clamp(Math.atan2(Y - w.y - 1.6, Math.hypot(X - w.x, Z - w.z)), -0.4, 0.75) : 0, 2.6, dt);
       const moving = Math.abs(v) > dt * 0.35; w.phase += moving ? dt * 5 : 0; w.step = damp(w.step, moving ? 0.16 : 0, 8, dt); if (mine) this.met.who += dt; else if (w.t > 9 && this.pick !== w.i && this.lost > 5) { w.at = 0; w.t = 0; }
     } else if (w.at === 0) { w.turn = damp(w.turn, 0, 2, dt); w.nod = damp(w.nod, 0, 2, dt); w.step = damp(w.step, 0, 6, dt); }
-    if (w.at === 2 && w.walk) { w.turn = damp(w.turn, 0, 5, dt); w.nod = damp(w.nod, 0, 5, dt); const on = go(w.walk, dt, w.quick); w.x = w.walk.x; w.z = w.walk.z; w.yaw = w.walk.yaw; w.phase = w.walk.phase; w.step = w.walk.step; if (mine || r?.i === w.i) this.met.left += dt; if (!on || w.t > (r ? r.f.tip : 5)) { w.at = 3; this.empty.add(m.key); } }
+    if (w.at === 2 && w.walk) { w.turn = damp(w.turn, 0, 5, dt); w.nod = damp(w.nod, 0, 5, dt); const on = go(w.walk, dt, w.quick); w.x = w.walk.x; w.z = w.walk.z; w.yaw = w.walk.yaw; w.phase = w.walk.phase; w.step = w.walk.step; if (mine || r?.i === w.i) this.met.left += dt; if (!on || long(w.way) - w.walk.at < 0.25 /* behind the door it is dark */ || w.t > (r ? r.f.tip : 5)) { w.at = 3; this.empty.add(m.key); } }
   }
 
   // ---------------------------------------------------------------- what happens to that room
