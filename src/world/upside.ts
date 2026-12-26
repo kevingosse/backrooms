@@ -48,5 +48,11 @@ export const middle = (t: Twist): number => (t.floor + t.high / 2) / 100;
 export function turned(t: Twist, x: number, y: number, z: number): [number, number, number] { const [, b] = along(t, x, z), k = (AXIS - b) * 2 * CELL; return [x + DX[t.d] * k, 2 * middle(t) - y, z + DZ[t.d] * k]; }
 /** and which way somebody looks then. (They look up as far as they looked down before) */
 export const facing = (t: Twist, yaw: number): number => (t.d & 1 ? -yaw : Math.PI - yaw);
+/** which way something faces that was on this side */
+export const across = (t: Twist, side: number): number => ((side ^ t.d) & 1 ? side : (side + 2) & 3);
+/** For the shader, for each of two of them: what everything has to be added to, and whether it is x (-1) or z (1) that changes its sign on the way, together with y. Then where the second one is */
+export function twists(u: Upside): Float32Array {
+  const o = new Float32Array(12); o.set([1, 1, 0, 0], 8); u.ways.slice(0, 2).forEach((t, i) => { o.set([...turned(t, 0, 0, 0), t.d & 1 ? -1 : 1], i * 4); if (i) { const [a, b] = cellOf(t, 0, 0), [c, d] = cellOf(t, LONG - 1, DEEP - 1); o.set([Math.min(a, c) * CELL - 0.1, Math.min(b, d) * CELL - 0.1, (Math.max(a, c) + 1) * CELL + 0.1, (Math.max(b, d) + 1) * CELL + 0.1], 8); } }); return o;
+}
 /** the corridor these metres are in, if any */
 export const twistAt = (u: Upside, x: number, z: number): Twist | null => { for (const t of u.ways) { const [a, b] = along(t, x, z); if (within(Math.floor(a), Math.floor(b))) return t; } return null; };

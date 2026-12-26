@@ -16,6 +16,8 @@ export const F_STATIC = 4; // wall/floor/ceiling: uv carries heights
 export const /** what it has been washed with, see Sheet.dye: once or twice this */ F_DYE = 16;
 export const F_ART = 8; // a picture may be painted over it, see props_art.ts
 export const F_LIVE = 64; // a wall that breathes: the red of it says how much more light it gets then, see build/lung.ts
+/** the upper half of a corridor that is the same upside down. It looks the way the lower half does from where one would be if one were turned over, see world/upside.ts */
+export const F_TURNED = 128;
 /** the part of something that goes round. Below that they are parts of a body */
 export const SPIN = 20, /** and of something that floats. See afloat() */ AFLOAT = 21, /** the wings of the door that goes round, see gen/props_rotor.ts. There is one angle for all of them */ TURN = 22, /** a part that is not fixed to the rest of the thing. See loose() */ LOOSE = 23, /** the same, but it stays on the floor: a shadow */ LIES = 24, /** snow on something that is not there any more. It can come down. See falling() */ DROPS = 25, /** a step of stairs that go by themselves. See goes() */ RUNS = 26, /** what breathes, and what has a pulse: it swells. See breathes() */ BREATHES = 27, BEATS = 28, /** and what is moved by it as a whole, towards the front of the thing: north, east, south, west. See billows() */ BLOWS = 29, /** it hangs where cabins go past, and their lamps are all the light there is. See passes() */ PASSES = 33;
 

@@ -5,18 +5,21 @@
  * All of it stands the right way up here, as everywhere else. It is only those who walk through that are turned over, see game/upside.ts.
  */
 import { DX, DZ, type Iso, isoCX, isoCZ } from '../core/iso.ts';
+import { hashInts, RNG } from '../core/rng.ts';
 import { M } from '../world/mats.ts';
-import { DEEP, FROM, LONG, TO, Twist, Upside, cellOf, within } from '../world/upside.ts';
-import { E_DOOR, E_OPEN, E_TALL, E_WALL, E_WIDE, getEdge, isOpen, setEdge } from '../world/sheet.ts';
+import { AXIS, DEEP, FROM, LONG, MID, TO, Twist, Upside, across, cellOf, middle, within } from '../world/upside.ts';
+import { CELL, E_DOOR, E_OPEN, E_TALL, E_WALL, E_WIDE, HALF, addProp, getEdge, isOpen, setEdge } from '../world/sheet.ts';
 import { AIRPORT, CINEMA, CLINIC, HOTEL, LOBBY, MALL, METRO, MUSEUM, NIGHT, OFFICE, PARKING, POOLS, SCHOOL, STORAGE, STREET, STUDIO, UTILITY, WEATHER } from './biomes.ts';
 import type { Gen, Room } from './gen.ts';
 import { type Hall, openHall, tunnels } from './halls.ts';
+import { PROUD, lampHalf, plateWidth } from './props_twist.ts';
+import type { PropParams } from './registry.ts';
 
 /** Which rooms can be walked on from above? Those with a ceiling that is level and in one piece */
 export const plain = (h: Pick<Hall, 'kind' | 'roof' | 'arch' | 'low'> & { ceil: number }): boolean => !h.roof && !h.arch && !h.low && h.ceil >= 270 && h.kind !== 'sun' && h.kind !== 'takes' && h.kind !== 'stage' && headroom(h.ceil) !== null;
 /** How high the corridor is under a ceiling of that height (cm). Stairs have to fit under it, and nobody may get up there without them */
 export function headroom(ceil: number): number | null {
-  for (const h of [240, 236, 244, 232, 248, 235, 245, 228, 252, 230, 250]) { const f = ceil - h; for (let k = 1; f >= 42 && k < 9; k++) if (f % k === 0 && f / k >= 40 && f / k <= 72) return h; } return null;
+  for (const h of [240, 236, 244, 232, 248, 238, 242, 234, 246, 228, 252, 230, 250, 226, 254]) { const f = ceil - h; for (let k = 1; f >= 42 && k < 9; k++) if (f % k === 0 && f / k >= 40 && f / k <= 72) return h; } return null;
 }
 /** what the walls are made of, and what is underfoot and overhead. It must not shine */
 const LOOKS: Record<number, [number, number]> = {
@@ -50,7 +53,42 @@ export function layUpside(g: Gen, biome: number, want?: string[]): Upside | null
     for (const c of R.cells) s.frozen[c] = 1; mouths.push(cellOf(q, 0, 0)); U.ways.push(q);
     V.clear ??= new Set(); for (let a = -1; a <= FROM; a++) for (let b = -1; b >= -3; b--) { const [x, z] = cellOf(q, a, b); if (inside(x, z)) V.clear.add(g.c(x, z)); } // nothing tall right in front of it
   }
-  return U.ways.length ? U : null;
+  if (!U.ways.length) return null; dress(g, U, biome); return U;
+}
+
+/** What hangs half way up in there. rail: what runs along the walls, see midrail, lamp: see walllamp, i: how strong they are, sign: the first half of what is written at the end of it (and what is in the middle), each of which is the same upside down */
+interface Dress { rail: PropParams; lamp: PropParams; signs: [string, string?][]; plate?: PropParams }
+const PLAIN: PropParams = { k: 0, c: 1, i: 20 }, DRESS: Record<number, Dress> = {
+  [LOBBY]: { rail: { k: 0, c: 0xb39a63 }, lamp: { ...PLAIN, c: 0 }, signs: [['NO ', 'X'], ['OH'], ['SI'], ['NO ']], plate: { pc: 0xd8c58c, c: 0x3a3122 } }, [OFFICE]: { rail: { k: 0, c: 0x7d8790 }, lamp: PLAIN, signs: [['9', '-'], ['ON '], ['9 ', '-']] }, [POOLS]: { rail: { k: 2, c: 0xdfe6e4 }, lamp: { k: 2, c: 2, i: 90 }, signs: [['NOW NO SW', 'I'], ['SWIMS NO'], ['NO SW', 'I']], plate: { pc: 0xeef2ee, c: 0x1c5d6e } },
+  [HOTEL]: { rail: { k: 1, c: 0xffffff }, lamp: { k: 1, c: 3, i: 190 }, signs: [['609', '-'], ['69', '-'], ['906', '-']], plate: { pc: 0xb9965a, c: 0x2a1c10 } }, [UTILITY]: { rail: { k: 3, c: 0xc9a227 }, lamp: { k: 2, c: 1, i: 80, mc: 0x6d7275 }, signs: [['HO', ''], ['SO', ''], ['1 ', 'X']] }, [CLINIC]: { rail: { k: 0, c: 0x9db3a0 }, lamp: PLAIN, signs: [['NOON', '-'], ['ON '], ['SI']] },
+  [MALL]: { rail: { k: 1, c: 0xd9d2c4, m: M.pPlastic }, lamp: { k: 3, c: 1, i: 30 }, signs: [['WOW '], ['9 ', '-'], ['MOM ']], plate: { pc: 0xf2ede4, c: 0xa33a5c } }, [PARKING]: { rail: { k: 3, c: 0xd6b32a }, lamp: PLAIN, signs: [['-', '1'], ['-', '0'], ['-', '8']], plate: { pc: 0xd6b32a, c: 0x1b1c1d } }, [SCHOOL]: { rail: { k: 0, c: 0x9a7348, m: M.pWood }, lamp: PLAIN, signs: [['1 X 1 ', '='], ['69 ', '='], ['8 X 8 ', '=']], plate: { pc: 0x2f4a3c, c: 0xe9e6da } },
+  [STREET]: { rail: { k: 2, c: 0x35523f }, lamp: { k: 2, c: 1, i: 90, mc: 0x2b3a31 }, signs: [['NO MO'], ['NO MOW NO'], ['1691 ', '-']] }, [NIGHT]: { rail: { k: 2, c: 0x2b2f33 }, lamp: { k: 2, c: 0, i: 60, mc: 0x24282b }, signs: [['NO MO'], ['1001 ', '-']] }, [AIRPORT]: { rail: { k: 0, c: 0x5c6770 }, lamp: { k: 0, l: 2.4, c: 1, i: 18 }, signs: [['S 69', ''], ['N 1001', ''], ['H 1', '']], plate: { pc: 0xe3b321, c: 0x17191b } },
+  [METRO]: { rail: { k: 2, c: 0x3d5a80 }, lamp: { k: 0, l: 2.4, c: 1, i: 18 }, signs: [['NO'], ['609 ', '-'], ['1 ', '-']], plate: { pc: 0x1f3d63, c: 0xe9e9e4 } }, [CINEMA]: { rail: { k: 1, c: 0xffffff }, lamp: { k: 1, c: 3, i: 190, sc: 0xc98a4b }, signs: [['XI'], ['NO'], ['SIX ']], plate: { pc: 0x2a1512, c: 0xc9a45c } }, [STUDIO]: { rail: { k: 3, c: 0xb8bcbc }, lamp: { k: 2, c: 1, i: 80, mc: 0x3a3d3f }, signs: [['ON '], ['NO ', 'X']], plate: { pc: 0x1f2021, c: 0xe3e0d6 } },
+  [MUSEUM]: { rail: { k: 1, c: 0xe8e4da, m: M.pPlastic }, lamp: { k: 1, c: 1, i: 80, sc: 0xe4e2da, mc: 0x9a9a94 }, signs: [['1881 ', '-'], ['1691 ', '-'], ['1961', '-']], plate: { pc: 0xf3f1ea, c: 0x2a2a28 } }, [WEATHER]: { rail: { k: 2, c: 0xd5dde0 }, lamp: { k: 3, c: 1, i: 30 }, signs: [['NO SNOW'], ['SNOW ']], plate: { pc: 0xf0f3f4, c: 0x2f5570 } }, [STORAGE]: { rail: { k: 0, c: 0xd8601c }, lamp: PLAIN, signs: [['1001', ''], ['609', ''], ['86', '']], plate: { pc: 0xd8601c, c: 0xf2f0ea } },
+};
+/** hang all of that up. Of whatever can be seen from its middle there are two */
+function dress(g: Gen, u: Upside, biome: number): void {
+  const s = g.s, D = DRESS[biome], r = new RNG(hashInts(s.seed, 4901)), W = HALF / CELL; let pair = 1;
+  for (const t of u.ways) {
+    /** a: along it, b: across, y: how far above the middle (m), face: which way it looks. alone: nobody sees it who could notice that there is only one */
+    const put = (type: string, a: number, b: number, y: number, face: number, p: PropParams, alone = false): void => {
+      const at = (a: number, b: number): [number, number] => [(t.x + 0.5 + (a - 0.5) * DX[t.e] + (b - 0.5) * DX[t.d]) * CELL, (t.z + 0.5 + (a - 0.5) * DZ[t.e] + (b - 0.5) * DZ[t.d]) * CELL], [x, z] = at(a, b), seed = r.int(1e6), o = addProp(s, type, x, middle(t) + y, z, face * 90, p, { seed }); if (alone) return;
+      const [X, Z] = at(a, 2 * AXIS - b), q = addProp(s, type, X, middle(t) - y, Z, across(t, face) * 90, { ...p, qr: 1 }, { seed }); o.pair = q.pair = pair++;
+    };
+    /** a rail along the wall from there to there. Whoever stands in front of it has the smaller number of a or b on their left if that is where +x is. ends: one can see where it begins (1), and where it ends (2). lamps: what is in its way */
+    const rail = (fixed: number, from: number, to: number, face: number, ends: number, lamps: number[] = [], alone = false): void => {
+      const run = (face ^ t.e) & 1 ? 1 : 0 /* does it run along a? */, mid = Math.round((from + to) * CELL * 50) / 100 / CELL, left = run ? [DX[t.e], DZ[t.e]] : [DX[t.d], DZ[t.d]], ax = (face * Math.PI) / 2, k = Math.round(Math.cos(ax) * left[0] + Math.sin(ax) * left[1]), p = (from - mid) * CELL, q = (to - mid) * CELL, x0 = Math.min(p * k, q * k), x1 = Math.max(p * k, q * k);
+      const g = lamps.map((q) => Math.round((q - mid) * CELL * k * 1e4) / 1e4); // +x is on the left of whoever looks at it
+      put('midrail', run ? mid : fixed, run ? fixed : mid, 0, face, { ...D.rail, x0: Math.round(x0 * 1e4) / 1e4, x1: Math.round(x1 * 1e4) / 1e4, ...(ends ? { e: k > 0 ? ((ends & 1) << 1) | (ends >> 1) : ends } : {}), ...(D.rail.k === 2 && g.length ? { g: g.join(','), gw: lampHalf(D.lamp) + 0.07 } : {}) }, alone);
+    };
+    const away = t.d, back = (t.d + 2) & 3, on = t.e, home = (t.e + 2) & 3, e = PROUD[Number(D.rail.k)] / CELL, [l, m = ''] = r.pick(D.signs), [l2, m2 = ''] = r.pick(D.signs), lamp = { ...D.lamp, i: Number(D.lamp.i ?? 20) };
+    const along = [3.5, MID, 10.5]; rail(2 + W, FROM - W - e, TO + W + e, away, 3, along); // the straight part
+    for (const a of along) put('walllamp', a, 2 + W, 0, away, lamp);
+    for (const [end, face, text, middle] of [[W, on, l, m], [LONG - W, home, l2, m2]] as const) { // what one walks towards
+      const w = plateWidth(text, middle) / 2 / CELL; rail(end, W, AXIS - w + 0.01, face, 3, [1.35]); put('halfplate', end, AXIS, 0, face, { ...(D.plate ?? {}), t: text, m: middle }); put('walllamp', end, 1.35, 0, face, lamp);
+    }
+    rail(FROM - W, W, 2 + W + e, home, 3); rail(TO + W, W, 2 + W + e, on, 3); rail(DEEP - W, W, FROM - W, back, 0, [], true); rail(W, TO + W, LONG - W, away, 0, [], true);
+  }
 }
 
 /** where the mouth of the corridor they come through should be: somewhere in front of the first of these. x, z, d: its last cell and which way it leads out of it, before it is put anywhere */

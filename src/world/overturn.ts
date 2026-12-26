@@ -6,7 +6,7 @@
 import type { Col } from '../build/mb.ts';
 import { type Ground, STEP, flood, reached } from './flood.ts';
 import { CELL, EDGE_HI, EDGE_LO, E_OPEN, E_WALL, Sheet, ceilTop, floorTop } from './sheet.ts';
-import { type Twist, type Upside, cellOf } from './upside.ts';
+import { DEEP, LONG, MID, type Twist, type Upside, cellOf, within } from './upside.ts';
 
 /** no lower than that may something hang if somebody is to walk under it, or, up there, over it (cm) */
 const TALL = 170;
@@ -22,9 +22,11 @@ const turn = (s: Sheet, H: number, o: Col): Col => ({ t: o.t, x: s.w * CELL - o.
 export function overturn(b: Ground, hung: Col[]): Ground {
   const s = b.sheet, u = s.upside!, W = s.w, n = W * s.h, H = u.ceil / 100, open = new Uint8Array(n), floorH = new Int16Array(n), ceilH = new Int16Array(n), eN = new Uint8Array(s.eN.length), eW = new Uint8Array(s.eW.length);
   for (let c = 0; c < n; c++) { const q = across(s, c); open[q] = s.open[c]; floorH[q] = u.ceil - ceilTop(s, c); ceilH[q] = u.ceil - floorTop(s, c); }
+  // Whoever goes back past the middle of a corridor is turned back, so nobody is ever further out than that with their feet up
+  for (const t of u.ways) for (let a = MID + 2; a < LONG; a++) for (let b = 0; b < DEEP; b++) if (within(a, b)) { const [x, z] = cellOf(t, a, b); open[across(s, z * W + x)] = 0; }
   // An opening is one up there as well if it reaches up to the ceiling, or nearly, and far enough down from it. Then it has no sill and no lintel either
   const edge = (k: number, a: number, c: number, inside: boolean): number => {
-    if (k === E_OPEN || k === E_WALL || !inside || !s.open[a] || !s.open[c]) return k; const base = Math.max(floorTop(s, a), floorTop(s, c)), top = Math.min(ceilTop(s, a), ceilTop(s, c)); return base + EDGE_HI[k] >= top - STEP * 100 && base + EDGE_LO[k] <= top - TALL ? E_OPEN : E_WALL;
+    if (k === E_OPEN || k === E_WALL || !inside || !s.open[a] || !s.open[c]) return k; const base = Math.max(floorTop(s, a), floorTop(s, c)), p = ceilTop(s, a), q = ceilTop(s, c); return base + EDGE_HI[k] >= Math.max(p, q) /* what is over it is a step up from there */ - STEP * 100 && base + EDGE_LO[k] <= Math.min(p, q) - TALL ? E_OPEN : E_WALL;
   };
   for (let z = 0; z <= s.h; z++) for (let x = 0; x < W; x++) { const i = z * W + x; eN[z * W + W - 1 - x] = edge(s.eN[i], i - W, i, z > 0 && z < s.h); }
   for (let z = 0; z < s.h; z++) for (let x = 0; x <= W; x++) eW[z * (W + 1) + W - x] = edge(s.eW[z * (W + 1) + x], z * W + x - 1, z * W + x, x > 0 && x < W);

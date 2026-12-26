@@ -41,6 +41,8 @@ export interface PropInst {
   id: number;
   /** cells its mesh touches; filled by the mesher */
   cells: number[];
+  /** there is another one like it, turned over (p.qr), and these two have the same number, see gen/upside.ts */
+  pair?: number;
   /** solid ground it reaches into, right through the wall; filled by the mesher */
   over?: number[];
   /** part of what makes this room recognisable */

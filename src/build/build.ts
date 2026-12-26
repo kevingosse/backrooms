@@ -10,6 +10,7 @@ import { bake } from './bake.ts';
 import { Built } from './built.ts';
 import { drops, wetted } from './drops.ts';
 import { hung } from './hung.ts';
+import { even } from './twisted.ts';
 import { fields } from '../world/cloud.ts';
 import { LOOSE, SENSE, type Col } from './mb.ts';
 import { ATLAS_W, K_FLOOR, MeshResult, VSTRIDE, buildMesh } from './mesher.ts';
@@ -49,6 +50,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
     const w = m.propMeshes.filter((q) => s.props[q.prop].type === 'rotorwing'), at = (q: number, j: number): number => (m.vertRow * ATLAS_W + w[q].lmStart + j) * 4;
     if (w.length) for (let j = 0; j < w[0].vCount; j++) for (let k = 0; k < 4; k++) { let v = 0; for (let q = 0; q < w.length; q++) v += b.data[at(q, j) + k] / w.length; for (let q = 0; q < w.length; q++) b.data[at(q, j) + k] = v; }
   }
+  if (s.upside) { const e = even(s, m, b.data); if (e.lone.length || e.off > 0.01) console.warn('not the same upside down:', e.lone.length, e.lone.slice(0, 5).join(', '), e.off.toFixed(4)); }
   lower(s, m, b.data); if (s.tags.film === SENSE) shine(m);
   const lm = new Uint16Array(b.data.length), nimbus = s.props.find((p) => p.type === 'cloud');
   for (let i = 0; i < lm.length; i++) { const v = b.data[i]; lm[i] = v === 0 ? 0 : toHalf(v); }

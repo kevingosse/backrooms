@@ -12,8 +12,9 @@ import { DX, DZ } from '../core/iso.ts';
 import { V3 } from '../core/math.ts';
 import { CELL, E_OPEN, E_WALL, HALF, PropInst, Sheet, WATER, ceilC, edgeSpan, floorC, homes, isFull, offshore, postAt, postHang, postTop, sideKind, slopeDir, slopeRise, slopeSteps, slopeTop } from '../world/sheet.ts';
 import { HOLE, RING, SEAM, inShaft } from '../world/spiral.ts';
+import { middle } from '../world/upside.ts';
 import { lungOf, skin, type Skin } from './lung.ts';
-import { BLOWS, BREATHES, Col, F_ART, F_DYE, F_LIVE, F_STATIC, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
+import { BLOWS, BREATHES, Col, F_ART, F_DYE, F_LIVE, F_STATIC, F_TURNED, F_VLIT, LightDef, MB, Occ, yawSC } from './mb.ts';
 import { buildProp } from '../gen/props.ts';
 import { M, MATS, X_WATER, X_WORD, isInk, isRare, isSight, noseOf } from '../world/mats.ts';
 
@@ -45,6 +46,8 @@ export interface Face {
   cut?: { p: number[]; t: number[] };
   /** it breathes, and is cut into many small pieces for that */
   live?: Skin;
+  /** from here on (along v, 0 to 1) it belongs to the upper half of something that is the same upside down, see world/upside.ts */
+  half?: number;
   px: number; py: number;
 }
 
@@ -90,7 +93,7 @@ export function buildFaces(s: Sheet): Face[] {
   const F: Face[] = [], C = CELL, h = HALF, H = homes(s);
   const add = (f: Omit<Face, 'px' | 'py'>) => { (f as Face).px = 0; (f as Face).py = 0; F.push(f as Face); };
   const rows = (dy: number) => Math.max(2, Math.ceil(dy / T_STEP - 1e-4) + 1); // 2.55 m are fifteen of them on every storey, whatever is left over after subtracting one height from another
-  const cornerX = [0, 1, 1, 0], cornerZ = [0, 0, 1, 1];
+  const cornerX = [0, 1, 1, 0], cornerZ = [0, 0, 1, 1], twisted = new Set(s.upside?.ways.map((t) => t.room));
 
   for (let z = 0; z < s.h; z++) for (let x = 0; x < s.w; x++) {
     const c = z * s.w + x;
@@ -110,7 +113,7 @@ export function buildFaces(s: Sheet): Face[] {
       }
     }
     if (rs && rs.up) { if (slab) add({ cell: c, key: K_CEIL * 4, o: [X, rs.rim / 100, Z], u: [C, 0, 0], v: [0, 0, C], n: [0, -1, 0], nu: 5, nv: 5, iu0: 0, iu1: 0, iv0: 0, iv1: 0, mat: s.cMat[c], hf0: 9, hf1: 9, hc0: 0, hc1: 0, cut: slab }); }
-    else add({ cell: c, key: K_CEIL * 4, o: [X, ce[0], Z], u: [C, ce[1] - ce[0], 0], v: [0, ce[3] - ce[0], C], n: tl ? unit((ce[1] - ce[0]) / C, (ce[3] - ce[0]) / C, -1) : [0, -1, 0], nu: MATS[s.cMat[c]].glow ? 2 : 5, nv: MATS[s.cMat[c]].glow ? 2 : 5, iu0: ins[3], iu1: ins[1], iv0: ins[0], iv1: ins[2], mat: s.cMat[c], hf0: 9, hf1: 9, hc0: 0, hc1: 0 });
+    else add({ cell: c, key: K_CEIL * 4, o: [X, ce[0], Z], u: [C, ce[1] - ce[0], 0], v: [0, ce[3] - ce[0], C], n: tl ? unit((ce[1] - ce[0]) / C, (ce[3] - ce[0]) / C, -1) : [0, -1, 0], nu: MATS[s.cMat[c]].glow ? 2 : twisted.has(s.room[c]) ? 9 : 5, nv: MATS[s.cMat[c]].glow ? 2 : twisted.has(s.room[c]) ? 9 : 5, iu0: ins[3], iu1: ins[1], iv0: ins[0], iv1: ins[2], mat: s.cMat[c], hf0: 9, hf1: 9, hc0: 0, hc1: 0 });
 
     for (let d = 0; d < 4; d++) {
       const L: V3 = [X + cornerX[d] * C, 0, Z + cornerZ[d] * C];
@@ -257,13 +260,15 @@ export function buildMesh(s: Sheet): MeshResult {
     }
   });
 
+  // where it is the same upside down there are two halves. Whatever is in both of them is cut in two
+  const twist = new Map(s.upside?.ways.map((t) => [t.room, middle(t)])); if (twist.size) for (const f of faces) { const y = twist.get(s.room[f.cell]); if (y === undefined || f.w || f.hu) continue; const lo = f.o[1], hi = lo + f.v[1]; if (Math.min(lo, hi) > y - 0.001) f.half = 0; else if (hi > y + 0.001) f.half = (y - lo) / f.v[1]; }
   // walls that breathe
   const lungs = new Map<number, PropInst>(); for (const p of s.props) if (p.type === 'lung') { const d = (((Math.round(p.yaw / 90) + 2) % 4) + 4) % 4; lungs.set((Math.floor((p.z - DZ[d] * 0.3) / CELL) * s.w + Math.floor((p.x - DX[d] * 0.3) / CELL)) * 4 + d, p); }
   if (lungs.size) for (const f of faces) if (f.key >> 2 === K_WALL && !f.w && !f.hu) { const p = lungs.get(f.cell * 4 + (f.key & 3)); if (p) { const d = f.key & 3, t = (d + 1) & 3, a = Math.abs(DX[t] ? f.o[0] - ((f.cell % s.w) + (DX[t] < 0 ? 1 : 0)) * CELL : f.o[2] - (((f.cell / s.w) | 0) + (DZ[t] < 0 ? 1 : 0)) * CELL); f.live = skin(lungOf(p.p), a, a + Math.hypot(f.u[0], f.u[2]), f.v[1]); } }
   const vertRow = sh.y;
   const atlasH = vertRow + Math.ceil(pvTotal / ATLAS_W);
   const pools: number[] = []; for (let c = 0; c < n; c++) if (s.open[c] && s.wet[c] && (!H || H[c] === c)) pools.push(c);
-  const nvS = faces.reduce((a, f) => a + (f.live ? f.live.p.length / 4 : f.cut ? f.cut.p.length / 2 : 4), 0) + pools.length * 4, niS = faces.reduce((a, f) => a + (f.live ? f.live.t.length : f.cut ? f.cut.t.length : 6), 0) + pools.length * 6;
+  const nvS = faces.reduce((a, f) => a + (f.live ? f.live.p.length / 4 : f.cut ? f.cut.p.length / 2 : f.half ? 8 : 4), 0) + pools.length * 4, niS = faces.reduce((a, f) => a + (f.live ? f.live.t.length : f.cut ? f.cut.t.length : f.half ? 12 : 6), 0) + pools.length * 6;
   const vb = new ArrayBuffer((nvS + pvTotal) * VSTRIDE), f32 = new Float32Array(vb), i8 = new Int8Array(vb), u8 = new Uint8Array(vb), u16 = new Uint16Array(vb);
   const ib = new Uint32Array(niS + piTotal);
   const put = (i: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, lx: number, ly: number, r: number, g: number, b: number, a: number, m0: number, m1: number, m2: number, wet = 0, part = 0) => {
@@ -281,11 +286,12 @@ export function buildMesh(s: Sheet): MeshResult {
   let vi = 0, ii = 0; const floors: number[] = [];
   const faceIdx = new Int32Array(faces.length * 6);
   faces.forEach((f, fi) => {
-    const { o, u, v, n: N } = f, w = f.w ?? NIL, hu = f.hu ?? [f.hf0, f.hf1, f.hc0, f.hc1], wt = s.wet[f.cell] ? 1 : 0, fl = F_STATIC | (Math.min(3, s.dye[f.cell]) * F_DYE); // ripples of light are a matter of the cell itself, like everything else about it
+    const { o, u, v, n: N } = f, w = f.w ?? NIL, hu = f.hu ?? [f.hf0, f.hf1, f.hc0, f.hc1], wt = s.wet[f.cell] ? 1 : 0, fl = F_STATIC | (Math.min(3, s.dye[f.cell]) * F_DYE) | (f.half === 0 ? F_TURNED : 0); // ripples of light are a matter of the cell itself, like everything else about it
     const lx0 = f.px * 16 + 8, lx1 = (f.px + f.nu - 1) * 16 + 8, ly0 = f.py * 16 + 8, ly1 = (f.py + f.nv - 1) * 16 + 8;
     const k = chunkOf(f.cell); if (chunks[k * 2 + 1] === 0) chunks[k * 2] = ii; faceIdx.set([f.cell, f.key, f.px, f.py, f.nu, f.nv], fi * 6);
     if (f.cut) { const { p, t } = f.cut; for (let i = 0; i < p.length; i += 2) { const a = p[i], b = p[i + 1]; put(vi + i / 2, o[0] + u[0] * a + v[0] * b, o[1], o[2] + u[2] * a + v[2] * b, N[0], N[1], N[2], f.hc0, f.hf0, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), 255, 255, 255, 255, f.mat, 0, fl, wt); } for (const i of t) ib[ii++] = vi + i; vi += p.length / 2; tell(vi - p.length / 2, f.cell); if (f.key === K_FLOOR * 4 && pours(s, f.cell)) floors.push(vi - p.length / 2, p.length / 2, f.cell); chunks[k * 2 + 1] += t.length; return; }
     if (f.live) { const { p, t } = f.live, m = p.length / 4; for (let i = 0; i < m; i++) { const a = p[i * 4], b = p[i * 4 + 1]; put(vi + i, o[0] + u[0] * a, o[1] + v[1] * b, o[2] + u[2] * a, N[0], N[1], N[2], f.hc0 + (f.hc1 - f.hc0) * b, f.hf0 + (f.hf1 - f.hf0) * b, Math.round(lx0 + (lx1 - lx0) * a), Math.round(ly0 + (ly1 - ly0) * b), p[i * 4 + 3], 255, 255, 255, f.mat, p[i * 4 + 2], fl | F_LIVE, wt, BREATHES); } for (const i of t) ib[ii++] = vi + i; vi += m; chunks[k * 2 + 1] += t.length; return; }
+    if (f.half) { for (const [a, b, q] of [[0, f.half, 0], [f.half, 1, F_TURNED]]) { ([[0, a], [1, a], [1, b], [0, b]] as const).forEach(([i, j], n) => put(vi + n, o[0] + u[0] * i, o[1] + v[1] * j, o[2] + u[2] * i, N[0], N[1], N[2], f.hc0 + (f.hc1 - f.hc0) * j, f.hf0 + (f.hf1 - f.hf0) * j, i ? lx1 : lx0, Math.round(ly0 + (ly1 - ly0) * j), 255, 255, 255, 255, f.mat, 0, fl | q, wt)); ib.set([vi, vi + 1, vi + 2, vi, vi + 2, vi + 3], ii); vi += 4; ii += 6; } chunks[k * 2 + 1] += 12; return; }
     put(vi, o[0], o[1], o[2], N[0], N[1], N[2], f.hc0, f.hf0, lx0, ly0, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 1, o[0] + u[0], o[1] + u[1], o[2] + u[2], N[0], N[1], N[2], hu[2], hu[0], lx1, ly0, 255, 255, 255, 255, f.mat, 0, fl, wt);
     put(vi + 2, o[0] + u[0] + v[0] + w[0], o[1] + u[1] + v[1] + w[1], o[2] + u[2] + v[2] + w[2], N[0], N[1], N[2], hu[3], hu[1], lx1, ly1, 255, 255, 255, 255, f.mat, 0, fl, wt);

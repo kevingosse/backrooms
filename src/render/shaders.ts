@@ -29,6 +29,9 @@ ${RIDE_GLSL}
 #endif
 uniform float uStep; /* how far all those steps have got, on their way to where the next one was */ uniform vec2 uLung; /* how full the lungs are of a room that lives, and its pulse */
 out vec3 vP; out vec3 vN; out vec2 vUV; centroid out vec2 vLM; centroid out vec2 vLO; out vec4 vC; out vec4 vL; out vec2 vClip; flat out vec4 vM;
+#ifdef TWIST
+uniform vec3 uEye; uniform vec4 uTwist[3]; /* see twists() in world/upside.ts */ flat out vec3 vEye; out vec2 vAt; /* where they look from, as far as this is concerned, and which cell it is in front of */
+#endif
 void main(){
   vP = aP+vec3(uShift.x,0.,uShift.y); vN = aN.xyz; vUV = aUV; vC = aC; vM = aM; vL = vec4(0.);
   vec2 t = aLM/16.; vLM = t/uLMSize; vLO = t/vec2(1024.,2048.);
@@ -70,9 +73,15 @@ void main(){
 #endif
   vClip = vec2(dot(vec4(vP,1.),uClip), max(aN.w,0.));
   gl_Position = uVP*vec4(vP,1.);
+#ifdef TWIST
+  vEye = uEye; vAt = vP.xz+vN.xz*step(abs(vN.y),.5)*.1; if((int(aM.z+.5)&128)!=0){ /* the upper half of a corridor that is the same upside down is the lower half, seen from where they would be if they were turned over */
+    int i = aP.x>uTwist[2].x&&aP.z>uTwist[2].y&&aP.x<uTwist[2].z&&aP.z<uTwist[2].w?1:0; vec3 o = uTwist[i].xyz, g = vec3(uTwist[i].w,-1.,-uTwist[i].w); vP = o+g*vP; vN = g*vN; vEye = o+g*uEye; if((int(aM.z+.5)&4)!=0) vUV = vUV.yx; }
+#endif
 }`;
 /** the same for places with cabins in them that never stop */
 export const VS_BELT = '#define BELT\n' + VS_MAIN;
+/** and for places with corridors in them that are the same upside down. This has to be in front of the other half as well */
+export const TWIST = '#define TWIST\n';
 
 /**
  * The film. q: x from 0 to 2.2, y from 0 at the bottom to 1. Every screen shows the same, and which part of it depends on nothing
@@ -287,7 +296,14 @@ const surfaces = (all: boolean, sea = false, wet = false, sun = false, snow = fa
 in vec3 vP; in vec3 vN; in vec2 vUV; centroid in vec2 vLM; centroid in vec2 vLO; in vec4 vC; in vec4 vL; in vec2 vClip; flat in vec4 vM;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uLM, uOld, uMatTex, uAtlas, uScreen, uMirror, uRefl, uCells, uSeen, uText, uWords, uPhotos, uArt; uniform mat4 uArtM; uniform vec4 uBeamA, uBeamB; /* the screen somebody stands in front of: its middle, half its width, and whether there is anybody. how soft their edges are, and how much of them there is */ uniform vec4 uArtC, uFeet, uPeep /* where the one eye in a door is that is not as bright as the others, and how bright */, uMon[16]; /* what is on each of the tubes: what time it says, how it runs, which camera, how much it is disturbed */ uniform vec3 uLed; uniform vec4 uLift[2]; /* the floor, which way it goes, which button is lit, who has called it. what goes past outside: how bright, how far, and how it looks from there, and how bright the numbers are */ uniform float uSeam, uSeenOn; uniform vec4 uWell; /* from where to where the opening into the next storey goes */ uniform vec2 uWall, uEnds; /* how far down and how far up this storey goes, if there is such an opening */ uniform sampler2DArray uAlb, uNrm; uniform sampler3D uNoise;
-uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye; uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak, uRing[12]; /* uWater: how high it is, how many rings there are on it, -, is there any */ uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
+uniform vec4 uFree; uniform float uFreeY; uniform vec3 uEye;
+#ifdef TWIST
+flat in vec3 vEye; in vec2 vAt;
+#define uEye vEye
+#else
+#define vAt (vP.xz+vN.xz*step(abs(vN.y),.5)*.1)
+#endif
+uniform vec2 uYaw; uniform vec3 uLamp, uLampOld; uniform float uOldMix, uFlick, uTime, uClipOn, uReflY, uReflOn, uReflK, uGain; uniform vec4 uFog; uniform vec2 uRes; uniform vec4 uWater, uSoak, uRing[12]; /* uWater: how high it is, how many rings there are on it, -, is there any */ uniform vec3 uMurk; uniform float uZoom, uVeil, uClear; uniform vec2 uFar; uniform vec3 uClock;
 // Patterns travel with the player from place to place (uFree). Everything made from fp repeats after 192 m, so that the offset can
 // start again there: a distance that keeps growing runs out of digits after a few hours, and the carpet begins to crumble
 #define PER(s) (floor((s)*192.+.5)/192.)
@@ -337,7 +353,7 @@ vec3 shafts(){
 ${all ? HELP : ''}void main(){
   o1 = vec4(0.); if(uClipOn>.5 && vClip.x<0.) discard;
   if(vM.w>.5 && hash(ivec2(gl_FragCoord.xy))>=uVeil) discard; // people come and go like haze
-  if(uSeenOn>.5 && texelFetch(uSeen,ivec2(floor((vP.xz+vN.xz*step(abs(vN.y),.5)*.1)/1.2)),0).r<.5) discard; // rooms behind the wall must not shine through under it
+  if(uSeenOn>.5 && texelFetch(uSeen,ivec2(floor(vAt/1.2)),0).r<.5) discard; // rooms behind the wall must not shine through under it
   float ink = 1.; int id = int(vM.x+.5), fl = int(vM.z+.5); bool stat = (fl&4)!=0, tri = (fl&2)!=0, vlit = (fl&1)!=0;
   if(stat && uEnds.y>uEnds.x && (vP.y>uEnds.y||vP.y<uEnds.x)){ float t = ((vP.y>uEnds.y ? uEnds.y : uEnds.x)-uEye.y)/(vP.y-uEye.y); vec2 q = mix(uEye.xz,vP.xz,t); if(t>0. && t<1. && q.x>uWell.x && q.y>uWell.y && q.x<uWell.z && q.y<uWell.w) discard; } // rooms next door may be higher, but whoever looks through the opening looks into another storey
   float dist = length(vP-uEye); vec3 V = (uEye-vP)/dist;
@@ -486,7 +502,7 @@ ${snow ? '  col += irr*glint*2.6;\n' : ''}  // fibres catch light at grazing ang
   if(B.x<.27 && abs(N0.y)<.5 && !skirt && paint<.5){ float g = smoothstep(.55,.12,rough)*smoothstep(.984,.998,dot(N,N0))*(.035+.80*pow(1.-max(dot(V,N),0.),4.)); /* the slanted edges of tiles often find something bright on the screen where the tile itself finds nothing, and look like cracks with light behind them */ vec3 a = N.xzy/(abs(N.x)+abs(N.y)+abs(N.z)); /* folded so that the seam lies where nothing faces: straight down. On a wall it would be a scatter of bright lines */ vec2 e = a.z>=0.?a.xy:(1.-abs(a.yx))*vec2(a.x>=0.?1.:-1.,a.y>=0.?1.:-1.); o1 = vec4(e*.5+.5,g*exp(-dist*uFog.a),1.); }
   float f = 1.-exp(-dist*uFog.a)*(1.-smoothstep(uFar.x,uFar.y,dist)); col = mix(col,uFog.rgb,f)+shafts(); // nothing beyond Sheet.far is ever compared, so nothing beyond it may be seen
   if(uSeam>0.){ // the drawing board: which cells this view shares with somewhere else, and which it does not
-    float v = texelFetch(uCells,ivec2(floor((vP.xz+N0.xz*step(abs(N0.y),.5)*.1)/1.2)),0).r*255.; if(v>.5){ vec3 k = v<1.5?vec3(.16,1.,.42):vec3(1.,.13,.05); float l = dot(col,vec3(.3,.6,.1)); col = mix(col,(l*1.5+.012)*k,uSeam*.62);
+    float v = texelFetch(uCells,ivec2(floor(vAt/1.2)),0).r*255.; if(v>.5){ vec3 k = v<1.5?vec3(.16,1.,.42):vec3(1.,.13,.05); float l = dot(col,vec3(.3,.6,.1)); col = mix(col,(l*1.5+.012)*k,uSeam*.62);
       vec2 g = abs(fract(vP.xz/1.2+.5)-.5)*1.2; vec2 e = vec2(abs(N0.x)<.5?g.x:9.,abs(N0.z)<.5?g.y:9.); float ln = 1.-smoothstep(.006,.006+.0035*dist+.004,min(e.x,e.y)); col += k*ln*uSeam*(l*.8+.03); }
   }
   o0 = vec4(enc(col*uGain),uWater.w>.5 && uClipOn<.5 && vP.y>uWater.x+.002 ? .5 : 1.);
