@@ -62,7 +62,7 @@ export interface MeshResult {
   faceIdx: Int32Array; faceStart: Int32Array;
   atlasH: number; vertRow: number;
   occ: Occ[]; occCell: number[][];
-  col: Col[]; colCell: number[][];
+  col: Col[]; colCell: number[][]; /** which thing each of them belongs to */ colOf: number[];
   lights: LightDef[];
   /** floors it rains on, see build/drops.ts: first vertex, how many, which cell */ floors: number[]; /** snow with nothing under it: which thing, where, how high up (m) */ falls: number[];
   /** prop vertices for the baker, sheet space */
@@ -191,7 +191,7 @@ export function buildMesh(s: Sheet): MeshResult {
   // props
   let mbs: MB[] = [];
   let pvTotal = 0, piTotal = 0;
-  const lights: LightDef[] = [], occ: Occ[] = [], col: Col[] = [];
+  const lights: LightDef[] = [], occ: Occ[] = [], col: Col[] = [], colOf: number[] = [];
   const n = s.w * s.h;
   const H = homes(s), t9 = s.tile, copies = t9 ? [0, -1, 1].flatMap((j) => [0, -1, 1].map((i) => [i * t9.w * CELL, j * t9.h * CELL])) : [[0, 0]];
   const occCell: number[][] = Array.from({ length: n }, () => []), colCell: number[][] = Array.from({ length: n }, () => []);
@@ -242,7 +242,7 @@ export function buildMesh(s: Sheet): MeshResult {
       const q: Col = { ...o, x: X(o.x, o.z) + ox, z: Z(o.x, o.z) + oz, yaw: o.yaw + p.yaw, y0: o.y0 + p.y, y1: o.y1 + p.y };
       const [qs, qc] = yawSC(q.yaw), ex = Math.abs(q.hx * qc) + Math.abs(q.hz * qs) + 0.35, ez = Math.abs(q.hx * qs) + Math.abs(q.hz * qc) + 0.35;
       const id = col.push(q) - 1;
-      markBox(q.x - ex, q.z - ez, q.x + ex, q.z + ez, (c) => colCell[c].push(id));
+      colOf.push(pi); markBox(q.x - ex, q.z - ez, q.x + ex, q.z + ez, (c) => colCell[c].push(id));
     }
     for (const l of mb.lights) for (const [ox, oz] of copies) {
       if (t9) { const x = X(l.x, l.z) + ox, z = Z(l.x, l.z) + oz, r = l.range + 2 * CELL; if (x < t9.x * CELL - r || z < t9.z * CELL - r || x > (t9.x + t9.w) * CELL + r || z > (t9.z + t9.h) * CELL + r) continue; } // does not reach the block in the middle
@@ -327,5 +327,5 @@ export function buildMesh(s: Sheet): MeshResult {
   const fi2 = new Int32Array(faces.length * 6), faceStart = new Int32Array(n + 1);
   order.forEach((f, i) => { fi2.set(faceIdx.subarray(f * 6, f * 6 + 6), i * 6); faceStart[faces[f].cell + 1]++; });
   for (let i = 0; i < n; i++) faceStart[i + 1] += faceStart[i];
-  return { vb, ib, chunks, chunksW: cw, chunksH: ch, propMeshes, water, faces, faceIdx: fi2, faceStart, atlasH: Math.max(1, atlasH), vertRow, occ, occCell, col, colCell, lights, pv, pn, floors, falls };
+  return { vb, ib, chunks, chunksW: cw, chunksH: ch, propMeshes, water, faces, faceIdx: fi2, faceStart, atlasH: Math.max(1, atlasH), vertRow, occ, occCell, col, colCell, colOf, lights, pv, pn, floors, falls };
 }

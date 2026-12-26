@@ -102,7 +102,7 @@ export interface FrameOpts {
   /** what is in the drum of the large washing machine, and what is on its glass, see game/laundry.ts */ drum?: { parts: Piece[]; suds: number[] } | null;
   grain: number; cam: number; bright: number; fade: number; nest?: Nest | null; folk?: Body[]; /** what feet have left on the floor, see game/soles.ts */ soles?: Float32Array | null; /** how it rains, see game/rain.ts */ rain?: Rainfall; /** and the cloud, see game/cloud.ts */ cloud?: Cloudy | null; /** hours, minutes, seconds, as parts of a whole turn */ clock?: number[];
   /** nobody is there yet. What cannot be drawn so early is left out */ lazy?: boolean;
-  /** left is right, see Game.flip */ flip?: boolean; /** where the picture begins, NEAR if it is not said */ near?: number; /** what mirrors do not show is only coming back, 0..1 */ fresh?: number;
+  /** left is right, see Game.flip */ flip?: boolean; /** and up is down, see game/upside.ts */ head?: boolean; /** where the picture begins, NEAR if it is not said */ near?: number; /** what mirrors do not show is only coming back, 0..1 */ fresh?: number;
 }
 
 /** which of the programs for whole places this one needs, see HALLS */
@@ -616,7 +616,7 @@ export class Renderer {
     const e0 = this.exp[this.expI], e1 = this.exp[1 - this.expI];
     pass(e1); this.expo.use().tex('uTex', 0, this.bloom[Math.min(3, L - 1)].tex).tex('uPrev', 1, e0.tex).f('uK', this.firstExpo ? 1 : 1 - Math.exp(-o.dt * 1.4)); tri(); this.expI = 1 - this.expI; this.firstExpo = false;
     pass(null, this.canvas.width, this.canvas.height);
-    this.post.use().tex('uTex', 0, this.hdr.tex).tex('uBloom', 1, acc.tex).tex('uAO', 2, this.ao1.tex).tex('uExpo', 3, e1.tex).tex('uShine', 4, this.glint.tex).f('uTime', o.time).f('uGrain', o.grain).f('uVig', 0.42).f('uCA', 0.0035 + 0.006 * o.cam).f('uDist', 0.035 + 0.05 * o.cam).f('uAOk', 0.85 * (o.fresh ?? 1)).f('uShineK', o.fresh ?? 1).f('uFlip', o.flip ? 1 : 0).f('uBloomK', 0.075).f('uBright', o.bright).f('uCam', o.cam).f('uFade', o.fade).f4('uHole', ...((o.hole ?? [0, 0, 0, 1]).slice(0, 4) as [number, number, number, number])).f('uShut', 1 - (o.hole?.[4] ?? 1)).f2('uRes', this.canvas.width, this.canvas.height);
+    this.post.use().tex('uTex', 0, this.hdr.tex).tex('uBloom', 1, acc.tex).tex('uAO', 2, this.ao1.tex).tex('uExpo', 3, e1.tex).tex('uShine', 4, this.glint.tex).f('uTime', o.time).f('uGrain', o.grain).f('uVig', 0.42).f('uCA', 0.0035 + 0.006 * o.cam).f('uDist', 0.035 + 0.05 * o.cam).f('uAOk', 0.85 * (o.fresh ?? 1)).f('uShineK', o.fresh ?? 1).f('uFlip', o.flip ? 1 : 0).f('uHead', o.head ? 1 : 0).f('uBloomK', 0.075).f('uBright', o.bright).f('uCam', o.cam).f('uFade', o.fade).f4('uHole', ...((o.hole ?? [0, 0, 0, 1]).slice(0, 4) as [number, number, number, number])).f('uShut', 1 - (o.hole?.[4] ?? 1)).f2('uRes', this.canvas.width, this.canvas.height);
     tri();
     gl.bindVertexArray(null);
   }

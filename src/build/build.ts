@@ -1,6 +1,7 @@
 /** Turn a finished sheet description into a Built: mesh, light, colliders. */
 import { toHalf } from '../core/math.ts';
 import { flood } from '../world/flood.ts';
+import { overturn, through } from '../world/overturn.ts';
 import { CELL, computeDescriptors, Sheet } from '../world/sheet.ts';
 import { BIOMES } from '../gen/biomes.ts';
 import { moodOf } from '../gen/halls.ts';
@@ -8,6 +9,7 @@ import { MATS, shines } from '../world/mats.ts';
 import { bake } from './bake.ts';
 import { Built } from './built.ts';
 import { drops, wetted } from './drops.ts';
+import { hung } from './hung.ts';
 import { fields } from '../world/cloud.ts';
 import { LOOSE, SENSE, type Col } from './mb.ts';
 import { ATLAS_W, K_FLOOR, MeshResult, VSTRIDE, buildMesh } from './mesher.ts';
@@ -33,8 +35,9 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   const m = buildMesh(s);
   computeDescriptors(s);
   const t1 = Date.now();
-  const n = s.w * s.h; let [col, colStart, colList] = shapes(m, () => true, n);
-  if ((globalThis as unknown as { NOBAKE?: boolean }).NOBAKE) return { sheet: s, col, colStart, colList } as Built; // tools that only care about geometry
+  const n = s.w * s.h; let [col, colStart, colList] = shapes(m, () => true, n); const above = s.upside && hung(s, m);
+  if (above && !s.tags.drift && !through(overturn({ sheet: s, col, colStart, colList }, above))) throw new Error('no way across the ceiling');
+  if ((globalThis as unknown as { NOBAKE?: boolean }).NOBAKE) return { sheet: s, col, colStart, colList, hung: above } as Built; // tools that only care about geometry
   const way = flood({ sheet: s, col, colStart, colList }, s.hinges.flatMap((h) => h.cells.map((c): [number, number] => [((c % s.w) + 0.5) * CELL, (((c / s.w) | 0) + 0.5) * CELL])), true);
   if (s.tile) { const t = s.tile; [col, colStart, colList] = shapes(m, (c) => { const x = c % s.w, z = (c / s.w) | 0; return x > t.x - 4 && z > t.z - 4 && x < t.x + t.w + 3 && z < t.z + t.h + 3; }, n); } // nobody gets any further than that
   const b = bake(s, m), rain = drops(s, m); if (rain) wetted(s, m, rain);
@@ -52,7 +55,7 @@ export function finishSheet(s: Sheet, genMs = 0): Built {
   return {
     sheet: s, vb: m.vb, ib: m.ib, chunks: m.chunks, chunksW: m.chunksW, chunksH: m.chunksH, propMeshes: m.propMeshes, water: m.water,
     faceIdx: m.faceIdx, faceStart: m.faceStart, atlasH: m.atlasH, vertRow: m.vertRow, lm, avg: b.avg, cellLight: b.cellLight, floorLight: onFloor(s, m, b.data, b.cellLight, b.avg),
-    col, colStart, colList, way, rain, falls: m.falls.length ? new Float32Array(m.falls) : undefined, cloud: nimbus && fields(Number(nimbus.p.v ?? 0)), belt: b.belt, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
+    col, colStart, colList, way, rain, falls: m.falls.length ? new Float32Array(m.falls) : undefined, cloud: nimbus && fields(Number(nimbus.p.v ?? 0)), belt: b.belt, hung: above, ms: { gen: genMs, mesh: t1 - t0, bake: b.ms },
   };
 }
 /** what does not go out when the lamps do: things that have a light of their own. What is as small as the one on a smoke detector does not count, and nor do the tubes of such lamps */

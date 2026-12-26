@@ -1,12 +1,11 @@
 import { DX, DZ } from '../core/iso.ts';
-import { BODY, RAD, STEP, passable } from '../world/flood.ts';
+import { BODY, type Ground, RAD, STEP, passable } from '../world/flood.ts';
 import { Glass, beside, faces, front, glasses, seenIn } from '../world/glass.ts';
 import { fastest, hollow } from '../world/deep.ts';
 import { fence, inShaft, overHole, tread, uphill as roundUp } from '../world/spiral.ts';
 import { clamp, damp, wrapPi } from '../core/math.ts';
 import { COMB, ARC, SLOPE, forward, tread as stepAt, upTo } from '../world/ride.ts';
 import type { Col } from '../build/mb.ts';
-import { Built } from '../build/built.ts';
 import { CELL, EYE, E_DOOR, HALF, Sheet, ceilAt, floorAt, getEdge, isOpen, slopeDir, slopeRise, slopeSteps } from '../world/sheet.ts';
 
 /** nobody gets closer to a mirror than this (m). They are on its other side then */
@@ -35,14 +34,23 @@ export class Player {
   /** they see themselves in it: then they cannot get closer than this (m), for they are in their own way. And somebody they cannot walk through, see double.ts */
   self = 0; met: [number, number] | null = null; /** things that go about and are in the way wherever they are at the moment: x, z, how large they are, and how fast they go if they are being pushed. See dance.ts and deep.ts */ round: [number, number, number, number?, number?][] = []; /** where they would like to go, and how fast (m/s) */ want: [number, number] = [0, 0]; private gap = 0;
   onStep: (strength: number) => void = () => {}; onLand: (v: number) => void = () => {};
+  /** -1: their head is where the feet of everybody else are, see upside.ts. All of this is still measured the way everybody else does it: where they are, which way they look, and how fast they go */ head: 1 | -1 = 1;
 
-  get eye(): number { return this.eyeY + Math.sin(this.bob * 2) * 0.017 * this.bobAmp * this.size + this.sway; }
-  get camX(): number { return this.x + Math.cos(this.yaw) * Math.cos(this.bob) * 0.012 * this.bobAmp * this.size; }
-  get camZ(): number { return this.z + Math.sin(this.yaw) * Math.cos(this.bob) * 0.012 * this.bobAmp * this.size; }
+  get eye(): number { return this.eyeY + (Math.sin(this.bob * 2) * 0.017 * this.bobAmp * this.size + this.sway) * this.head; }
+  get camX(): number { return this.x + Math.cos(this.yaw) * Math.cos(this.bob) * 0.012 * this.bobAmp * this.size * this.head; }
+  get camZ(): number { return this.z + Math.sin(this.yaw) * Math.cos(this.bob) * 0.012 * this.bobAmp * this.size * this.head; }
 
-  place(x: number, z: number, yaw: number, floor: number, pitch = 0): void { this.x = x; this.z = z; this.y = floor; this.yaw = yaw; this.pitch = pitch; this.roll = 0; this.eyeY = floor + EYE * this.size; this.vx = this.vz = this.vy = 0; this.cx = this.cz = this.goX = this.goZ = 0; }
+  place(x: number, z: number, yaw: number, floor: number, pitch = 0): void { this.head = 1; this.x = x; this.z = z; this.y = floor; this.yaw = yaw; this.pitch = pitch; this.roll = 0; this.eyeY = floor + EYE * this.size; this.vx = this.vz = this.vy = 0; this.cx = this.cz = this.goX = this.goZ = 0; }
 
-  update(b: Built, i: Input, dt: number, waterY: number | null): void {
+  /** the same body as the other half of a place sees it, see world/overturn.ts: x counts from the other side, w (m), and y down from the ceiling, h (m). Twice is once too often */
+  private tip(w: number, h: number): void { this.x = w - this.x; this.y = h - this.y; this.eyeY = h - this.eyeY; this.vx = -this.vx; this.vy = -this.vy; this.cx = -this.cx; this.goX = -this.goX; this.yaw = -this.yaw; this.pitch = -this.pitch; this.want = [-this.want[0], this.want[1]]; }
+  /** They walk on the ceiling. That is walking like any other, on ground that has been turned over (world/overturn.ts), and there is nobody and nothing about on it that does not belong to it */
+  above(b: Ground, high: number, i: Input, dt: number): void {
+    const w = b.sheet.w * CELL, k = { bar: this.bar, met: this.met, cage: this.cage, mill: this.mill, round: this.round, self: this.self }; Object.assign(this, { bar: null, met: null, cage: null, mill: null, round: [], self: 0 });
+    this.tip(w, high); this.update(b, i, dt, null); this.tip(w, high); Object.assign(this, k);
+  }
+
+  update(b: Ground, i: Input, dt: number, waterY: number | null): void {
     const s = b.sheet;
     this.yaw += i.dyaw; this.pitch = clamp(this.pitch + i.dpitch, -1.45, 1.45); this.yawRate = damp(this.yawRate, i.dyaw / Math.max(dt, 1e-3), 12, dt);
     const depth = waterY != null ? clamp(waterY - this.y, 0, 1.4) : 0; this.wade = depth;
@@ -82,7 +90,7 @@ export class Player {
   }
   private passable(s: Sheet, x: number, z: number, d: number): boolean { if (s.belt && isOpen(s, x, z) && isOpen(s, x + DX[d], z + DZ[d]) && getEdge(s, x, z, d) === E_DOOR && hollow(s, z * s.w + x) !== hollow(s, (z + DZ[d]) * s.w + x + DX[d])) return true; /* whether they can go in there is not up to the floor */ return passable(s, x, z, d, this.y, this.x, this.z, BODY * this.size); }
   /** would there be room for them if they were this tall? */
-  fits(b: Built, size: number): boolean { const { x, z, vx, vz, size: was } = this; this.size = size; this.resolve(b, b.sheet); const ok = Math.hypot(this.x - x, this.z - z) < 0.004; Object.assign(this, { x, z, vx, vz, size: was }); return ok; }
+  fits(b: Ground, size: number): boolean { const { x, z, vx, vz, size: was } = this; this.size = size; this.resolve(b, b.sheet); const ok = Math.hypot(this.x - x, this.z - z) < 0.004; Object.assign(this, { x, z, vx, vz, size: was }); return ok; }
 
   pushBox(x0: number, z0: number, x1: number, z1: number): void {
     const qx = clamp(this.x, x0, x1), qz = clamp(this.z, z0, z1), dx = this.x - qx, dz = this.z - qz, d2 = dx * dx + dz * dz, rad = RAD * this.size;
@@ -93,7 +101,7 @@ export class Player {
   }
   private slide(nx: number, nz: number): void { const v = this.vx * nx + this.vz * nz; if (v < 0) { this.vx -= v * nx; this.vz -= v * nz; } }
 
-  private resolve(b: Built, s: Sheet): void {
+  private resolve(b: Ground, s: Sheet): void {
     const cx = Math.floor(this.x / CELL), cz = Math.floor(this.z / CELL), rad = RAD * this.size, body = BODY * this.size;
     for (let z = cz - 1; z <= cz + 1; z++) for (let x = cx - 1; x <= cx + 1; x++) {
       if (!isOpen(s, x, z)) { if ((x === cx || z === cz) && !this.beyond((x + 0.5) * CELL, (z + 0.5) * CELL)) this.pushBox(x * CELL - HALF, z * CELL - HALF, (x + 1) * CELL + HALF, (z + 1) * CELL + HALF); continue; }
@@ -126,7 +134,7 @@ export class Player {
     const at = upTo(x, l.L); if (at < -COMB || at > 2 * ARC + l.L + COMB) { this.lane = null; this.plate = true; this.goX = this.goZ = 0; return y; } // that is the plate in front of it, or behind
     this.lane = o; this.laneAt = at; const v = this.pace * l.way * forward(x, l.L, l.off, q); this.goX = -sn * v; this.goZ = cs * v; return y;
   }
-  private vertical(b: Built, s: Sheet, h: number): void {
+  private vertical(b: Ground, s: Sheet, h: number): void {
     let g = -1e9; const c = Math.floor(this.z / CELL) * s.w + Math.floor(this.x / CELL), hilly = isOpen(s, Math.floor(this.x / CELL), Math.floor(this.z / CELL)) && s.tilt[c] !== 0;
     for (const [ox, oz] of [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) { const x = Math.floor((this.x + ox) / CELL), z = Math.floor((this.z + oz) / CELL), q = z * s.w + x; if (!isOpen(s, x, z)) continue; if (hollow(s, q)) { const f = this.cage && s.belt ? this.cage.floor(this.x + ox, this.z + oz, this.y) : -1e9; if (f <= this.y + STEP + 0.001 && f > g) g = f; continue; } if ((ox || oz) && (hilly || s.tilt[q] || this.beyond(this.x + ox, this.z + oz))) continue; const f = (s.spiral && !s.spiral.up && inShaft(s, q) && !overHole(s.spiral, this.x + ox, this.z + oz) ? s.spiral.rim : floorAt(s, q, this.x, this.z)) / 100; if (f <= this.y + STEP + 0.001 && f > g) g = f; } // on a slope only the middle of the body counts
     this.goX = this.goZ = 0; this.winding = this.plate = false; this.lane = null; if (s.spiral) { const f = tread(s.spiral, this.x, this.z, this.y, STEP); if (f > g) { g = f; this.winding = true; } }

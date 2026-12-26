@@ -246,7 +246,7 @@ export class Sound {
   }
   /** like putting one's head under water, and out again */
   private pass(): void { const t = this.ctx.currentTime, f = this.dull.frequency, S = this.S; f.cancelScheduledValues(t); f.setTargetAtTime(330, t, 0.025); f.setTargetAtTime(20000, t + 0.3, 0.55); S.tone(this.out, t + 0.02, { f: 2093, g: 0.018, a: 0.25, d: 2.6 }); S.tone(this.out, t + 0.02, { f: 2101, g: 0.018, a: 0.25, d: 2.6 }); S.tone(this.out, t, { f: 58, f2: 41, g: 0.16, a: 0.05, d: 0.9 }); }
-  private listen(): void { const l = this.ctx.listener, y = this.G.P.yaw, fx = Math.sin(y) * this.side1, fz = -Math.cos(y); if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else (l as unknown as { setOrientation(...a: number[]): void }).setOrientation(fx, 0, fz, 0, 1, 0); }
+  private listen(): void { const l = this.ctx.listener, y = this.G.P.yaw, fx = Math.sin(y) * this.side1, fz = -Math.cos(y); if (l.forwardX) { l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = this.G.P.head; l.upZ.value = 0; } else (l as unknown as { setOrientation(...a: number[]): void }).setOrientation(fx, 0, fz, 0, this.G.P.head, 0); }
 
   /** walking distance to the landmark, and the corner its sound comes round */
   private trace(): void {

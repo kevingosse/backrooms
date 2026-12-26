@@ -28,5 +28,7 @@ export interface Built {
   cloud?: Uint8Array;
   /** how bright it is in front of the cabins, from straight down to straight up: see world/belt.ts */
   belt?: Float32Array;
+  /** what is in the way of those who walk on the ceiling, and of nobody else: see build/hung.ts */
+  hung?: Col[];
   ms: { gen: number; mesh: number; bake: number };
 }

@@ -48,6 +48,7 @@ export function layUpside(g: Gen, biome: number, want?: string[]): Upside | null
     for (let a = 0; a < FROM; a++) { const [x, z] = cellOf(q, a, 0); setEdge(s, x, z, (q.d + 2) & 3, E_TALL); }
     for (let a = TO; a < LONG; a++) { const [x, z] = cellOf(q, a, DEEP - 1); setEdge(s, x, z, q.d, E_TALL); g.ports.push({ x, z, d: q.d, room: R.id }); }
     for (const c of R.cells) s.frozen[c] = 1; mouths.push(cellOf(q, 0, 0)); U.ways.push(q);
+    V.clear ??= new Set(); for (let a = -1; a <= FROM; a++) for (let b = -1; b >= -3; b--) { const [x, z] = cellOf(q, a, b); if (inside(x, z)) V.clear.add(g.c(x, z)); } // nothing tall right in front of it
   }
   return U.ways.length ? U : null;
 }

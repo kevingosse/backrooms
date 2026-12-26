@@ -76,5 +76,5 @@ export function freeRT(gl: GL, r: RT | null | undefined): void {
 }
 
 /** vertex shader for a full-screen triangle, no buffers needed */
-export const FSQ = `precision highp float; out vec2 vUv; uniform float uFlip; // 1: left is right
-void main(){ vec2 p = vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); vUv = p*.5+.5; gl_Position = vec4(p.x*(1.-2.*uFlip),p.y,0.,1.); }`;
+export const FSQ = `precision highp float; out vec2 vUv; uniform float uFlip, uHead; // 1: left is right, and 1: it is upside down, which is left and right as well as up and down
+void main(){ vec2 p = vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); vUv = p*.5+.5; gl_Position = vec4(vec2(p.x*(1.-2.*uFlip),p.y)*(1.-2.*uHead),0.,1.); }`;
