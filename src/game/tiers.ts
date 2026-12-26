@@ -111,7 +111,7 @@ export class Tiers {
     const G = this.G, P = G.P, s = G.cur.s!, C = G.deep.chain, inside = !!s.deep?.tier && s.room[G.cell] === s.tags.tier; if (!s.deep?.tier) { if (this.how) this.drop(60); return; } this.t += dt; if (this.heard.length > 20) this.heard.length = 0;
     if (!this.how) {
       if (!inside) return; if (this.due < 0) this.due = lerp(34, 11, this.dial) * this.r.range(0.8, 1.3); this.stay += dt; if (this.stay < this.due || G.time < this.next || !G.deep.open || G.deep.climbs) return; this.due = this.stay + 0.6;
-      if (G.others.list.some((o) => o.veil > 0) || G.lift.folk().length) return; this.begin(); return;
+      if (G.others.list.some((o) => o.veil > 0 && o.who !== 'water') || G.lift.folk().length) return; /* whoever is only in the water is in another room */ this.begin(); return;
     }
     if (this.how < 5) this.walk(dt); const l = this.how < 4 ? this.all() : [], faces = l.filter((a) => this.face(a, this.x, this.z)).length, [px, pz] = this.from(), far = Math.hypot(px - this.x, pz - this.z), any = faces > 0 || l.some((a) => [1.75, 1, 0.1].some((y) => this.sees(a, this.x, this.z, y))); if (this.how < 4 && !inside && !any) return this.drop(70); // they have left, and whoever went round has not noticed
     if (this.how === 1) {

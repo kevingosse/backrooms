@@ -5,6 +5,7 @@ import { HingeX } from '../src/gen/gen.ts';
 import { ATTRACTORS } from '../src/gen/attractors.ts';
 import { BIOMES } from '../src/gen/biomes.ts';
 import { DIPS } from '../src/gen/plunge.ts';
+import { FLOORS } from '../src/gen/tiers.ts';
 import { OVER } from '../src/gen/upside.ts';
 import { finishSheet } from '../src/build/build.ts';
 import { buildMesh } from '../src/build/mesher.ts';
@@ -20,6 +21,7 @@ for (let b = 0; b < BIOMES.length; b++) {
   for (let i = 0; i < N / 2; i++) jobs.push([`area ${b}, cabins`, { seed: 5600 + b * 31 + i, biome: b, exits: 2, weird: 0.4, belt: 3 }], [`area ${b}, an opening`, { seed: 6000 + b * 31 + i, biome: b, exits: 2, weird: 0.4, shaft: 3 }]);
   if (OVER.includes(b)) jobs.push([`area ${b}, over there`, { seed: 6400 + b, biome: b, exits: 2, weird: 0.4, upside: true }]);
   if (DIPS.includes(b)) jobs.push([`area ${b}, a deep pool`, { seed: 6600 + b, biome: b, exits: 2, weird: 0.4, plunge: true }]);
+  if (FLOORS.includes(b)) jobs.push([`area ${b}, stairs`, { seed: 6500 + b, biome: b, exits: 2, weird: 0.4, tier: 3 }]);
 }
 for (const [i, id] of Object.keys(ATTRACTORS).entries()) jobs.push([id, { seed: 6800 + i, biome: ATTRACTORS[id].biome, exits: 3, weird: 0.4, attractor: { id, rev: 0 } }]);
 /** a table that was finished before the walls were */

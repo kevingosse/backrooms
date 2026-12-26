@@ -65,7 +65,7 @@ export const TIERS: Record<number, Look> = {
     const w = D.find(2, 0); if (w) { D.on(w, 'whiteboard', { w: 1.8 }, 1.5); D.on(w, 'word', { t: 'HOW HIGH?', h: 0.17, c: 0x2b4f94 }, 1.56, 0, { out: 0.03 }); } const v = D.find(2, 0); if (v) D.on(v, 'whiteboard', { w: 1.8, t: D.r.irange(1, 2) }, 1.5); for (const t of ['copier', 'cooler', 'plant']) { const q = D.find(1, 1); if (q) D.on(q, t, t === 'plant' ? { h: 1.7 } : {}); } const k = D.find(1, 0); if (k) D.on(k, 'clock', { d: 0.34, a: 40, a2: 200 }, 2.3);
   } },
   [POOLS]: { skin: [[M.poolWall, M.poolFloor, M.poolCeil], [M.poolBand, M.poolFloor, M.poolCeil]], light: ['square', 9.8], ink: 0x2f7f88, put(D) {
-    const s = D.r.shuffle([0, 1, 2, 3]); for (const q of D.all(4, 2, s.slice(0, 2), 1)) { for (const t of [-1.8, -0.6, 0.6, 1.8]) D.put(q, 1.42, t, 'sunbed', { up: 38 }, 180); D.put(q, 0.5, 0, 'parasol', { h: 2.25, d: 1.9 }); }
+    const s = D.r.shuffle([0, 1, 2, 3]); for (const q of D.all(4, 2, s.slice(0, 2), 1)) { for (const t of [-1.8, -0.6, 0.6, 1.8]) D.put(q, 1.42, t, 'sunbed', { up: 38 }, 180); D.put(q, 0.97, 0, 'parasol', { h: 2.25, d: 1.8 }); }
     for (const q of D.all(1, 0, [s[2]], 3)) D.on(q, 'lifering', {}, 1.45); const g = D.find(2, 2, [s[3], s[2]]); if (g) D.put(g, 0.7, 0, 'guardchair'); const b = D.find(2, 1); if (b) D.on(b, 'bench', { l: 1.8 }); const w = D.find(1, 1); if (w) D.put(w, 0.45, 0, 'wetfloor', {}, 30);
   } },
   // nobody has asked how the numbers go on on the next floor
@@ -147,7 +147,7 @@ function garden(D: Walls, dark: boolean): void {
     for (let i = 0; i < q.n; i++) { const [a, b] = d === 0 ? [q.i + i, 0] : d === 2 ? [q.i + i, TIER_H - 1] : d === 1 ? [TIER_W - 1, q.i + i] : [0, q.i + i], c = D.S.c(a, b); D.S.g.s.wMat[c] = wall; }
     D.on(q, 'housedoor', { c: DOORS[k++ % 4], dark: on }, 0, 0.3); D.on(q, 'housewin', { w: 1, h: 1.2, on: dark && D.r.chance(0.7) ? 1 : 0 }, 1.0, -1.35); D.on(q, 'housewin', { w: 0.9, h: 1.2, on: 0 }, 1.0, 1.75);
   }
-  for (const d of s.slice(2)) { const q = D.find(2, 1, [d]); if (q) D.on(q, 'bench', { l: 1.6 }); const l = D.find(1, 1, [d]); if (l) D.put(l, 0.35, 0, 'lamppost', { h: 2.75, arm: 0.7, i: dark ? 70 : 0, on }); const t = D.find(1, 2, [d]); if (t) D.put(t, 0.7, 0, 'tree', { h: 2.5, k: D.r.int(2) }); }
+  for (const d of s.slice(2)) { const q = D.find(2, 1, [d]); if (q) D.on(q, 'bench', { l: 1.6 }); const l = D.find(1, 1, [d]); if (l) D.put(l, 0.35, 0, 'lamppost', { h: 2.75, arm: 0.7, i: dark ? 70 : 0, on }); const t = D.find(2, 2, [d]); if (t) D.put(t, 0.78, 0, 'tree', { h: 2.5, k: D.r.int(2) }); }
   const a = D.find(1, 1); if (a) D.on(a, 'wheelie', {}); const b = D.find(1, 1); if (b) D.put(b, 0.3, 0, 'gnome'); const c = D.find(2, 2); if (c) D.put(c, 1, 0, dark ? 'trampoline' : 'paddling', dark ? { d: 1.7 } : { d: 1.7 }); const e = D.find(1, 1); if (e) D.put(e, 0.45, 0, 'mailbox', {}, 180); const f = D.find(3, 2); if (f && !dark) D.put(f, 0.75, 0, 'washing', { l: 3, c: D.r.int(4) });
 }
 
