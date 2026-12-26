@@ -557,7 +557,7 @@ export class Sound {
   }
   /** who goes about in the room below those on the ceiling, and who is up there when they are not (game/aloft.ts) */
   private climbed(t: number): void {
-    const G = this.G, P = G.P, s = G.cur.s!; for (const e of G.upside.folk.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + (e.up ? -0.1 : 0.1)), d = Math.hypot(e.x - P.x, e.y - P.eye, e.z - P.z), c = Math.floor(e.z / CELL) * s.w + Math.floor(e.x / CELL); sp.until = G.time + 2.5; sp.in.gain.value = clamp(1.4 / (1 + d * 0.17), 0.12, 0.5); sp.lp.frequency.value = e.up ? 1600 : 2600; sp.send.gain.value = 0.6; this.S.step(sp.in, t + 0.01, e.up ? this.aloft(e.x, e.y, e.z) : KIND[MATS[s.fMat[c]]?.layer] ?? 'grit', e.v); }
+    const G = this.G, P = G.P, s = G.cur.s!; for (const e of G.upside.folk.heard.splice(0)) { const sp = this.spot(e.x, e.z, e.y + (e.up ? -0.1 : 0.1)), d = Math.hypot(e.x - P.x, e.y - P.eye, e.z - P.z), c = Math.floor(e.z / CELL) * s.w + Math.floor(e.x / CELL); sp.until = G.time + 2.5; sp.in.gain.value = clamp(0.95 / (1 + d * 0.17), 0.08, 0.32); sp.lp.frequency.value = e.up ? 1600 : 2600; sp.send.gain.value = 0.6; this.S.step(sp.in, t + 0.01, e.up ? this.aloft(e.x, e.y, e.z) : KIND[MATS[s.fMat[c]]?.layer] ?? 'grit', e.v); }
   }
   /** The lift that does not stop (game/belt.ts). What drives it is a long way off, and comes up through the shafts with the chain. The cabins are made of wood, and each of them lifts a flap at the edge of the floor for a moment */
   private engine: Spot | null = null; private nextHaul = 0; private nextLink = 0; private cabs: [number, number, number] = [-1, 0, 0];
