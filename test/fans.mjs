@@ -1,7 +1,7 @@
 // Those who look to the left and to the right, until somebody stands in front of them. Do they go on as if nothing were the matter as long as nobody is near, do all of them look at whoever comes, do they follow them, and do they let them go?
 // node test/fans.mjs out.jpg [area:seed,…]
 import { open } from './browser.mjs'; import { writeFileSync } from 'node:fs';
-const [out = 'fans.jpg', list = '14:8,17:8'] = process.argv.slice(2), W = 640, H = 360, { browser, page, errors } = await open({ w: W, h: H, query: '?manual&nostart', quiet: true }); let bad = 0;
+const [out = 'fans.jpg', list = '18:12,17:8'] = process.argv.slice(2), W = 640, H = 360, { browser, page, errors } = await open({ w: W, h: H, query: '?manual&nostart', quiet: true }); let bad = 0;
 try {
   const r = await page.evaluate(async ([list, W, H]) => {
     const B = window.__bk, G = B.G, P = G.P, F = G.fans, nap = (n = 2) => new Promise((r) => setTimeout(r, n)), say = [], shots = [], wrong = [], still = { fwd: 0, side: 0, run: false, dyaw: 0, dpitch: 0 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); B.size(W, H); G.set.grain = 0; G.set.cam = 0;
