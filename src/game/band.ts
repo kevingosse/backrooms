@@ -39,14 +39,14 @@ export class Band {
   /** for how long all of them have looked at whoever looks at them, for how long there was nobody, how long they have kept still, and how long somebody has watched a machine (s) */ met = { look: 0, empty: 0, still: 0, tape: 0 };
   /** how far they have been looked at (s), whether that is so now, and since when it is not */ private t = 0; private on = false; private off = 9; private away = 9; private hold = 0; private stopped = false; private had = 0;
   private play = SEATS.map(() => 1); private yaw = SEATS.map(() => 0); private nod = SEATS.map(() => -0.16); private soft = 1; private round = 0; private low = 0; private place = -1; private seen = false;
-  private lists = new WeakMap<GpuSheet, Box[]>(); private r: RNG; private quick: number[];
+  private lists = new WeakMap<GpuSheet, Box[]>(); /** what belongs to a box that is not there */ private lost = new WeakMap<GpuSheet, number[]>(); private r: RNG; private quick: number[];
   constructor(private G: Game, seed = 1) { this.r = new RNG(seed); this.quick = SEATS.map(() => this.r.range(2.6, 5.5)); }
 
   private list(g: GpuSheet): Box[] {
     let l = this.lists.get(g); if (!l) {
-      const s = g.b.sheet, o: Box[] = (l = []), of = g.b.propMeshes.map((m) => s.props[m.prop]); of.forEach((p) => { if (p.type === 'loudbox') { const a = (p.yaw * Math.PI) / 180; o.push({ x: p.x, y: p.y, z: p.z, a, C: Math.cos(a), S: Math.sin(a), seats: -1, left: -1, tape: -1, band: -1, lead: -1, arm: [], head: [] }); } });
-      of.forEach((p, i) => { if (!p.type.startsWith('band')) return; const q = o.find((e) => Math.abs(e.x - p.x) < 0.02 && Math.abs(e.z - p.z) < 0.02 && Math.abs(e.y - p.y) < 0.02); if (!q) return; const k = Number(p.p.i ?? 0); if (p.type === 'bandseats') { if (p.p.v) q.left = i; else q.seats = i; } else if (p.type === 'bandtape') q.tape = i; else if (p.type === 'band') q.band = i; else if (!p.p.k) q.lead = i; else if (p.p.k === 1) q.arm[k] = i; else q.head[k] = i; });
-      this.lists.set(g, l);
+      const s = g.b.sheet, o: Box[] = (l = []), lost: number[] = [], of = g.b.propMeshes.map((m) => s.props[m.prop]); of.forEach((p) => { if (p.type === 'loudbox') { const a = (p.yaw * Math.PI) / 180; o.push({ x: p.x, y: p.y, z: p.z, a, C: Math.cos(a), S: Math.sin(a), seats: -1, left: -1, tape: -1, band: -1, lead: -1, arm: [], head: [] }); } });
+      of.forEach((p, i) => { if (!p.type.startsWith('band')) return; const q = o.find((e) => Math.abs(e.x - p.x) < 0.02 && Math.abs(e.z - p.z) < 0.02 && Math.abs(e.y - p.y) < 0.02); if (!q) { lost.push(i); return; } const k = Number(p.p.i ?? 0); if (p.type === 'bandseats') { if (p.p.v) q.left = i; else q.seats = i; } else if (p.type === 'bandtape') q.tape = i; else if (p.type === 'band') q.band = i; else if (!p.p.k) q.lead = i; else if (p.p.k === 1) q.arm[k] = i; else q.head[k] = i; });
+      this.lists.set(g, l); this.lost.set(g, lost);
     } return l;
   }
   /** a point, or a direction, in there (world/band.ts), out here */
@@ -62,8 +62,7 @@ export class Band {
     if (k === 'violin') return tri(u + i * 0.011); if (k === 'cello') return -tri(u + 0.02 + i * 0.01); if (k === 'bass') { const e = u < 0.75 ? u : u - 0.75; return Math.exp(-e * 9) * 1.4 - 0.2; } if (k === 'drum') return Math.sin(Math.PI * beat) * (Math.floor(u * 4) & 1 ? 1.5 : 0.8) - 0.35; if (k === 'lead') return Math.sin(Math.PI * beat) * (u < 0.25 ? 1.35 : 1) - 0.5; return Math.sin(TAU * (u + i * 0.13));
   }
   moves(g: GpuSheet): Moves | undefined {
-    const l = this.list(g); if (!l.length) { const s = g.b.sheet; let m: Moves | undefined; g.b.propMeshes.forEach((q, i) => { if (s.props[q.prop].type.startsWith('band')) (m ??= new Map()).set(i, null); }); return m; }
-    const G = this.G, m: Moves = new Map(), here = this.there, back = this.act === 1, u = (G.time - this.bar.at) / this.bar.len, sway = this.go;
+    const l = this.list(g), lost = this.lost.get(g)!; if (!l.length && !lost.length) return; const G = this.G, m: Moves = new Map(lost.map((i) => [i, null])), here = this.there, back = this.act === 1, u = (G.time - this.bar.at) / this.bar.len, sway = this.go;
     for (const o of l) {
       const hide = (...a: number[]): void => { for (const i of a) if (i !== undefined && i >= 0) m.set(i, null); }; hide(here ? o.left : o.seats); if (this.act !== 2 || this.left >= 0) hide(o.tape); if (!here) { hide(o.band, o.lead, ...o.arm, ...o.head); continue; }
       const all: Rigid | null = back ? about(this.point(o, 0, 0, 3.3), qturn(STILL, 0, Math.PI, 0)) : null; if (all) for (const i of [o.seats, o.band]) if (i >= 0) m.set(i, turned(all, this.point(o, 0, 0, 3.3)));
